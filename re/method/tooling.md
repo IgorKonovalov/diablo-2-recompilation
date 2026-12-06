@@ -258,7 +258,7 @@ it whenever a run logs nothing.
   into its own slot. On slot N ≥ 1 an empty saves directory (a fresh `slots.py create N`) is set aside as an empty
   manifest, so `restore` returns it to empty; slot 0 refuses an empty `aside`. The three refuse while the slot is busy (a `game.exe` in its prefix, or a `d2run.py` on it or on
   a slot its command line does not tell); `status` shows the directory, open asides and the harness state. This tool is allow-listed in
-  `.claude/settings.json`; do not move or delete saves by hand.
+  the agents' settings; do not move or delete saves by hand.
 
 ### The runner library (plan 0056, `tools/harness_runner.py`)
 
