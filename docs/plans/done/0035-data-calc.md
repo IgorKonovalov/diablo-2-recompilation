@@ -73,7 +73,7 @@ fills the gaps between harness phases.
 - The evaluator's semantics stay `[I]` unless a static check corroborates them. Phase 2 is the runtime check.
 
 ### Phase 2 — Evaluate at run time
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   one slot, short sessions)
 - **What:** log the evaluator's calls during ordinary play (skills cast, missiles fired, item descriptions shown) and
   check `calc.py eval` against them.

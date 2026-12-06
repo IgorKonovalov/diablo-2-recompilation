@@ -1,8 +1,8 @@
 # Combat — runtime experiments
 
 Runs of plan 0037 Phase 2 (per-event reproduction, ADR-0014). Harness and evidence rules: ADR-0003, ADR-0004,
-ADR-0011, ADR-0014; [tooling](../../../.claude/skills/reverser/references/tooling.md),
-[harness-play](../../../.claude/skills/reverser/references/harness-play.md).
+ADR-0011, ADR-0014; [tooling](../../../re/method/tooling.md),
+[harness-play](../../../re/method/harness-play.md).
 
 ## run:2026-10-16-combat
 

@@ -2,7 +2,7 @@ Copyright (c) 2026 Igor Konovalov
 
 This repository is dual-licensed by content type:
 
-- Code (tools/, re/ghidra_scripts/, .claude/hooks/ and any other source code):
+- Code (tools/, re/ghidra_scripts/ and any other source code):
   MIT License, see LICENSE-CODE.
 - Everything else (docs/, re/symbols.csv, re/types/, README and other text):
   Creative Commons Attribution 4.0 International (CC BY 4.0), reproduced below.

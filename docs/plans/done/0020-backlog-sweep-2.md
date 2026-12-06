@@ -97,7 +97,7 @@ are `[C]`.
   - the gate is green.
 
 ### Phase 4 — Acts III and V session
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md),
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md),
   architect ruling 2026-10-15; owner play only as the fallback for cases scripted play keeps missing)
 - **What:** one session on a `quests: all` save (Phase 1), under the `drlg-preset` logger with a row-skip
   counter added.

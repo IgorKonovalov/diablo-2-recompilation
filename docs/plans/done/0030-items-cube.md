@@ -97,7 +97,7 @@ recipe, and the portals (the cow level; the Pandemonium portals). When it is don
   of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   at most two slots)
 - **What:** write `tools/cube.py`, chained after `tools/items_chain.py`; a `tools/gdb/cube.gdb` logger; and a
   `tools/d2pilot.py cube` action (open the cube from the inventory, press Transmute, move the next inputs from the

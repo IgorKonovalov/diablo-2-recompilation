@@ -101,7 +101,7 @@ When it is done:
   runeword rolls carries a verdict. Every `contradicted` claim reachable on stock data is a required case of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   at most two slots)
 - **What:** write `tools/sockets.py` (the insert and runeword model, chained after `tools/props.py`), a
   `tools/gdb/sockets.gdb` logger, and an inventory action in `tools/d2pilot.py` (`insert <src cell> <dst cell>`:

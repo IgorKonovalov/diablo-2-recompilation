@@ -2,8 +2,8 @@
 
 Runtime records for [anim/0001](0001-modes-frames.md) and the later animation findings (plan 0050 Phase 2). Harness
 and evidence rules: ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0014, ADR-0015, ADR-0021;
-[tooling](../../../.claude/skills/reverser/references/tooling.md),
-[harness-play](../../../.claude/skills/reverser/references/harness-play.md).
+[tooling](../../../re/method/tooling.md),
+[harness-play](../../../re/method/harness-play.md).
 
 Harness runs (plan 0050 Phase 2): [run:2026-10-27-anim](#run2026-10-27-anim), closed (two lane runs); [run:2026-10-27-anim-p2](#run2026-10-27-anim-p2), part 2 (in review). Emulated runs
 (ADR-0015, no wine, nothing native): [run:2026-10-27-anim-rates-emu](#run2026-10-27-anim-rates-emu).

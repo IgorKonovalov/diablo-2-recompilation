@@ -91,7 +91,7 @@ does a hired mercenary's state follow from `Hireling.txt`, its experience and it
   Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md),
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md),
   after plan 0031 Phase 2 lands the NPC action; at most two slots)
 - **What:** write `tools/hirelings.py`, a `tools/gdb/hirelings.gdb` logger, and a hire-list action
   (`tools/d2pilot.py npc <name> hire`). Then log a run.

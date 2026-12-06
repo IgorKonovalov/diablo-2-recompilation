@@ -468,7 +468,7 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
     closed on every error tried: `workspace/logs/mp26-review/selftest-review.txt` (manifest
     `mp26-review/manifest.sha256`, base `workspace/logs/`; revision `3fda9b40…`). Every future hosting driver calls
     it as `tools/ufwcheck.sh … || exit 1` before launching the host; the rule is in the reverser's
-    [tooling reference](../../../.claude/skills/reverser/references/tooling.md) (two-client section).
+    [tooling reference](../../../re/method/tooling.md) (two-client section).
   - **Fixes:** (1) *omission*: the list of refusals after GPP left out the free-spot search's exit at 0x00584B18
     (`0x0064E7B0` returns 0: return 0, no refusal call); added to the multiplayer/0001 § 6 bullet (party-independent,
     passed by the partied click) and to quests/0002 § 6's OBJOP_Portal block. (2) *overclaim*: "every baseline hash

@@ -597,7 +597,7 @@
   game run. `tools/drlg.py gen` now runs the roomk passes in every log with `OD0` and `LSUB` lines, with the type-1 grids
   of each room's first `LSUB` taken from the drlg/0008 § 16.4 prediction (the logged grids stay the check), and in logs
   with `TL`/`CB` lines it compares every activation dump's tile-entry arrays with the model
-  ([drlg/0002 § Entry flags](../drlg/0002-room-build-draws.md#entry-flags-in-full-and-the-entry-chains-plan-0027-phase-2-2026-10-15)).
+  ([drlg/0002 § Entry flags](0002-room-build-draws.md#entry-flags-in-full-and-the-entry-chains-plan-0027-phase-2-2026-10-15)).
   Logs of this record used: `collision-s4`, `s5`, `s7` (the three with `OD0`). Command: `python3 -I tools/drlg.py gen <those logs>`. Observed:
   ```
   roomk inside gen: 763 activations, 26 802 checks, 0 mismatches
@@ -981,7 +981,7 @@
   `workspace/runtime/game/`, wine 11.17, GNU gdb 17.2, Normal, expansion. Play was **agent-driven** (no human play):
   waypoint chains (`tools/d2pilot.py wpchain`, which clicks the waypoint the log's `OBJP` line places), Teleport
   exploration (`explore`) and warp taking (`farm --descend`), per
-  [harness-play](../../../.claude/skills/reverser/references/harness-play.md).
+  [harness-play](../../../re/method/harness-play.md).
   - Logger `tools/gdb/drlg-preset-play.gdb` (new, sha256 `04b4392a590394a5…`), which sources `tools/gdb/drlg-gen.py`
     (`e0ce7368db048958…`), `tools/gdb/drlg-preset.py` (`63863bddbe3b79ba…`), `tools/gdb/drlg-maze.py`
     (`f6c48da55cc056e6…`, for the `OBJP` waypoint lines; its maze, link and warp tags are checked as well) and

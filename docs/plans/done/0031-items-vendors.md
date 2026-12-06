@@ -83,7 +83,7 @@ ilvl, quality and seed, and when is the stock rebuilt? Vendor stock and gambling
   of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   at most two slots)
 - **What:** write `tools/vendors.py` (chained into `tools/items_chain.py`), a `tools/gdb/vendors.gdb` logger, and
   `tools/d2pilot.py npc <name> trade|gamble` (walk to the NPC by its logged position, click it, click the menu line;
@@ -162,7 +162,7 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
   9206 creations, 13 rebuilds in one game; a classic Normal and Nightmare pair. Phase 1b cases settled; the classic
   `ubercode` assert is unreachable on stock data. Surprise: in single player an act change by waypoint does not reset
   the act's stores (stale only after 240 s), a level change within the act does, so items/0009 § 3 is corrected. The
-  `d2pilot.py npc` action (trade, gamble, hire) is in [tooling § NPC actions](../../../.claude/skills/reverser/references/tooling.md#npc-actions-plan-0031-run2026-10-15-vendors).
+  `d2pilot.py npc` action (trade, gamble, hire) is in [tooling § NPC actions](../../../re/method/tooling.md#npc-actions-plan-0031-run2026-10-15-vendors).
 - **2026-10-16 — Phase 2 accepted with fixes (architect review).** Rerun, no game launched: `tools/vendors.py check`
   on the 7 logs of `vendors-run.lst` exits 0 with every reported count (94 builds, 4656 stock items, 325 windows /
   4550 slots, 7513 + 16 130 store-seed draws, 9206 item seeds, 8787 + 419 chained), `items_chain.py props` on 3207

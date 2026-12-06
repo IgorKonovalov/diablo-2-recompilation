@@ -92,7 +92,7 @@ reaches are `[C]`.
   - each re-analysis is recorded as a dated addendum to the run whose logs it uses (architect ruling 2026-10-15).
 
 ### Phase 3 — One harness round
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md); at
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md); at
   most two slots)
 - **What:** log the runtime cases no run has reached.
 - **Logging:** both item loggers in one session (`affixes.gdb` and `props.gdb`, the tag clash fixed); `mon-stats.gdb`

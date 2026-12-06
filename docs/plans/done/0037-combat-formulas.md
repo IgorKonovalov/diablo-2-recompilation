@@ -62,7 +62,7 @@ covers a normal attack's own damage build, the to-hit roll, everything the defen
   `src:arreat-summit-monster-pages`, `src:d2dfg-blizzard`, `src:pk-monstats-guide`, `src:pk-monumod-guide`,
   `src:fandom-d2-elite-monsters`. Combat is heavily documented, so Phase 1b searches for and registers more
   (ADR-0014 § Sources).
-- Harness: the Nova sorceress build of [harness-play](../../../.claude/skills/reverser/references/harness-play.md) kills
+- Harness: the Nova sorceress build of [harness-play](../../../re/method/harness-play.md) kills
   through all three difficulties; melee "with a low-level character fails in Nightmare and Hell", so the melee and
   defence characters are tool-built at a high level with stock items (ADR-0013 § Neutral: tool-built saves on stock
   tables are not forced-path runs).
@@ -158,7 +158,7 @@ covers a normal attack's own damage build, the to-hit roll, everything the defen
   entry. A calculator is used only through its prose (ADR-0014 § Sources).
 
 ### Phase 2 — Per-event reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   at most two slots, given in the prompt; owner play is the fallback for a fight scripted play can't win)
 - **What:** write `tools/combat.py` (model and `check`), `tools/gdb/combat.gdb` and its Python handler, the recipes
   for the test characters, and log a run.

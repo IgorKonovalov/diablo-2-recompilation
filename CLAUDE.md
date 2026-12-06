@@ -43,7 +43,7 @@ ADR-0018) and does not reach across.
 ## Where things live
 
 ```
-CLAUDE.md            # this map
+CLAUDE.md            # this map (private, lives in ~/Work/LLM_Skills; see "The harness" below)
 docs/
   adrs/              # NNNN-slug.md: durable decisions, append-only
   plans/             # NNNN-slug.md: research work in flight; done/ when closed
@@ -55,8 +55,10 @@ docs/
   wiki/              # human-readable pages over the reviewed specs; no claims of their own, not published (ADR-0012)
   sources.md         # registry of external references used as leads (see sources policy)
   glossary.md        # D2 terms (ilvl, alvl, TC, DRLG, act/level/room…)
+  method/            # PUBLIC rules: evidence-rules (architect), pseudocode-conventions + spec-template (spec-writer), table-doc-template (archivist)
   backlog/           # cross-lane requests, one file per entry (tools/backlog.py); closed ones in backlog/archive/; backlog.md is the frozen pre-2026-10-17 archive
 re/
+  method/            # PUBLIC reverser method: tooling, harness-play, finding-template (reverser)
   symbols.csv        # SINGLE SOURCE OF TRUTH for named addresses (the Ghidra project is disposable)
   types/             # C headers for recovered structs, imported into Ghidra
   ghidra_scripts/    # headless scripts: import/export symbols, dump decompile
@@ -64,11 +66,20 @@ tools/               # our own Python helpers (parsers, extractors); run with `p
 workspace/           # GITIGNORED: installer extract, game files, MPQ dumps, Ghidra project
 ```
 
+### The harness
+
+`CLAUDE.md` and `.claude/{skills,hooks,settings.json}` are **not tracked here**. They live in the private
+repository `~/Work/LLM_Skills/projects/recompilcation-project/` and are symlinked into the checkout
+([ADR-0039](docs/adrs/0039-harness-private-method-public.md)). Edit and commit them **there**, never through the
+links. A rule or method that a public document relies on goes in `docs/method/` or `re/method/`, not in a skill.
+**A lane worktree has no skills, no `CLAUDE.md` and no hooks until it is linked:** run
+`~/Work/LLM_Skills/link.sh recompilcation-project <worktree>` and `link.sh --check` before any agent starts in it.
+
 ## Context budget
 
 Some shared files are too large to read whole: `docs/inventory.md` (~500 KB), `docs/plans/metrics.md`
 (~100 KB), `docs/sources.md` (~90 KB), `docs/specs/README.md` (~60 KB), `docs/glossary.md`,
-`.claude/skills/reverser/references/tooling.md`. Find the section with `grep -n` and read only that
+`re/method/tooling.md`. Find the section with `grep -n` and read only that
 range (`Read` with offset/limit, or `sed -n`). Touch the ledger only through `python3 -I tools/metrics.py
 append|summary`. Keep command output short: pipe long logs and dumps through `tail`, `grep` or a file
 under the lane's scratch area, and read back only what the next step needs.
@@ -78,12 +89,12 @@ under the lane's scratch area, and read back only what the next step needs.
 - **Game data never enters git.** `workspace/` is ignored. Specs describe tables, they don't dump
   them, though short illustrative rows are fine; constants of the code image follow [ADR-0031](docs/adrs/0031-constants-of-the-code-image.md).
 - **Every behavioural claim carries an anchor and a confidence tag**: `[C]` confirmed, `[I]` inferred,
-  `[L]` lead. Definitions are in ADR-0001 and `.claude/skills/architect/references/evidence-rules.md`.
+  `[L]` lead. Definitions are in ADR-0001 and `docs/method/evidence-rules.md`.
   Specs may state `[C]`/`[I]`; a `[L]` may only appear under *Open questions*.
 - **Diagrams are Mermaid, and illustrate only.** Specs draw whenever a section has a shape (a flow,
   a decision order, a tree, an RNG call sequence, a bit layout, an index space); findings may. A
   diagram carries no tag and no claim of its own: every fact in it is also a tagged statement in the text, which wins on disagreement. Rules in
-  `.claude/skills/spec-writer/references/pseudocode-conventions.md` § Diagrams.
+  `docs/method/pseudocode-conventions.md` § Diagrams.
 - **Addresses refer to the pinned `Game.exe`** (sha256 in `docs/inventory.md`), image base `0x400000`,
   written as `0x00XXXXXX`.
 - **External decompiled code is off limits** (D2MOO and similar). Community *documentation* may be

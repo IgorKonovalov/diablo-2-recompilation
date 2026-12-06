@@ -38,7 +38,7 @@ review. No lane auto-invokes another. The fresh context of each handoff is the p
 - Deliverable: a **reimplementation-grade spec** for RNG, items, monsters and DRLG, with exact call
   order, integer arithmetic and table lookups.
 - **Evidence rules** (`[C]`/`[I]`/`[L]` plus anchors) and the **sources policy** (docs yes, decompiled
-  third-party code no) are in ADR-0001. Full operational detail is in `references/evidence-rules.md`.
+  third-party code no) are in ADR-0001. Full operational detail is in `docs/method/evidence-rules.md`.
   You enforce both. Reopening either takes a superseding ADR.
 
 ## Modes
@@ -77,7 +77,7 @@ accepted 2026-10-30, by [ADR-0027](../../../docs/adrs/0027-archivist-reader-lane
   Besides the diff it runs the grep-bounded touched-document and touched-findings passes (at most 20 subjects each;
   more escalates), and every disagreement with a document the lane does not own needs a backlog entry (ADR-0024).
 - **Tier A, this mode in full**: every `spec-writer` lane, every verdict lane and every wiki lane that writes statements, every archivist reader lane (its diff adds or changes a
-  table or format statement taken from a finding), every change to an ADR or to `references/evidence-rules.md`,
+  table or format statement taken from a finding), every change to an ADR or to `docs/method/evidence-rules.md`,
   every lane a Tier B check escalates, and the audit sample.
 - **Promotion re-check.** A Tier A review of a spec promotion also re-checks every `[C]` the spec imports from a
   finding statement written or raised since that finding's last Tier A review. Find them with
@@ -86,7 +86,7 @@ accepted 2026-10-30, by [ADR-0027](../../../docs/adrs/0027-archivist-reader-lane
 - **Audit.** Every fifth Tier B lane (counted over all kinds in ledger order) also gets a Tier A review. Its ledger row
   is an `architect-review` whose Fixes cell begins `audit of <lane>:`, and it names any reject-grade problem the check
   missed. Two such misses in any five audits of one lane kind send that kind back to Tier A until a new rule is written.
-- **Gate first.** Neither tier counts or repairs what `tools/gate.py` checks (`references/evidence-rules.md`
+- **Gate first.** Neither tier counts or repairs what `tools/gate.py` checks (`docs/method/evidence-rules.md`
   § Mechanical checks): research-map rows, the plans index, `Total` rows, tag counts, table cells.
 
 Deliver the review in conversation, not as a file. Check:
@@ -100,7 +100,7 @@ Deliver the review in conversation, not as a file. Check:
   that don't exist in our binary, structure borrowed from a 1.10 decompilation. Every `src:` id
   must exist in `docs/sources.md`.
 - **Community cross-check.** For subsystems with community coverage (items above all), the finding
-  records a verdict per compared claim (`references/evidence-rules.md` § Community cross-checks).
+  records a verdict per compared claim (`docs/method/evidence-rules.md` § Community cross-checks).
   Every `contradicted` verdict is resolved, or listed under the spec's *Open questions*. A tag
   raised on agreement alone is a blocking finding.
 - **Reimplementable.** Could someone implement this without the binary? Look for missing RNG call
@@ -143,7 +143,7 @@ docs/plans/metrics.md                     # lane run ledger: you fill verdicts a
 
 ## References
 
-- `references/evidence-rules.md`: tags, anchors, promotion rules, how experiments are recorded.
+- `docs/method/evidence-rules.md`: tags, anchors, promotion rules, how experiments are recorded.
 - `references/templates/plan.md`, `references/templates/adr.md`.
 - `references/review-fixes.md`: the reviewer's recurring blind spots. Read before each review.
 - `references/lane-check.md`: the Tier B lane check (ADR-0023), complete enough to run with no other instructions.

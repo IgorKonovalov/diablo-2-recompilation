@@ -21,7 +21,7 @@ is shared by every skill and is what combat, stats, data/calc, rng/seeds and ite
 boundary oracles. The **function catalogue** (what each of some 200 numbered functions does: which states, which
 missiles, which units, which draws) is long, mostly independent per function, and better suited to static reading and
 emulation (ADR-0015) than to scripted play, which casts few targeted skills
-([harness-play](../../.claude/skills/reverser/references/harness-play.md)).
+([harness-play](../../re/method/harness-play.md)).
 
 Read literally, ADR-0014 would hold monster AI (phase 4) until every one of those functions has a reviewed spec, and
 ADR-0016 would hold phase 4's table work until the catalogue's harness run is accepted, although AI needs the

@@ -112,7 +112,7 @@ Plans 0019 and 0021 take the property roll as an ADR-0004 seed oracle. This plan
   Every `contradicted` claim is a required case of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   forced-path runs under ADR-0010 are allowed for rare paths)
 - **What:** write `tools/props.py` and chain it after `tools/uniques.py` (and `tools/affixes.py` once plan 0021
   Phase 2 lands), replacing the property and base-stat oracles. Log a new run and rerun the plan 0019 logs with the

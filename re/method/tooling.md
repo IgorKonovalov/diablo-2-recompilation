@@ -112,7 +112,7 @@ whose pc reaches that address ends there and prints `C <n> <fn> OBS <pc> steps= 
 esp=` and an `A <64 bytes at ESP>` line (the return address, then the stack arguments); `d` dumps follow as usual, so
 dump the stack (`d 7feffc00 1024`) to read a parameter block passed by pointer. Use it for a function that ends in a
 call whose read set is not declarable (MissileCreate, the path planner, a spawn): the case's claim is the map up to that
-call, nothing after it ([ADR-0021](../../../../docs/adrs/0021-observed-boundaries-in-emulation.md), skills/0004 § 2).
+call, nothing after it ([ADR-0021](../../docs/adrs/0021-observed-boundaries-in-emulation.md), skills/0004 § 2).
 ADR-0021's conditions: no patch, the boundary a function entry reached by the program's own flow; the checker asserts
 per case the boundary **and the call site** (the return address in the `A` line, or the case's own return sentinel for
 a tail jump) and fails a different boundary, site, or a return where the model predicts a boundary (and the reverse);
@@ -505,13 +505,13 @@ not a slot.
 **Before the run's first hosting session**, the run record states how TCP port 4000 is unreachable from outside
 loopback (the owner's `sudo ufw status verbose`, or the deny rule the owner added), with the commands and their
 output; before each later session the lane re-reads the ufw state and file hashes without root and logs them:
-[multiplayer/0001 § 5](../../../../docs/findings/multiplayer/0001-cases.md#5-the-hosts-binding-and-the-port-4000-precondition).
+[multiplayer/0001 § 5](../../docs/findings/multiplayer/0001-cases.md#5-the-hosts-binding-and-the-port-4000-precondition).
 No hosting session starts before that line is in the record.
 The per-session re-read is `tools/ufwcheck.sh <session> <baseline.sha256> <log> || exit 1`, called by every
 hosting driver before it launches the host: the script is read-only (no root, no ufw command; it only appends to
 `<log>`), prints `UFW-OK` and exits 0 only when every test holds, and exits non-zero on any change or error. Never
 use a copied or ad-hoc check, and never call it without `|| exit 1` (the run copy of 2026-10-20 always exited 0;
-[multiplayer/experiments](../../../../docs/findings/multiplayer/experiments.md#run2026-10-20-two-clients)).
+[multiplayer/experiments](../../docs/findings/multiplayer/experiments.md#run2026-10-20-two-clients)).
 
 ```bash
 python3 -I tools/d2run.py --slot 1 --seed 1 --gdb tools/gdb/two-pilot.gdb --steps tools/gdb/two-host.steps \

@@ -168,3 +168,21 @@ the private `CLAUDE.md` imports it.
 ## Implementation log
 
 _(lanes append dated entries as phases land)_
+
+- **2026-12-06 — Phases 2 and 3 (orchestrating session, at the owner's direction).** Seven files moved
+  with `git mv` to `docs/method/` (4) and `re/method/` (3), each directory with a `README.md` naming the
+  owners. A rewrite script repointed 62 links to the moved files and 20 relative links inside them, and
+  turned the 5 public links into private files into code spans (`README.md`'s `CLAUDE.md` link among
+  them). Full old paths and `references/<file>` mentions were rewritten in the skills, `CLAUDE.md` (its
+  map gains `docs/method/`, `re/method/` and a *The harness* section), `tools/gate.py:6`,
+  `tools/harness_runner.py:26` and `re/method/finding-template.md`. Historical plain-text mentions stay,
+  as ADR-0039 rules. `LICENSE` and `README.md` drop `.claude/hooks/`, and the README's lanes section
+  points at the method directories and ADR-0039. Phase 3: gate E8 now errs on a link into `.claude/` or
+  to `CLAUDE.md` even where the file exists. A new overlay, `tools/gate/fixtures/E8-harness`, holds a
+  present `CLAUDE.md` and a link to it, and `test_gate` reports it at `docs/formats/harness.md:3`. This
+  is the planted-link check. The check is an E8 case, not a new W rule, because it is an error.
+  `evidence-rules.md` § Mechanical checks says so. `tools/backlog.py` drops `.claude` from `LINK_DIRS`,
+  and `test_backlog` now asserts the harness file is left alone. No skill held a markdown link to a
+  backlog entry, so there was nothing to convert. Suites `test_gate` (1 skip, Mermaid), `test_backlog`,
+  `test_cleanroom` (20), `test_export_build` (203) and `test_export_check` (202) pass. The gate is GREEN
+  with its 74 earlier warnings.

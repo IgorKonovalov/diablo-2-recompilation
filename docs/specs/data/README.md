@@ -26,7 +26,7 @@ game is created. It draws no random numbers.
 | [strings.md](strings.md) | string tables at run time: load order and condition, index → text, key → index, hash probing, UTF-8 → UTF-16, the 5382 rule, fallbacks and fatal paths |
 
 Per-table record layouts are not specs. They live in [`docs/tables/`](../../tables/README.md), one doc per
-table, and the container formats in [`docs/formats/`](../../formats/) ([excel-bin](../../formats/excel-bin.md),
+table, and the container formats in [`docs/formats/`](../../formats) ([excel-bin](../../formats/excel-bin.md),
 [tbl](../../formats/tbl.md), [mpq](../../formats/mpq.md)).
 
 ## Data flow

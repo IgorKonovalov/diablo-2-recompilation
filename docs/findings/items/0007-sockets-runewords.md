@@ -976,7 +976,7 @@ Call-site survey of `ITEMS_CheckFlags` (0x006280A0) and `ITEMS_SetFlag` (0x00628
   (0x0055F85A–0x0055F8B6); `sub_0055F900_ItemRepairBroken` sets bit 9 and clears bit 8 (0x0055F918–0x0055F92D).
   `ItemCreate` copies it from the creation record's flags (0x00558F91–0x00558FA6). `ITEMS_AttachToOwner` does not link a
   broken child's stats to the parent unless forced (§ 3), and the NPC service tests refuse a broken item
-  ([items/0010](../items/0010-quest-drops.md) § 6). (fn:sub_0055F850_ItemBreak@0x0055F850,
+  ([items/0010](0010-quest-drops.md) § 6). (fn:sub_0055F850_ItemBreak@0x0055F850,
   fn:sub_0055F900_ItemRepairBroken@0x0055F900)
 - [I] **Bit 14 (`0x4000`) is "equipped but its requirements are not met".** `sub_0055DBC0_EquipReqRefresh` walks the
   owner's equipped items: an item that now passes `sub_0055DB00_ItemUsableBy` gets the bit cleared (0x0055DC5D), one that

@@ -747,7 +747,7 @@
   - **Magic find:** the game used QMF `mf=508` in rev 1 and `mf=458` in rev 2, on every roll with a player killer.
     The saved stat 80 totals are 522 and 472. The 14-point gap is the two covered charms, and rev 3 gives the logged
     472 (forced run).
-  - **Route** (the owner's loop, [harness-play.md](../../../.claude/skills/reverser/references/harness-play.md)): Act
+  - **Route** (the owner's loop, [harness-play.md](../../../re/method/harness-play.md)): Act
     IV town → waypoint Act V row 2 (Frigid Highlands) → Eldritch the Rectifier's pack. Every session is a new game on a
     new seed, ended by `wineserver -k`. Driver: a detached session loop (scratch `farm.py`). Per seed it starts
     `python3 -I tools/d2run.py --seed N --gdb tools/gdb/uniques.gdb --steps tools/gdb/uniques-hell.steps --after 900
@@ -1581,7 +1581,7 @@
   Logger `tools/gdb/sockets.gdb` (`6f61e197…7ae901`) sourcing `tools/gdb/sockets.py` (`d82f7871…375fac4`), as
   committed in 8057bb5 and unchanged since; breakpoints only print and continue. Entry `tools/gdb/sock-enter.steps`
   (`5145caea…76d`); inserts played by `tools/d2pilot.py insert <log> --slot N $(cat tools/gdb/sock-<name>.plan)`
-  (inventory, cube and paper-doll cells in [tooling](../../../.claude/skills/reverser/references/tooling.md)
+  (inventory, cube and paper-doll cells in [tooling](../../../re/method/tooling.md)
   § Inventory actions). Each session installs one character with `d2run.py --install`, after `saves.py --slot N
   restore`/`aside`.
 - **Characters:** one per session, built with `tools/d2s.py build` from `tools/d2s_recipes/sock-<name>.json`
@@ -1817,7 +1817,7 @@
   (`9b3e988f…`), `tools/gdb/affixes.py` (`47b5b2fd…`) and `tools/gdb/vendors.py` (`eddbff8c…`, cff86d0, unchanged
   for every run session); the props session uses `tools/gdb/vendors-props.gdb` (`a9af02ae…`) with
   `tools/gdb/props.py` (`441a81b3…`) in place of `affixes.py`. Breakpoints only print and continue. NPCs driven by
-  `tools/d2pilot.py npc` and `wpchain` ([tooling](../../../.claude/skills/reverser/references/tooling.md) § NPC actions;
+  `tools/d2pilot.py npc` and `wpchain` ([tooling](../../../re/method/tooling.md) § NPC actions;
   the pilot was refined between sessions and feeds no model; final version b9632a8). Entry steps
   `tools/gdb/enter-{normal,nightmare,hell}.steps`. Each session installs one save with `d2run.py --install h31p2`,
   after `saves.py --slot 1 restore`/`aside`.

@@ -1523,7 +1523,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
     `fallback`) writes `site/public/widgets/<id>/` (`widget.js`, `widget.json`, `widget.list.json` with marker `widget-only/1` and the
     sha256 of each file, and `fallback.gif|png` copied from an illustration folder built earlier in the same cut), verifies
     the folder with X13 and removes it on failure, and puts in the page the fallback (picture, or table for `fallback: text`),
-    the caption plus the sentence "Computed by our model...", and one link line `[Try it ...](/widgets/<id>/widget.js)`.
+    the caption plus the sentence "Computed by our model...", and one link line `[Try it ...](../../../../../../widgets/<id>/widget.js)`.
     A block whose widget is missing, whose id repeats, whose fallback illustration is absent or whose folder fails X13 is a
     report line. The caption loop of `illustration_block` is now `caption_sentences` (shared). `export_publish.py`: `CUT_DIRS`
     gains `site/public/widgets` (test added).

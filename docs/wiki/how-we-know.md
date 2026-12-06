@@ -17,7 +17,7 @@ runs), [ADR-0011](../adrs/0011-harness-slots.md) (harness slots), [ADR-0012](../
 [ADR-0014](../adrs/0014-scope-game-simulation.md) (game simulation and its evidence),
 [ADR-0015](../adrs/0015-emulated-reproduction.md) (emulated reproduction),
 [ADR-0018](../adrs/0018-backlog-one-file-per-entry.md) (the backlog), the
-[evidence rules](../../.claude/skills/architect/references/evidence-rules.md), and the records of
+[evidence rules](../method/evidence-rules.md), and the records of
 [plan 0038](../plans/done/0038-inferred-claims-sweep.md) (the inferred-claims sweep) and
 [plan 0041](../plans/done/0041-stats-and-states.md) (stats and states). Where this page and those texts disagree, they
 win.
@@ -45,7 +45,7 @@ Two kinds of outside material are treated differently
 
 Every statement about behaviour in a spec carries an *anchor* (where in the program, which table column, or which
 recorded experiment it rests on) and one of three confidence tags
-([evidence rules § Tags](../../.claude/skills/architect/references/evidence-rules.md#tags)). The wiki never shows the
+([evidence rules § Tags](../method/evidence-rules.md#tags)). The wiki never shows the
 tags themselves; it says in words when something is not settled.
 
 | Level | What it means | How the wiki says it |
@@ -55,7 +55,7 @@ tags themselves; it says in words when something is not settled.
 | **Lead** | a hint with no anchor in the program yet | only as an open question: "unknown", "not yet found" |
 
 An independent check is one of four things
-([evidence rules § Tags](../../.claude/skills/architect/references/evidence-rules.md#tags)):
+([evidence rules § Tags](../method/evidence-rules.md#tags)):
 
 1. **a second code path**, for example the code that writes a value and the code that reads it agree;
 2. **data behaviour**: the explanation fits every row of a game data table;
@@ -68,7 +68,7 @@ In a spec, a lead may appear only under *Open questions*. Specs state confirmed 
 behaviour is the project's best reading of the code, and it is marked so that a reader knows it has not been
 cross-checked. Confidence can also go down: when new evidence contradicts a claim, the claim is demoted and the
 contradiction is recorded
-([evidence rules § Promotion](../../.claude/skills/architect/references/evidence-rules.md#promotion)).
+([evidence rules § Promotion](../method/evidence-rules.md#promotion)).
 
 ## Runs: watching the game play
 
@@ -269,7 +269,7 @@ recipe, a static second source, an emulated run) or by the reason it is blocked 
 simulation phase, edited data only, an owner addendum of an earlier plan, no observable), and works through the routes in batches.
 
 *Raising* an inferred claim means adding the independent check it lacked and naming it in the statement
-([evidence rules § Promotion](../../.claude/skills/architect/references/evidence-rules.md#promotion)). A batch's
+([evidence rules § Promotion](../method/evidence-rules.md#promotion)). A batch's
 claims are raised in the findings first; once the architect accepts the batch, the spec-writer re-tags the spec
 statements that rest on them, demotes any the batch contradicted, and updates the counts
 ([plan 0038 § Phase 3](../plans/done/0038-inferred-claims-sweep.md#phase-3--re-tag-the-specs)). The wiki pages are then
