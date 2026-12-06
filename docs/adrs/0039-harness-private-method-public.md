@@ -1,6 +1,6 @@
 # ADR-0039 — The agent harness is private in LLM_Skills; the method documents the public tree relies on are public
 
-> **Status:** proposed
+> **Status:** accepted (owner, 2026-12-06)
 > **Date:** 2026-12-06
 > **Related plan(s):** 0072-harness-to-llm-skills
 

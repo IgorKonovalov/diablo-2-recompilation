@@ -1,6 +1,6 @@
 # 0072 — The agent harness moves to LLM_Skills; the method documents become public
 
-> **Status:** draft
+> **Status:** in-progress
 > **Created:** 2026-12-06
 > **Owner skill(s):** architect (Phases 1, 2, 5), archivist (Phase 3), human (Phase 4)
 > **Related ADRs:** 0001-target-toolchain-evidence-sources, 0006-docs-gate, 0023-review-tiers-and-gate-first-fixes; new 0039 (Phase 1)
