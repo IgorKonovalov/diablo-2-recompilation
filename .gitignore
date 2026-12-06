@@ -9,3 +9,7 @@
 *.rep/
 __pycache__/
 .venv/
+
+# Agent harness: private, symlinked from ~/Work/LLM_Skills (ADR-0039)
+.claude/
+CLAUDE.md
