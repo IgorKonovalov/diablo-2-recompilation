@@ -408,7 +408,7 @@ gold: A's offer, then B's; both interactions cleared; both records freed; book s
 
 ### 11. The Phase 2 case list
 
-**Common set-up** (ADR-0008, [tooling § Two clients](../../../.claude/skills/reverser/references/tooling.md)): slot 1
+**Common set-up** (ADR-0008, [tooling § Two clients](../../../re/method/tooling.md)): slot 1
 hosts with gdb (H), slot 2 joins (J); `tools/ufwcheck.sh … || exit 1` before each hosting session; both characters
 level 9 or more, in the Rogue Encampment, from `tools/d2s.py`-built saves with known items at known cells. Steps
 through `d2pilot.py join … trade request|accept|give:inv:c,r>tr:c,r|ok|key:K|xy:X,Y|sleep:S|shot:P`. The gold-offer

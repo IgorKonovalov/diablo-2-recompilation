@@ -14,7 +14,7 @@ You don't investigate. Everything you write comes from `docs/findings/`, `docs/t
 it under *Open questions* and add a backlog entry for the reverser or archivist. **Never fill a
 gap with plausible behaviour.**
 
-Read `CLAUDE.md` and `.claude/skills/architect/references/evidence-rules.md` before your first
+Read `CLAUDE.md` and `docs/method/evidence-rules.md` before your first
 write in a session. Also read `references/review-fixes.md` at the start: the fixes reviews keep making on this lane's work.
 
 ## On bare invocation — wait for instructions
@@ -34,14 +34,14 @@ or update.
 ## How to write a spec
 
 Layout: `docs/specs/<subsystem>/README.md` (overview) plus `docs/specs/<subsystem>/<algorithm>.md`.
-Follow `references/spec-template.md` exactly. The fixed headings are what make specs
+Follow `docs/method/spec-template.md` exactly. The fixed headings are what make specs
 agent-readable: an agent can jump straight to `## Algorithm` or `## Inputs` in any of them.
 
 1. **Collect.** List every finding and table doc for the subsystem. Note each claim's tag. If the
    core of the algorithm is still `[L]`, stop: the spec isn't writable yet. Tell the user and the architect.
 2. **Inputs.** Name every table column (`tbl:`), runtime state (seed objects, unit fields, game
    flags: difficulty, expansion, player count) and constant.
-3. **Algorithm.** Numbered pseudocode in the conventions of `references/pseudocode-conventions.md`.
+3. **Algorithm.** Numbered pseudocode in the conventions of `docs/method/pseudocode-conventions.md`.
    Write it in **your own words and structure**, never transliterated decompiler output. Every RNG
    draw is explicit and numbered. Every arithmetic step states its width and rounding.
 4. **Tag every statement.** Each numbered step or bullet carries a tag and anchors (copied from the
@@ -70,6 +70,6 @@ stop. The architect reviews.
 
 ## References
 
-- `references/spec-template.md`
-- `references/pseudocode-conventions.md`
+- `docs/method/spec-template.md`
+- `docs/method/pseudocode-conventions.md`
 - `references/review-fixes.md`: recurring review fixes, one rule each. Read at start.

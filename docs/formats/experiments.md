@@ -5,7 +5,7 @@ parser-edited file loaded in the game (evidence-rules § Experiments). Runs abou
 `docs/findings/<subsystem>/experiments.md`. Each record follows ADR-0003: exact command lines, the
 steps, and the raw-log path or a statement that none was kept.
 
-Common setup for every run here: the plan 0003 harness (`.claude/skills/reverser/references/tooling.md`
+Common setup for every run here: the plan 0003 harness ([`re/method/tooling.md`](../../re/method/tooling.md#runtime-harness-wine--gdb)
 § Runtime harness). wine 11 (new wow64), prefix `workspace/wineprefix`, rootful Xwayland `:7`, pinned
 `game.exe` in `workspace/runtime/game/`. Saves are written to
 `workspace/wineprefix/drive_c/users/$USER/Saved Games/Diablo II/`. No debugger and no breakpoints.

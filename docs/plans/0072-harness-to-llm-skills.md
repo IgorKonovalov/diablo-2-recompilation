@@ -1,6 +1,6 @@
 # 0072 — The agent harness moves to LLM_Skills; the method documents become public
 
-> **Status:** draft
+> **Status:** in-progress
 > **Created:** 2026-12-06
 > **Owner skill(s):** architect (Phases 1, 2, 5), archivist (Phase 3), human (Phase 4)
 > **Related ADRs:** 0001-target-toolchain-evidence-sources, 0006-docs-gate, 0023-review-tiers-and-gate-first-fixes; new 0039 (Phase 1)
@@ -168,3 +168,47 @@ the private `CLAUDE.md` imports it.
 ## Implementation log
 
 _(lanes append dated entries as phases land)_
+
+- **2026-12-06 — Phases 2 and 3 (orchestrating session, at the owner's direction).** Seven files moved
+  with `git mv` to `docs/method/` (4) and `re/method/` (3), each directory with a `README.md` naming the
+  owners. A rewrite script repointed 62 links to the moved files and 20 relative links inside them, and
+  turned the 5 public links into private files into code spans (`README.md`'s `CLAUDE.md` link among
+  them). Full old paths and `references/<file>` mentions were rewritten in the skills, `CLAUDE.md` (its
+  map gains `docs/method/`, `re/method/` and a *The harness* section), `tools/gate.py:6`,
+  `tools/harness_runner.py:26` and `re/method/finding-template.md`. Historical plain-text mentions stay,
+  as ADR-0039 rules. `LICENSE` and `README.md` drop `.claude/hooks/`, and the README's lanes section
+  points at the method directories and ADR-0039. Phase 3: gate E8 now errs on a link into `.claude/` or
+  to `CLAUDE.md` even where the file exists. A new overlay, `tools/gate/fixtures/E8-harness`, holds a
+  present `CLAUDE.md` and a link to it, and `test_gate` reports it at `docs/formats/harness.md:3`. This
+  is the planted-link check. The check is an E8 case, not a new W rule, because it is an error.
+  `evidence-rules.md` § Mechanical checks says so. `tools/backlog.py` drops `.claude` from `LINK_DIRS`,
+  and `test_backlog` now asserts the harness file is left alone. No skill held a markdown link to a
+  backlog entry, so there was nothing to convert. Suites `test_gate` (1 skip, Mermaid), `test_backlog`,
+  `test_cleanroom` (20), `test_export_build` (203) and `test_export_check` (202) pass. The gate is GREEN
+  with its 74 earlier warnings.
+
+- **2026-12-06 — Tier A review of Phases 2–3 (fresh-context reviewer, Opus): accept with fixes.** The
+  rename diffs carry only link and path edits. The 7 + 14 lists equal the 21 skill files, the gate is
+  green, and the E8 case has no false positives (`CLAUDE.md.bak` and a nested `docs/CLAUDE.md` pass). Fixes,
+  all applied:
+  - (1) `docs/tables/README.md:4` and (2) `docs/formats/experiments.md:8` still gave the old paths as
+    code spans; both now link the moved files. A plain-text grep restricted to the active files missed
+    them.
+  - (3) The list Phase 2 asks for, of every mention that remains, is below.
+  - (4) `re/method/tooling.md:261` no longer names `.claude/settings.json`.
+  - (5) The rewrite script had dropped the trailing slash from two directory links unrelated to the
+    move (`docs/plans/README.md` → `0064-cleanroom/`, `docs/specs/data/README.md` → `../../formats/`).
+    Both are restored.
+  - (6) `CLAUDE.md` § The harness says "not tracked here". That is true once Phase 4 lands, and this
+    branch merges right before Phase 4 runs.
+
+  **Remaining mentions of `.claude/` or `CLAUDE.md` outside the harness, with the reason each stays:**
+  - Historical plain text (ADR-0039): `docs/plans/done/` (33 lines), `docs/backlog/archive/` (6),
+    `docs/backlog.md` (5), `docs/findings/rng/` and `player/` (4).
+  - The same in live plans: `docs/plans/metrics.md`, plans 0059 and 0070, and `0064-cleanroom/brief.md`
+    and `S3.md`, where they record what was read or excluded at the time. ADRs 0003, 0006, 0008, 0009,
+    0019, 0031, 0032 and 0034 hold the plain text of accepted decisions.
+  - ADR-0039, this plan, and `docs/method/evidence-rules.md`'s E8 row name the harness on purpose.
+  - Tools that keep `.claude` as a forbidden or redacted name (`cleanroom.py`, `export_*`, and their
+    tests), `backlog.py`'s `LINK_DIRS` comment and its test fixture, the gate's E8 case and docstring,
+    and the `E8-harness` fixture.

@@ -631,7 +631,7 @@ G4. PlayerGiveGold(n): add min(n, cap − gold); drop the rest as piles (DropGol
   writes 0, and the rest add `delta` (395); writing the cap instead fails 101 cases, and the caps without the type
   test fail 68. (fn:sub_0053FF00_UnitAddGoldStat@0x0053FF00, run:2026-10-17-economy, run:2026-11-16-sweep2-s4e-emu, [items/0011 § S4e part 2](../../findings/items/0011-economy.md#plan-0066-batch-s4e-part-2-the-price-core-under-emulation-run2026-11-16-sweep2-s4e-emu))
 - G4. [I] In a party with another member in the level, a pickup goes through `PartyGoldShare` (a split by the party
-  count). Where gold stands in a pickup's order: [items/inventory § I](../items/inventory.md#i-pickup). (fn:sub_00540900_PartyGoldShare@0x00540900)
+  count). Where gold stands in a pickup's order: [items/inventory § I](inventory.md#i-pickup). (fn:sub_00540900_PartyGoldShare@0x00540900)
 
 **The pile amount.** A gold pile's amount is fixed when the gold item is created, then a monster drop is scaled:
 

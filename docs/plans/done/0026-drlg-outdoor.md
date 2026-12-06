@@ -92,7 +92,7 @@ generators, models them in `tools/drlg.py`, and replaces the oracle. When it is 
 - **Done when:** each layout claim carries a verdict or `not covered`.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   most of the work is a level walk with no fighting)
 - **What:** extend `tools/drlg.py` with the outdoor generators, replace the outdoor-layout oracle, and rerun the
   run:2026-10-12-drlg-gen logs. Log a new run over the outdoor levels of all five acts.

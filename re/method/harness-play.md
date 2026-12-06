@@ -59,12 +59,12 @@ polling or screenshots between casts; check the target's state from the log ever
 **Skip what Nova can't kill.** Nova is lightning. Before engaging, compute the target's lightning resistance for the
 current difficulty: MonStats `ResLi` / `ResLi(N)` / `ResLi(H)` plus whatever its special mods add (lightning
 enchanted and the other mods in the handler table of
-[monsters/0003](../../../../docs/findings/monsters/0003-special-monsters.md)). At 100 or more the pack is immune:
+[monsters/0003](../../docs/findings/monsters/0003-special-monsters.md)). At 100 or more the pack is immune:
 teleport past it to the next one. As a fallback, abandon a target after a few casts that leave its life unchanged.
 A run that needs lightning-immune monsters killed needs a second build (another element) and says so in its plan.
 
 **Teleport only to standable cells.** Every hop targets a cell whose collision value at activation has none of the
-player's blocking bits (`0x1C09`, [drlg/0005](../../../../docs/findings/drlg/0005-collision.md)) in a 3×3 square
+player's blocking bits (`0x1C09`, [drlg/0005](../../docs/findings/drlg/0005-collision.md)) in a 3×3 square
 around it, reached by a path over such cells. Never hop to a wall, water, a cliff edge or void, and never make
 near-zero hops (a hop of a cell or two wastes a cast and looks stuck). `tools/d2pilot.py` does this from the live
 log; its default hop is 10 sub-tiles.
@@ -102,7 +102,7 @@ For runs that need many unique and set drops (owner guidance, 2026-10-14):
 
 - **Raise magic find first.** Fill the expansion character's inventory with MF charms and wear MF gear, all built
   from recipe items (`tools/d2s.py build`) with stock affixes and ranges. Classic has no charms: use classic MF rings,
-  amulets and armour. MF is an input of the quality roll that [items/quality](../../../../docs/specs/items/quality.md)
+  amulets and armour. MF is an input of the quality roll that [items/quality](../../docs/specs/items/quality.md)
   models, so it doesn't weaken a reproduction; log the MF value the game uses and record each recipe's total.
 - **Farm a fixed superunique.** In Act V, take the second waypoint (Frigid Highlands) and go up from it: Eldritch the
   Rectifier and his pack stand there in every expansion game. Waypoint, a few teleports, Nova, loot, relaunch with

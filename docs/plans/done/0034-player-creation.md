@@ -77,7 +77,7 @@ experience turn into a level, and what does a level-up change? When it is done:
   Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   at most two slots)
 - **What:** write `tools/player.py`, a `tools/gdb/player.gdb` logger, and `tools/gdb/newchar-<class>.steps` steps
   files that create a character through the menu (the coordinates measured once and recorded in `tooling.md`); then

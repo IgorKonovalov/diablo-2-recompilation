@@ -94,7 +94,7 @@ It also settles the open question on the level the `aura` handler reads in a cla
   verdict. Every `contradicted` claim is a required case of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md))
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md))
 - **What:** write `tools/monstats.py`, chained after `tools/monspawn.py` and `tools/monspecial.py`. Log a new run and
   rerun the plan 0018 logs if they hold the stat lists.
 - **Logging:** at the end of monster init, each monster's class, level, difficulty, player count, mods, the stat

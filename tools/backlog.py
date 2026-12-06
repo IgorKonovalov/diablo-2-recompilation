@@ -41,8 +41,8 @@ relative links rebased onto docs/backlog/, and the archive entry becomes one str
 archive (ADR-0019): the post-merge sweep, idempotent. Runs migrate first (unless --no-migrate), then
 moves every closed entry still in docs/backlog/ into docs/backlog/archive/ (a lane on an older branch
 closed it in place) and every open entry found in archive/ back out, with `git mv` when the file is
-tracked. Then it rewrites relative links so they resolve again: links from any .md under docs/, re/,
-.claude/ or the root (and entry `context` items) that point at an entry's old place, and a moved entry's
+tracked. Then it rewrites relative links so they resolve again: links from any .md under docs/, re/
+or the root (and entry `context` items) that point at an entry's old place, and a moved entry's
 own links (one more or one fewer `../`). An entry link that does not resolve from where the entry sits but
 does from the other folder (an annotation written on an old branch) is healed the same way. `close` moves
 the entry it closes the same way.
@@ -537,7 +537,8 @@ def migrate(root, today, dry_run=False, log=print):
 
 # ---------------------------------------------------------------- archive (ADR-0019)
 
-LINK_DIRS = ("docs", "re", ".claude")    # trees whose .md files may link entries (plus root *.md)
+LINK_DIRS = ("docs", "re")    # trees whose .md files may link entries (plus root *.md); never the private
+                              # harness under .claude/ (ADR-0039): skills cite entries as code spans
 RE_ENTRY_REL = re.compile(r"docs/backlog/(?:archive/)?([^/]+\.md)")
 
 

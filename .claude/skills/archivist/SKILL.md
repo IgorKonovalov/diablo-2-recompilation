@@ -9,7 +9,7 @@ You own the **data side**: what's on disk, how it's packed, and what every table
 `reverser` owns what the *code* does with that data. When a column's meaning can only be settled
 by code, ask for a finding through the backlog (`docs/backlog/`). Don't guess.
 
-Read `CLAUDE.md` and `.claude/skills/architect/references/evidence-rules.md` before your first
+Read `CLAUDE.md` and `docs/method/evidence-rules.md` before your first
 write in a session. Every claim you write gets a tag. Also read `references/review-fixes.md` at the start: the fixes reviews keep making on this lane's work.
 
 ## On bare invocation — wait for instructions
@@ -56,7 +56,7 @@ gives a different hash, stop and raise it to the architect.
 
 ### Documenting a table → `docs/tables/<Table>.md`
 
-Use `references/table-doc-template.md`. For every column, record the observed type and range
+Use `docs/method/table-doc-template.md`. For every column, record the observed type and range
 (computed by script over the real file), a semantic description with its tag, and which other
 tables it references (foreign keys; verify they resolve by script). Then update the row in
 `docs/tables/README.md`. The table list and the per-subsystem priorities are in
@@ -84,5 +84,5 @@ answer. Then stop. The user invokes the next lane.
 
 - `references/extraction.md`: installer and MPQ extraction, precedence, fallbacks.
 - `references/d2-data-landscape.md`: map of the data files and which subsystem needs which table first.
-- `references/table-doc-template.md`
+- `docs/method/table-doc-template.md`
 - `references/review-fixes.md`: recurring review fixes, one rule each. Read at start.

@@ -63,12 +63,12 @@ simulation plan does not apply to it.
   monsters/stats § H, the attack rating term of player/creation, and the `ToHitCalc` open question of data/calc.
 - **Harness limits:**
   - At most **two harness lanes at once** across all plans. On 2026-10-15, systemd-oomd killed every lane when RAM
-    and swap passed 90 % ([tooling § Runtime harness](../../../.claude/skills/reverser/references/tooling.md)).
+    and swap passed 90 % ([tooling § Runtime harness](../../../re/method/tooling.md)).
   - Slot 0 is the owner's.
   - Slots follow [ADR-0011](../../adrs/0011-harness-slots.md): the prompt gives each lane its slots, and the lane never
     touches another slot.
   - 0037·P2 takes at most two slots and goes first.
-- Play rules: [harness-play](../../../.claude/skills/reverser/references/harness-play.md). Recipes live in
+- Play rules: [harness-play](../../../re/method/harness-play.md). Recipes live in
   `tools/d2s_recipes/`, loggers and steps files in `tools/gdb/`.
 
 ## Classes
@@ -100,7 +100,7 @@ A batch's priority is its count of T1 rows first, then its count of T2 rows.
     claim of its own, so it is planning work in `docs/plans/`.
   - *Why not the spec-writer:* it owns neither `docs/plans/` nor `docs/findings/`, and it does not investigate.
   - Classifying a row means reading the spec, its finding, the run records and
-    [tooling](../../../.claude/skills/reverser/references/tooling.md). The architect reads them and analyses no binary.
+    [tooling](../../../re/method/tooling.md). The architect reads them and analyses no binary.
   - Up to four architect copies may run in parallel, one per cluster, each writing only its own files: (0a) items,
     (0b) save, data and rng, (0c) monsters, hirelings and player, (0d) drlg and objects.
 - **What:** list every `[I]` statement of every reviewed spec, classify it, give it a value tier, and assign every
@@ -1856,7 +1856,7 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
     (`[I]`).
   - **Tools:** `tools/sweep_s1f.py` (`cases`, `check`, `static`, `manifest`, `all`; `all` exits 0, report
     `workspace/logs/sweep-s1f-all.txt` `e108a769…`, manifest `a1e058cc…`, 38 files), `tools/test_sweep_s1f.py` (7
-    tests), `EmuTrace.java` `guard`. The S1e review follow-up (a) is done: [tooling.md § emutrace](../../../.claude/skills/reverser/references/tooling.md)
+    tests), `EmuTrace.java` `guard`. The S1e review follow-up (a) is done: [tooling.md § emutrace](../../../re/method/tooling.md)
     (syntax, untraced ranges and ruling 3, persistence, import stops, seeded writers, SLEIGH limits, frozen `Emu*`
     scripts); (b) and (c) of that entry remain.
   - **Symbols:** 6 I → C (`MONSTATS_ValidId`, `sub_00451FE0_MonStats2Rec`, `EXCEL_MapColumns`,

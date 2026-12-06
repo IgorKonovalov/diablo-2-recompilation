@@ -160,7 +160,7 @@ The outdoor act generators (`OD0`–`OD1`) stay out of scope. Only the warp code
 
 ### Phase 2 — Bit-exact reproduction
 - **Owner skill:** reverser (agent-driven per
-  [harness-play](../../../.claude/skills/reverser/references/harness-play.md); a human may play)
+  [harness-play](../../../re/method/harness-play.md); a human may play)
 - **What:** model the maze generator, the act links and the warp points in `tools/drlg.py`. Replace the `MZ0`–`MZ1`
   oracle in `drlg.py gen`, and the logged warp points in `tools/collision.py`/`tools/monspawn.py`.
 - **Logging:** extend `tools/gdb/drlg-gen.gdb`:

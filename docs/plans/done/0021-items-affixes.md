@@ -113,7 +113,7 @@ boundary is the chosen row ids, and the property roll stays an oracle with the i
   required case of Phase 2, unless the architect rules it unreachable with stock data.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   a human may play)
 - **What:** write `tools/affixes.py` and chain it after `tools/uniques.py`, replacing plan 0019's builder oracles; log a
   new run and rerun the run:…-uniques logs of plan 0019 Phase 2 with the oracles replaced.

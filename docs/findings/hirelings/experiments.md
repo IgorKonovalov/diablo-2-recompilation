@@ -1,7 +1,7 @@
 # Hirelings: runtime experiments
 
 Run records for [hirelings/0001](0001-hirelings.md). Harness and evidence rules: ADR-0003, ADR-0004, ADR-0011;
-[tooling](../../../.claude/skills/reverser/references/tooling.md), [harness-play](../../../.claude/skills/reverser/references/harness-play.md).
+[tooling](../../../re/method/tooling.md), [harness-play](../../../re/method/harness-play.md).
 
 ## run:2026-10-16-hirelings
 

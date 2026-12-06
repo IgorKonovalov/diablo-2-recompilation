@@ -93,7 +93,7 @@ describe, so a reimplementation that skips it gives a different world after the 
   required case of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   **1 slot**, 2 allowed when the queue leaves one free; given in the prompt)
 - **What:** write `tools/rooms.py` (model and `check`), `tools/gdb/rooms.gdb` and its handler, and steps files that
   walk out of a room's range and back after killing part of a pack, operating objects and dropping items; log a run.

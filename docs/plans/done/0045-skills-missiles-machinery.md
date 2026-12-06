@@ -80,7 +80,7 @@ logged input here, stated in game frames; phases renumbered by the owner's 2026-
   `workspace/logs/combat/` (1 957 missile-defence events, 519 player Nova missile events, all matching) and
   `workspace/logs/stats/`.
 - **The harness limit.** Scripted play casts few targeted skills
-  ([harness-play](../../../.claude/skills/reverser/references/harness-play.md), "no targeted spells"). Tier A below is
+  ([harness-play](../../../re/method/harness-play.md), "no targeted spells"). Tier A below is
   chosen for what the pilot can cast: self-centred, directional and melee skills, auras and summons.
 - **Leads:** none registered yet for skills. Phase 1b searches (ADR-0007: fetched in session only) for skill-damage,
   synergy, missile pierce and range, and summon-limit documentation.

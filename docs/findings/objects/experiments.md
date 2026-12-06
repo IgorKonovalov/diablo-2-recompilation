@@ -79,7 +79,7 @@
     keys; the classic one has Nova on the right button. Sessions 7 and 8 used an earlier `objclassic.json` build on the
     expansion base, which is an expansion character. Sessions 10–23 ran with both saves in the directory, and the game
     picked `ObjClassic`. The table gives each session's character from the log's P0 `exp` flag.
-  - Scripted play per [harness-play](../../../.claude/skills/reverser/references/harness-play.md): waypoint travel
+  - Scripted play per [harness-play](../../../re/method/harness-play.md): waypoint travel
     (`d2pilot.py wp`, with the new `--wp-find`), then `d2pilot.py explore --nova 3 --loot 18 --persist 8`, adding
     `--es 30` in Nightmare and Hell. `--loot` is new: it operates the containers within 18 sub-tiles, hovering before the
     click. `--persist` is new too: a random hop instead of stopping on "no target".
@@ -292,7 +292,7 @@
     function's entry and return). Run with `MONSPAWN_WATCH=` empty, as before.
   - Character `ObjNova`, the save of run:2026-10-15-objects (`d54d5dc3…`, built with `tools/d2s.py build` from
     `tools/d2s_recipes/objnova.json`), installed per session (`saves.py --slot 1` aside / install / restore, tag `h5b`).
-  - Scripted play per [harness-play](../../../.claude/skills/reverser/references/harness-play.md):
+  - Scripted play per [harness-play](../../../re/method/harness-play.md):
     `tools/h5b_sessions.py run --slot 1 --tag h5b --saves workspace/scratch-h5b/saves --run run-2026-10-19-h5b <s>`,
     one game per session, a built-in watchdog (log silent for 90 s or gdb's exit line). Each session's commands
     (waypoint, `explore` with `--loot`, `--loot-fns`, `--loot-trap`, descents, `objop` with `--obj-mem`, `--trap-types`

@@ -123,7 +123,7 @@ fires) and the inactive-unit restore are named only.
   `sparsePopulate`, plan 0014).
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   the owner may play, as in plan 0014)
 - **What:** write `tools/objects.py` and plug it into `tools/monspawn.py` in place of the objects part of the RW1 → RW4
   seed oracle (and the preset-object part, if Phase 1 covers it); feed the object marks it predicts to the collision model

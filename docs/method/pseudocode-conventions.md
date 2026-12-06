@@ -79,7 +79,7 @@ a three-line step or a plain list. Keep each diagram small enough to read withou
 
 ## Illustrations (local site)
 
-[ADR-0034](../../../../docs/adrs/0034-local-documentation-site.md) lets a page name an animated illustration that
+[ADR-0034](../adrs/0034-local-documentation-site.md) lets a page name an animated illustration that
 `tools/site_build.py` builds on the reader's own machine from their own game files: a maze growing room by room, a
 drop resolving from its treasure class. The picture is game art and never enters git, so the page names it with a
 fenced block, never with a link or an image.
@@ -121,7 +121,7 @@ fenced block, never with a link or an image.
   block after the heading it illustrates, as with a diagram, and only after the pseudocode, never in its place; the
   tool must then follow that section without a known disagreement.
 - **Review.** A lane that places or edits a block, or writes a generator's caption or calculation text, writes
-  explanatory statements over specs and takes Tier A ([ADR-0030](../../../../docs/adrs/0030-verdict-lanes-and-wiki-tier-a.md)).
+  explanatory statements over specs and takes Tier A ([ADR-0030](../adrs/0030-verdict-lanes-and-wiki-tier-a.md)).
 - **The gate checks the block** (rule E19 of `evidence-rules.md`, `python3 -I tools/site_build.py check`): the six
   keys and nothing else, a valid unique `id`, a `tool` that exists, `illustrates` links whose file and `#anchor`
   resolve. It does not check that the caption restates the section; review does.

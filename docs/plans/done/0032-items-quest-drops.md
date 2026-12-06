@@ -90,7 +90,7 @@ boss's creation in an expansion Nightmare or Hell game. The kills this plan need
   of Phase 2.
 
 ### Phase 2 — Bit-exact reproduction
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md),
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md),
   after plan 0031 Phase 2 lands the NPC action; at most two slots; owner play is the fallback for bosses scripted play
   can't kill)
 - **What:** extend `tools/tc.py` (B6) and the item chain (rewards), add quest-state lines to `tools/gdb/tc-drops.gdb` or

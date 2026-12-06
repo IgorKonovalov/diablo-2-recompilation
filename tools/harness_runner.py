@@ -23,7 +23,7 @@ Command line (no game is started by any of these):
                                                                  # print its pid: wait once with
                                                                  # `tail --pid=PID -f /dev/null`
 
-Rules this library implements are stated in .claude/skills/reverser/references/harness-play.md (§ Before the batch,
+Rules this library implements are stated in re/method/harness-play.md (§ Before the batch,
 § Running a batch unattended, § Runners and the library); it does not restate them. Stdlib only.
 """
 import json

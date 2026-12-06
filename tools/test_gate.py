@@ -56,6 +56,7 @@ EXPECT = {
 
 # overlay -> (rule, file, line), for overlays that test a second case of a rule
 EXPECT_MORE = {
+    "E8-harness": ("E8", "docs/formats/harness.md", 3),     # a link to the private harness (ADR-0039), file present
     "E17-html": ("E17", "docs/formats/drawing.md", 5),     # a <word> in a label is taken for a tag
     "E17-relabel": ("E17", "docs/formats/drawing.md", 5),  # a node id given a second label
     "E3-dup": ("E3", "docs/formats/experiments.md", 7),   # id already defined in a findings experiments.md

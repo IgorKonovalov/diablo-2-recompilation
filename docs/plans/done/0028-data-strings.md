@@ -34,7 +34,7 @@ them and checks them against a model of the code, then writes the spec. When it 
 ## Phases
 
 ### Phase 1 — Log the lookups and model them
-- **Owner skill:** reverser (agent-driven per [harness-play](../../../.claude/skills/reverser/references/harness-play.md);
+- **Owner skill:** reverser (agent-driven per [harness-play](../../../re/method/harness-play.md);
   one slot)
 - **What:** extend `tools/tbl.py` with a lookup model (`index`, `key`, `probe`), write `tools/gdb/strings.gdb`, and log
   a session of ordinary play. Lookups happen constantly (the UI, item names, monster names), so a short session in

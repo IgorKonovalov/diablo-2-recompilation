@@ -213,7 +213,7 @@ check). The runtime harness also needs a rootful Xwayland display for the game (
 6. Check the docs: `python3 -I tools/gate.py` (add `--full` to rerun the parser surveys against
    `workspace/`).
 7. For runtime experiments, set up the harness as described in
-   [`tooling.md` § Runtime harness](.claude/skills/reverser/references/tooling.md#runtime-harness-wine--gdb): the game
+   [`tooling.md` § Runtime harness](re/method/tooling.md#runtime-harness-wine--gdb): the game
    directory `workspace/runtime/game/` (the pinned `game.exe` with the DLLs, `d2.lng` and MPQs the tooling notes
    list), a plain `wineboot -i` prefix in `workspace/wineprefix/`, and `tools/d2run.py`, which
    starts the game on its own hidden Xwayland display and hands it to gdb. Further copies run side by side in slots
@@ -249,7 +249,9 @@ parses game files runs with `-I` from `tools/`.
 
 ## How the work is organised
 
-The research runs as four lanes, each a Claude Code skill in `.claude/skills/`:
+The research runs as four lanes, each a Claude Code skill. The skills and the agents' settings are kept
+outside this repository; the rules and methods they apply are here, in [`docs/method/`](docs/method/README.md)
+and [`re/method/`](re/method/README.md):
 
 | Lane | Owns |
 |---|---|
@@ -259,9 +261,10 @@ The research runs as four lanes, each a Claude Code skill in `.claude/skills/`:
 | `spec-writer` | turns findings and table docs into `docs/specs/`, and keeps the wiki in step with them |
 
 Lanes hand work over through [plans](docs/plans/README.md) and the [backlog](docs/backlog/README.md). Durable
-decisions are recorded as [ADRs](docs/adrs/README.md). Commit hygiene (no game data, explicit staging, no history
-rewrites, a green docs gate) is enforced by hooks in `.claude/hooks/`. [`CLAUDE.md`](CLAUDE.md) is the map for
-agents.
+decisions are recorded as [ADRs](docs/adrs/README.md); the project's non-negotiables are restated in
+[ADR-0039](docs/adrs/0039-harness-private-method-public.md). Commit hygiene (no game data, explicit staging, no
+history rewrites, a green docs gate) is enforced by the agents' hooks, and the docs gate is
+`python3 -I tools/gate.py`.
 
 ## Legal
 
@@ -270,6 +273,6 @@ affiliated with or endorsed by Blizzard. It contains no game assets, executables
 (short illustrative rows at most), only original documentation produced by analysing a legally
 owned copy.
 
-Our own work is licensed by content type: code (`tools/`, `re/ghidra_scripts/`, `.claude/hooks/`)
+Our own work is licensed by content type: code (`tools/`, `re/ghidra_scripts/`)
 under the MIT License ([LICENSE-CODE](LICENSE-CODE)), everything else, the documentation included,
 under CC BY 4.0 ([LICENSE](LICENSE)).
