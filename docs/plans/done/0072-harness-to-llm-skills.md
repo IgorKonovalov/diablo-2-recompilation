@@ -1,6 +1,6 @@
 # 0072 — The agent harness moves to LLM_Skills; the method documents become public
 
-> **Status:** in-progress
+> **Status:** done
 > **Created:** 2026-12-06
 > **Owner skill(s):** architect (Phases 1, 2, 5), archivist (Phase 3), human (Phase 4)
 > **Related ADRs:** 0001-target-toolchain-evidence-sources, 0006-docs-gate, 0023-review-tiers-and-gate-first-fixes; new 0039 (Phase 1)
@@ -212,3 +212,37 @@ _(lanes append dated entries as phases land)_
   - Tools that keep `.claude` as a forbidden or redacted name (`cleanroom.py`, `export_*`, and their
     tests), `backlog.py`'s `LINK_DIRS` comment and its test fixture, the gate's E8 case and docstring,
     and the `E8-harness` fixture.
+
+- **2026-12-06 — Phase 4 (orchestrating session, owner's direction): the move, ADOPTING.md steps 0–10.**
+  - Preconditions: `main` clean at 42c0e457, the only worktree, LLM_Skills current, no
+    `projects/recompilcation-project/`.
+  - Step 1: 22 tracked files (29 less the 7 moved), none untracked under the harness directories, and
+    no secret in `settings.json` or the hooks.
+  - Copied by `git ls-files` + rsync. The copy is identical to the source (`diff -r`) and was
+    committed in LLM_Skills (`bbf7a78`) before anything was untracked here.
+  - Then `git rm --cached` of `.claude` and `CLAUDE.md`, the working copies deleted,
+    `link.sh recompilcation-project`, and `.gitignore` gains `.claude/` and `CLAUDE.md`. The project
+    commit is `3be01840`, and `link.sh --check` exits 0.
+  - Hooks fed their deny cases through the links: broad add, push and forced `workspace/` add each
+    denied. The attribution hook denied this session's own test command.
+  - `gate-on-commit.test.mjs` failed 15/15 through the link, because it found the repository from
+    its own path, which now resolves into LLM_Skills. The same test was already 4/15 before the move:
+    it copied only `tools/gate.py` into its throwaway repository, while the gate has since come to
+    import `backlog.py`, run `quirks.py` and `site_build.py`, and check links to `README.md` and
+    `tools/*.py`. Fixed in LLM_Skills (`92eb9dd`): the repository comes from `$CLAUDE_PROJECT_DIR` or
+    the git top level, and the throwaway repository is `git archive HEAD`. Now 15/15.
+  - CI view: in an unlinked worktree of `3be01840` with no `.claude/` and no `CLAUDE.md`, the gate is
+    GREEN (74 warnings, as in the linked checkout) and `test_backlog`, `test_cleanroom`,
+    `test_export_build` and `test_export_check` pass.
+  - The LLM_Skills README row is `38ce22d`.
+  - Still open from Phase 4's Done when, because it can only be seen from outside this session: a
+    *new* Claude Code session in the checkout lists the four lane skills and loads `CLAUDE.md`.
+- **2026-12-06 — Phase 5.**
+  - The architect skill gains *Lane start* (`845e0d0` in LLM_Skills): workspace link, then
+    `link.sh` + `--check`, before any agent turn. `CLAUDE.md` § The harness says the same, and the
+    orchestrator's worktree memory is updated.
+  - Checked end to end on a throwaway lane worktree (`lane/p72v`, removed): linked, `--check` 0,
+    `git status` clean with the links present. A docs commit with a planted link to `CLAUDE.md` was
+    denied by the gate-on-commit hook with the new E8 message.
+- **Close.** Phases 1–5 done. The new-session check above is left to the owner's next session.
+  Both repositories need a push, and that is the owner's.
