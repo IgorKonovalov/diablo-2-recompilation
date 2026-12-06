@@ -1,6 +1,6 @@
 # ADR index
 
-Next free number: **0039**
+Next free number: **0040**
 
 | # | Title | Status |
 |---|---|---|
@@ -42,3 +42,4 @@ Next free number: **0039**
 | [0036](0036-schematic-illustrations-in-the-export.md) | Schematic illustrations in the public export: our own drawings may leave the machine, game art never (amends 0034, 0035) | accepted (owner, 2026-11-16) |
 | [0037](0037-scripted-widgets-in-the-export.md) | Scripted widgets in the public export: small scripts of our own, from the specs' rules and hand-written illustrative rows, checked like page text (amends 0035, 0036) | accepted (owner, 2026-11-17) |
 | [0038](0038-one-command-publish-of-the-export.md) | One-command publish of the export: a script copies each cut, the owner's run pushes it (amends 0035) | accepted (owner, 2026-11-17) |
+| [0039](0039-harness-private-method-public.md) | The agent harness is private in LLM_Skills; the method documents the public tree relies on (evidence rules, pseudocode conventions, templates, runtime harness and play rules) are public in `docs/method/` and `re/method/` | proposed |
