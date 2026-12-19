@@ -1,6 +1,6 @@
 ---
 based_on:
-  - docs/specs/quirks/README.md 2026-11-16
+  - docs/specs/quirks/README.md 2026-11-17
 ---
 
 # Quirks: the traps a faithful rebuild must keep
@@ -25,16 +25,16 @@ independent.
 
 | Class | Entries | Confirmed |
 |---|---|---|
-| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 26 | 19 |
-| [2. Rounding and float](#2-rounding-and-float) | 21 | 16 |
+| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 26 | 20 |
+| [2. Rounding and float](#2-rounding-and-float) | 21 | 17 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 79 | 61 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 123 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 135 | 112 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 28 | 17 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 79 | 62 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 135 | 116 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 28 | 20 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 72 | 34 |
-| **Total** | 538 | 402 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 72 | 44 |
+| **Total** | 538 | 423 |
 
 ### 1. Arithmetic width and sign
 
@@ -92,7 +92,7 @@ cannot compile is stored as an error and evaluates to 0, where a forgiving parse
 When things happen, in frames. A scheduled action ends a number of frames after it starts, and the community
 breakpoint tables count one less. A scheduled action does not follow a rate change made after it starts, while an every-frame monster takes the new rate at its next advance. A monster's attack
 rolls its extra-damage draws when the attack begins, and the to-hit and damage at the hit frame, with the monster's
-own thinking drawing in between. Eleven of the class's 28 entries are read from the code only. Entries:
+own thinking drawing in between. Eight of the class's 28 entries are read from the code only. Entries:
 [class 7](../specs/quirks/README.md#7-timing-and-frame-edges).
 
 ### 8. Multiplayer edges
@@ -127,7 +127,7 @@ Thirty claims from community bug lists were compared with the code
 ([community claims](../specs/quirks/README.md#community-claims)): 20 hold, 4 are contradicted, 3 do not apply to
 1.14d and 3 could not be settled. Agreement with a community page proves nothing by itself, because much of that
 knowledge comes from older versions. Each claim that holds is listed as an ordinary entry at its own level, and most of
-those are read from the code only: of their 21 entries, 5 are confirmed and 16 are not.
+those are read from the code only: of their 21 entries, 9 are confirmed and 12 are not.
 
 The claims that do not hold are
 [listed in the index](../specs/quirks/README.md#community-claims-that-do-not-hold). A rebuild must not restore them.
@@ -163,7 +163,7 @@ page should keep two things apart.
   code does, not something a player saw. The party-share distance rule is one such: the code's map reproduced under
   emulation, with no logged kill separating it. Emulation shows what a function does with its inputs, not who calls it
   or how often in a real game ([what emulation can confirm](how-we-know.md#emulated-reproduction-one-function-run-on-its-own)).
-- **Read from the code is the weaker statement.** About one in four of the entries (136 of 538) are only read from the
+- **Read from the code is the weaker statement.** About one in five of the entries (115 of 538) are only read from the
   code and not yet checked against anything independent. A trap in this group is probably real and has not been
   tested.
 

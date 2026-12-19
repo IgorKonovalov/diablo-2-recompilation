@@ -1,8 +1,8 @@
 ---
 based_on:
   - docs/specs/anim/README.md 2026-11-16
-  - docs/specs/anim/timing.md 2026-11-16
-  - docs/specs/anim/movement.md 2026-11-16
+  - docs/specs/anim/timing.md 2026-11-19
+  - docs/specs/anim/movement.md 2026-11-17
 ---
 
 # Animation and timing
@@ -19,7 +19,7 @@ are less sure. Terms are in the [glossary](../glossary.md).
 Only what the server does is covered. Which cel the client draws and the client's own animation clock are
 presentation and stay out ([how we know](how-we-know.md)). Which mode a unit is asked to enter, and when, is an input:
 for a player it is the request from the client ([skills and missiles](skills.md)), for a monster the AI's command
-(not yet specified), and the path a unit follows is the planner's ([pathing](pathing.md)). The specs were compared against recorded runs
+([monster AI](monster-ai.md)), and the path a unit follows is the planner's ([pathing](pathing.md)). The specs were compared against recorded runs
 (tens of thousands of logged mode starts, schedules and steps, no mismatch in the closing check); the
 [evidence sections](../specs/anim/timing.md#evidence) list the runs. Where a statement is read from the code but no
 run separates it, this page says so.
@@ -64,8 +64,9 @@ The record comes from `animdata.d2` ([format](../formats/animdata.md)). Its name
 the mode token and the weapon class ([timing § B](../specs/anim/timing.md#b-the-animation-record)): for a player the
 character's token, the mode (`A1`, `SC`, `GH` and so on) and the class of the weapon in hand; for a monster its
 MonStats code, the mode and its MonStats2 base weapon. A record gives a frame count, a base speed and, per frame, an
-event byte (1 to 4). A name with no record falls back to a default of 2 048 frames at speed 256; no logged case met
-it. When a name appears twice in the file, the earlier one in its block wins.
+event byte (1 to 4). A name with no record falls back to a default of 2 048 frames at speed 256, with no event bytes
+(returned 4 834 times across 11 sessions: 4 202 while monster speeds are built at load, and 632 for three monster
+classes in mode 14). When a name appears twice in the file, the earlier one in its block wins.
 
 A transformed player (werewolf, werebear) uses the form's record, start frame and rate; the mode is mapped to the
 monster's. The name and lookup were met in every logged rate call, and the fallback steps for modes the form lacks
@@ -94,9 +95,10 @@ What follows from it:
 
 - The mode lasts `n = max(2, ceil(256 (F - S) / r))` game frames from its start frame `T`; the end fires at `T + n`.
   This length holds at every logged rate (over 25 000 schedules in the first run, 34 000 over both parts).
-- A frame event on animation frame `f` fires at `T + max(1, ceil(256 (f - S) / r))`, and only if that is not after the
-  last step. These closed forms equal the logged events and ends of every non-sequence schedule (45 913); the dropped
-  late event and the case with no step, which no logged schedule meets, hold under emulation.
+- A frame event on animation frame `f` fires at `T + max(1, ceil(256 (f - S) / r))`, and only if that is within the
+  step count `ceil(256 (F - S) / r) - 1` (with no step, when `r >= 256 (F - S)`, no frame event fires at all even
+  though `n` is 2). These closed forms equal the logged events and ends of every non-sequence schedule (45 913); the
+  dropped late event and the case with no step, which no logged schedule meets, hold under emulation.
 - **A rate change does not move queued events.** Once a mode has started, a later change of speed (a weapon swap, an
   aura, a curse) leaves its events where they were (72 014 logged events fire there), and nothing the rate function
   calls reaches the queue. Only some skills' own functions rebuild the list, from the rate at their call
@@ -165,8 +167,12 @@ Three details matter for a reimplementation:
 - **Divisions are unsigned except for movement.** A negative factor would wrap to the cap instead of slowing the unit,
   but no stock item gives a negative bonus, so it is not met.
 
-Every branch was compared at all of the roughly 298 000 logged rate calls. The factor floors (25 for moving, 15 for
-attack) and the cap that applies to a negative result were never reached in the run; they are read from the code.
+Every branch was compared at the roughly 298 000 logged rate calls of the main runs and 48 118 more in a follow-up
+slow session. Under a Holy Freeze slow, monsters reached the moving floor of 25 (105 calls) and the attack floor of 15
+(111 calls, all at raw factor 10), and both monsters and players reached the default branch's floor of 15 (139 monster
+and 14 player calls); no player reached the moving or attack floor (least logged player factors 150 and 80). The
+attack floor across raw factors 11 to 14, the default branch's 175 cap, block's floor of 1 and the 32 767 rate cap
+that a negative unsigned factor would wrap to were not reached and are read from the code.
 A new monster's stats 67, 68 and 69 are 75, 100 and 100 (13 693 logged plain monsters; two others and some modded
 units start otherwise). A new player's are 100 each, read from the code. The rate is recalculated from 24 server call
 sites, a count two tools agree on; their roles (mode starts, equipping, auras, curses, chill, the slowing states)
@@ -204,10 +210,11 @@ the bonus map. The runs, the last with level 99 characters, logged hit recovery 
 30 get-hits at each, for the Amazon, Necromancer, Sorceress, Druid and Assassin, and every length matched. The runs are
 short of some rates: three FHR rates of 30 events for the Barbarian and the Paladin, a third FCR
 rate for three classes and two others ([timing § K3](../specs/anim/timing.md#k-breakpoints-derived)). Those
-breakpoints are derived, not seen.
+breakpoints, and those at the factor floors (15, 25 and block's 1, where no schedule was logged), are derived, not
+seen.
 
-**Counting the end.** A mode ends `n` frames after its start, while the community tables count `N = n - 1`, the last
-step. The server starts the next action in the frame its request arrives. The stock client's held request arrives at
+**Counting the end.** A mode ends `n` frames after its start, while the community tables count `N = n - 1` (the last
+event step whenever the mode has at least one step, as every logged one here does). The server starts the next action in the frame its request arrives. The stock client's held request arrives at
 `T + N` for a held ordinary action and at `T + n` for held Lightning, so the community's number is the interval a held
 button gives with this client ([timing § L4](../specs/anim/timing.md#l-the-frame-events-as-gates)). The client's own rule for when
 it sends a held request is not read.
@@ -344,7 +351,8 @@ flowchart LR
   the next mode change ([movement § A3](../specs/anim/movement.md#a-speeds), read from the code; the 33 067 logged
   rate calls after such a command reproduce with the stat 67 they carry).
 - **Walk and run animation bases of a monster** are worked out at load from its records and scaled to its base class
-  (compared at all logged moving and knockback calls, 54 classes with a run scaling).
+  (compared at all logged moving and knockback calls, 54 classes with a run scaling; classes without a walk record get
+  the 256 fallback, 128 for run below class 410, checked across all 734 rows in 11 loads).
 - **Two bases, one factor.** The path speed moves the unit and the animation base only paces the animation; both take
   the same factor (over 200 000 logged moving calls with a factor other than 100).
 - **Knockback** moves at a fixed 4 096 (one subtile per frame on an axis).
@@ -440,7 +448,8 @@ From the specs' open questions ([timing](../specs/anim/timing.md#open-questions)
   here; the AI itself is [monster AI](monster-ai.md).
 - **Branches the runs left short.** Some rates (three FHR rates for the Barbarian and the Paladin, some FBR and FCR
   rates, a second set of IAS rates), the Druid's throws (29 of the 30 wanted), a player's knockback length (two starts in all),
-  the moving-factor floor of 25, Charge at a low stat 67, and Slows Target. The statements stay "read from the code" and none waits on a mismatch.
+  whether a player reaches the moving-factor floor of 25 in stock play (monsters reach it under Holy Freeze), Charge
+  at a low stat 67, and Slows Target on a player. Their unreached statements stay read from the code and none waits on a mismatch.
 - **Reading of the code left open.** A few functions were not read (one called when a mode is set, part of the
   sequence mode test), and whether a player's
   knockback-to-get-hit branch is ever reached, and the two flags that switch a move-first skill's rate branch and
