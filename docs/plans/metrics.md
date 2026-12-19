@@ -924,6 +924,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-19 | `lane/s59c` | 0059 P4 | spec-writer | 297 189 | 49 | 12 | — | — | — |
 | 2026-12-19 | `lane/s59c` review | 0059 P4 | architect-review | 0 | 7 | 3 | — | accept (Tier A) | 0; spec promotion, outside the Tier B audit count |
 | 2026-12-19 | `lane/close59` | 0059 close | architect-plan | 0 | 16 | 5 | — | accept | 0; closed plan 0059 into docs/plans/done/ |
+| 2026-12-19 | S4r2 re-run | 0073 P4 | cleanroom | 678 349 | 55 | 22 | — | first pass 0 of 1 820 different (was 47); final 0 on run 1; audit clean (55 calls) | — |
+| 2026-12-20 | `lane/p73p4` review | 0073 P4 | architect-review | 0 | 8 | 5 | — | accept (Tier A) | 0; clean-room triage & conformance sync, outside Tier B audit count |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
