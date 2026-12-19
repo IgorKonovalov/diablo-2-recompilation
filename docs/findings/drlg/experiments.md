@@ -967,6 +967,21 @@
     one_or_two s=1: calls 100; r & 3 == 0 (Near(d) twice) 26; else branch 74, of which Near(49) 34
   ```
   Conclusion: [drlg/0008 § Plan 0064 statements](0008-outdoor.md#plan-0064-statements-2026-11-10) (a), (c) and (d).
+- **Addendum 2026-12-19: plan 0073 Phase 2, clean-room S4 single-branch controls (static, no new session; `lane/r73p2`).**
+  `tools/outdoor_s4_controls.py` (sha256 `b9c417924931f4d4…`; `tools/drlg.py` sha256 `e896b15a1ddd9ce5…`, unchanged)
+  collects the 522 verified outdoor windows of this run (`572 211` checks, `0` mismatches) and the 91 windows of
+  [run:2026-10-16-sweep-mazes](#run2026-10-16-sweep-mazes) (`153 567` checks, `0` mismatches), then replays single-branch
+  counterfactuals for the plan 0064 S4 unstated steps into `workspace/logs/r73p2/s4-controls.txt` (sha256
+  `27b80d346041e11b…`, manifest `workspace/logs/r73p2/manifest.txt`, `sha256sum -c` passes). Separating window counts on
+  this run (`522` windows): G4 `W & 1` and `F & 2` both tested `236`; G4 replacement `sub 63` clears `260`; G4 non-wall
+  non-`F & 2` cells left untouched `254`; G4 wildcard rejects `Def 0` `18`; G4 wildcard skips `OutCellNotOpening` `94`;
+  L5 `OutCellNotOpening` applied to wildcard `−5` `10` (level 111 seed 3101: `2 376 → 2 361` draws, seed
+  `E645993C:40AF44A9 → 425553F9:40541193`); L5 replacement `sub 30` or `sub 31` covered `0x100` `36` each; L4 descending
+  even-cell gate scan `24`; J5 interior-only `OutFillRandom` shuffle `56`; J5 Kurast `PlaceRandom` `pad = 1` `48`; H3
+  `A1BridgePlace` testing `(x + 2, y)` when `O.flags & 4` `2` (level 6). Controls with `0` separating windows (`0 / 522`
+  and `0 / 91`, kept `[I]`): L5 skipping `OutCellNotOpening` on non-wildcard cells, L6 columns-outer fallback scan, and
+  H3 omitting `OutCellFree` when `!(O.flags & 4)`. Conclusion:
+  [drlg/0008 § Plan 0073 Phase 2](0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19).
 
 ## run:2026-10-15-acts-3-5
 

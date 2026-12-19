@@ -584,7 +584,7 @@ address,kind,name,signature,confidence,subsystem,evidence
 0x00553180,func,sub_00553180_PlayerSetClient,,I,save/d2s,docs/findings/save/0001-d2s-io.md
 0x005531C0,func,sub_005531C0_PlayerGetClient,,I,sim/frame,docs/findings/frame/0003-timers-activation.md
 0x00553220,func,sub_00553220_UnitFrameReset,,I,save/d2s,docs/findings/save/0001-d2s-io.md
-0x00553380,func,sub_00553380_UnitSetEvent,,I,items/cube,docs/findings/items/0008-cube.md
+0x00553380,func,sub_00553380_UnitSetEvent,"void __fastcall UnitSetEvent(void * unit, ushort event, uint arg)",C,items/cube,docs/findings/ai/0013-batch12.md
 0x005533D0,func,SUNIT_AnimInit,,I,anim/timing,docs/findings/anim/0001-modes-frames.md
 0x00553570,func,SUNIT_SetMode,,I,anim/timing,docs/findings/anim/0001-modes-frames.md
 0x00553720,func,sub_00553720_PortalPartnerGet,,I,quests/travel,docs/findings/quests/0002-travel.md

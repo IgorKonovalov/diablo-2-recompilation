@@ -850,4 +850,4 @@ prints `monster level 68 (difficulty index 2)`, and `--exp 0` prints 67.
 - [L] The draws of `sub_0046C1A0_ClientCritterCreate` belong to `monsters/spawn`.
 - [L] `MonStats2Rec`'s own range test (D1's "none"): the lead is the inline form of the same lookup in `MonSpawnTry`
   (step note D1). No stock class reaches it. Filed for the reverser:
-  [monstats2rec-bound-test](../../backlog/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md).
+  [monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md).

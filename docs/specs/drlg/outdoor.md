@@ -1944,7 +1944,7 @@ are the `Range(6 or 2)` and seven first uses. Blood Moor is 12 × 7 cells (its l
   that the stock tables never reach: a second side bit on one jungle cell (J2e), a river-column `Def` above 15 (H3),
   and `LinkOutdoorFlags`' `B.dir[i + 1]` past link entry 14 (H0), where the code reads the next slot.
 - [L] **Steps no finding states** (plan 0064 Phase 4; filed for the reverser as
-  [plan-0064-outdoor-unstated-steps](../../backlog/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md),
+  [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md),
   whose items give the clean-room implementer's guesses that scored right as leads): (a) G4: the DS1 wall and floor
   layer the match and the stamp read, what a sub-index-63 wall cell of a replacement variant writes, which cells "the
   others are covered" means, and whether G3's `N = 0` exit also takes `N < 0`; (b) L5: whether the Act V match callback

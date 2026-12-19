@@ -360,10 +360,11 @@ flowchart TD
   `SkillReviveDo`, `SummonFinish` and `SkillDo71Taunt`. (fn:sub_005B0FF0_MonAiKeepNear@0x005B0FF0,
   fn:sub_005DD330_AiCtlFollowSet@0x005DD330, fn:sub_005A0C00_UniqueMinions@0x005A0C00, fn:sub_005D8570_SkillDo71Taunt@0x005D8570)
 - [I] **`MonSpcWalkCheck`** (only with a target): `MonAiBossSightPause` (class 250, a champion or unique, or a
-  `boss`, at distance below 20 from a **player** target, `AiCtl` flag `0x10` clear: `UnitSetEvent(U, 16, 0)`, set the flag, `MonAiIdle(20)` [corrected, `lane/s52a` review, 2026-11-04]); `UModTeleportTry` (drlg/lifecycle); then, for an `isMelee` class allowed its mode, in a level with
+  `boss`, at distance below 20 from a **player** target, `AiCtl` flag `0x10` clear: `UnitSetEvent(U, 16, 0)` at `0x005B11BD` — writing `U+0x6E = 16`, `U+0x70 = 0`, `UnitMarkUpdated(U)` and `U+0xC4 |= 0x400` at `0x005533B9`, `[C]` on `UnitSetEvent` in [ai/0013 § 2.1](0013-batch12.md#21-the-town-chain) — set the flag, `MonAiIdle(20)` [corrected, `lane/s52a` review, 2026-11-04]); `UModTeleportTry` (drlg/lifecycle); then, for an `isMelee` class allowed its mode, in a level with
   `MonSpcWalk` non-zero and the distance above it: a teleport-point test toward the target (`AiApproachPointTest`; passing, the target is unchanged),
   else search kind 11, else `MonAiWanderRing(4)` and stop; a found **unit** replaces the target and distance [corrected, `lane/s52a` review, 2026-11-04]. (fn:sub_005B13E0_MonSpcWalkCheck@0x005B13E0,
-  fn:sub_005B1140_MonAiBossSightPause@0x005B1140, fn:sub_005B11F0_UModTeleportTry@0x005B11F0,
+  fn:sub_005B1140_MonAiBossSightPause@0x005B1140, fn:sub_00553380_UnitSetEvent@0x00553380,
+  fn:sub_0064C040_UnitMarkUpdated@0x0064C040, fn:sub_005B11F0_UModTeleportTry@0x005B11F0,
   fn:sub_005DC640_AiApproachPointTest@0x005DC640, tbl:Levels.txt:MonSpcWalk, tbl:MonStats.txt:isMelee)
 
 ### 6. Target search

@@ -527,7 +527,7 @@ or doc that already held it. Where none did, the point went to a new reverser en
   (`[I]`, data/0001 § 5, data/excel B1 and C1), with the 136-regions-per-game count `[C]`. D1: "none" is a `MonStatsEx`
   outside `[0, nMonStats2)` read signed, the form of the same lookup inline in `MonSpawnTry` (`[I]`, monsters/0002 § 6);
   unreached on stock data (`[C]`, table survey); the Inputs row now says signed, as tables/MonStats does. The getter's
-  own test is a new `[L]`, filed as [monstats2rec-bound-test](../../backlog/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md).
+  own test is a new `[L]`, filed as [monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md).
 - **conformance** ([entry, closed](../../backlog/archive/2026-11-10-architect-spec-writer-plan-0064-conformance-drop-inputs.md);
   S1 rows 4–5, S2 rows 2–3, S3 row 1, S4 rows 1 and 24). § Drops names `killer_mf` and `owner_mf` (items/quality § C,
   absent = 0) and links golden-trace § Drop cases; the B2 digest row and mismatch item 4 link the format's level set, order
@@ -541,7 +541,7 @@ or doc that already held it. Where none did, the point went to a new reverser en
   G4 in part (7: the variant stride `(g.w + 1)·(v + 1)` `[C]`, and "63 means any" = `baseDef + wildcard` `[I]`, drlg/0008
   § 7); H6/H6e (12: no jitter call, so no draw, for a failed search `[I]`, drlg/0008 § 8 and § 16.3); F1 (13: level 3
   falls through to the shuffle `[I]`, drlg/0008 § 6); H0 (row 20: rows 6–14 store `not1` = `not2` = 0, a `[C]` legend).
-  Routed to the new [plan-0064-outdoor-unstated-steps](../../backlog/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
+  Routed to the new [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
   and stated as one `[L]` under *Open questions*: the rest of (7), (8) L5, (9) L4/L6, (10) J5, (11) H3, (14) C5, and
   where the insert puts a node that sorts before the head. **Items 1–4 (H6d, H7, H1, C1) not touched**: they wait for
   lane n64r's [drlg-outdoor-statements](../../backlog/archive/2026-11-10-architect-reverser-plan-0064-drlg-outdoor-statements.md).
@@ -596,7 +596,7 @@ clean-room implementer could not know and cites the finding. No new finding was 
   node, with the control's 948 nodes and 22 600 mismatches `[C]`. Two Reimplementation notes added (n13 the empty slot,
   n14 `OneOrTwo`'s one-branch draw) and taken as quirks Q528 (class 6) and Q529 (class 5).
   Routed items (7)–(11), (14) and the before-head insert stay in
-  [plan-0064-outdoor-unstated-steps](../../backlog/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
+  [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
   (annotated: the reverser files a spec-writer entry when it closes).
 - **drlg/warps § A1** ([entry, closed](../../backlog/archive/2026-11-10-architect-spec-writer-plan-0064-drlg-warps-border-adj.md)):
   the same `Vis ≠ 0` test and empty-slot case, (d)'s anchors and control.
@@ -684,10 +684,10 @@ meaning, *the spec was clear*; every such guess came out right).
 - **S2's two missing findings, rows 1 and 6,** are the unique-entry words and the `Equiv` walk: the S2r sandbox was built before part 3
   (`lane/n64y`) wrote them into data/excel G4 and items/tc K1, and both guesses agree with what it wrote.
 - **S4 row 1**, the only scored residue, is drlg/outdoor § L5's open question, routed as item (b) of
-  [plan-0064-outdoor-unstated-steps](../../backlog/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md).
+  [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md).
   § Worked example 5 is a logged window that separates the two readings (2 376 draws with no opening test, 2 361 with
   it), so the reverser has a ready second source; written into the entry as a lead.
-- **S3 row 2** is the unreached D1 rule, already routed ([monstats2rec-bound-test](../../backlog/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md)). **S4's 17 missing findings:** row 1 above; rows 4–8, 11–14 and 16 are right guesses on that entry's items (a), (c), (d), (e) and (f). Rows 2, 9, 15, 17, 18
+- **S3 row 2** is the unreached D1 rule, already routed ([monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md)). **S4's 17 missing findings:** row 1 above; rows 4–8, 11–14 and 16 are right guesses on that entry's items (a), (c), (d), (e) and (f). Rows 2, 9, 15, 17, 18
   and 19 are steps no finding states that the entry did not yet name: they are added to it as items (i) to (m)
   (G4's wall-and-floor precedence, L5's sub 30/31 in a replacement, H6c's scan past `ch`, warps B2's `LinkAnchor`
   `dir` and a second Outer Steppes pick, J2c–J2d's neighbours outside the grid). Item (f)'s lead and the re-run's
@@ -731,10 +731,10 @@ conventions, DRLG and pool conventions, ItemTypes blank cells, and score-path en
 drlg-outdoor-statements, parseitemcell and Equiv-walk entries; the spec-writer's items/tc type test, its two links,
 items/quality S1, monsters/pool inputs, conformance, drlg/outdoor, drlg/warps border adjacency and item-cell-words
 entries). This review filed 1 and annotated 1. Left open, each with its reason:
-- [plan-0064-outdoor-unstated-steps](../../backlog/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
+- [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md)
   (reverser, static): items (a)–(f), (h) and the new (i)–(m) need code readings; only (b) costs a score, and it has a
   logged separation ready. When it closes, the reverser files the spec-writer entry for drlg/outdoor and drlg/warps.
-- [monstats2rec-bound-test](../../backlog/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md) (reverser): no
+- [monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md) (reverser): no
   stock class reaches the "none" exit; low priority.
 - [plan-0064-maze-cave-specials](../../backlog/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
   (spec-writer): wording, filed here.

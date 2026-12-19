@@ -210,7 +210,7 @@ for each room r of DUNGEON_GetNearRooms(room):
         m = GameFindUnit(G, 1, r->deadGuid[i]);
         if (m && m->mode == 0 && AiDistToPoint(m, U.x, U.y) < 15) {
             ctl->var14 = 1; AiParamsPop(U); Ovr(0, 50, 0);
-            if (StepAway(ctx->target, 12, 1)) { if (draw % 20 == 0) UnitSetEvent(U, 17, 0); return; }  // draw#1 (mod 20)
+            if (StepAway(ctx->target, 12, 1)) { if (draw % 20 == 0) UnitSetEvent(U, 17, 0); return; }  // draw#1 (mod 20); U+0xC4 |= 0x400
             goto after_scan;                                     // the step was refused
         }
 after_scan:
@@ -242,9 +242,12 @@ AiParamsPop(U); Idle(10);
   **monster** (`GameFindUnit` with `EDX` = 1) still in mode 0 (dying) within AI distance 15 of the fallen. On a hit it
   sets `AiCtl+0x14` (which makes its next melee choice skip the `aip3` draw), drops its head record and steps 12 away
   from `ctx->target` with override parameter 50; a refused step ends the scan. The draw here is `low mod 20`
-  (`mul 0xCCCCCCCD; shr 4`), and `< 1` sets unit event 17 (`Unit+0x6E = 17`, `+0x70 = 0`, `Unit+0xC4 |= 0x400`;
-  what the client shows for 17 is not read here). (0x005F02C0–0x005F0476, fn:sub_0061AFA0_RoomRecordDeath@0x0061AFA0,
-  fn:sub_005A6FF0_MonDeathEvent@0x005A6FF0, fn:sub_00553380_UnitSetEvent@0x00553380)
+  (`mul 0xCCCCCCCD; shr 4`), and `< 1` calls `UnitSetEvent(U, 17, 0)` at `0x005F0471` (`Unit+0x6E = 17`, `+0x70 = 0`,
+  `UnitMarkUpdated(U)` at `0x005533B4`, `Unit+0xC4 |= 0x400` at `0x005533B9`, `[C]` on `UnitSetEvent` in
+  [ai/0013 § 2.1](0013-batch12.md#21-the-town-chain); what the client shows for 17 is not read here).
+  (0x005F02C0–0x005F0476, 0x005533B9, fn:sub_0061AFA0_RoomRecordDeath@0x0061AFA0,
+  fn:sub_005A6FF0_MonDeathEvent@0x005A6FF0, fn:sub_00553380_UnitSetEvent@0x00553380,
+  fn:sub_0064C040_UnitMarkUpdated@0x0064C040)
 - [I] **The leader's call.** A fallen whose owner is itself (`MonsterOwner(U) == U`) and that is nearer than 15 posts,
   on `aip1`, a kind-1 record to every minion of its group (`MonHelpBlock`: its owner's `AiCtl+0x34` list, each gets a
   copy as its head) and to itself, and plays S2 at the target. The block is a stack block whose kind word (`+0x08`) is
