@@ -3,13 +3,13 @@
 Owned by `archivist`. A golden trace is a file of conformance cases: a seed and its inputs, with the values the
 reviewed specs say follow from them. A reimplementer runs the cases, writes its own outputs in the same field names
 and compares them with `tools/golden.py check`. This is our own format, not a game format; it has no
-game-side evidence, only the evidence of the cases it holds ([plan 0059](../plans/0059-golden-traces.md) Phase 1).
-Tool: `tools/golden.py`; tests: `tools/test_golden.py`. Sample set:
-[golden/sample-v1.jsonl](golden/sample-v1.jsonl) (28 cases).
+game-side evidence, only the evidence of the cases it holds ([plan 0059](../plans/0059-golden-traces.md) Phases 1–4).
+Tool: `tools/golden.py`; tests: `tools/test_golden.py`. Sample sets:
+[golden/sample-v1.jsonl](golden/sample-v1.jsonl) (28 cases: world, drops, DRLG) and
+[golden/sample-v2.jsonl](golden/sample-v2.jsonl) (24 cases: combat, AI, server-frame slices).
 
-**Scope of version 1:** the chain's world (game creation, act and level seeds, monster-region pools), the drops
-of `TC_ResolveDrops` calls and the observed DRLG windows of the outdoor and maze generators (scope string
-`world,drops,drlg`; a set's scope names the case types it holds, in that order). Events (AI, skills, combat, frame windows) are version 2.
+**Scope of sets v1 and v2:** the format version stays `1` across both sets ([plan 0059](../plans/0059-golden-traces.md) Phase 1 ruling 2: new case types and fields extend the set without bumping `version`). Set v1 covers the chain's world (game creation, act and level seeds, monster-region pools), the drops
+of `TC_ResolveDrops` calls and the observed DRLG windows of the outdoor and maze generators (`world,drops,drlg`). Set v2 covers observed simulation events (`combat,ai,frame`): combat outcomes and monster attack-stat rolls, monster AI decisions (first boundary and full catalogue blocks), and multi-frame server-tick slices. A set's `scope` names the case types it holds, in the fixed order `world,drops,drlg,combat,ai,frame`.
 
 ## File layout
 
@@ -24,7 +24,7 @@ not know. [C] (`tools/golden.py read_set`, `tools/test_golden.py`)
 | `golden` | string | always `"trace"` |
 | `version` | int | the format version, 1 |
 | `set` | string | the set's name |
-| `scope` | string | the case types the set holds, from `world,drops,drlg` in that order (`emit` and `merge` write it; a set of one type carries one word) |
+| `scope` | string | the case types the set holds, from `world,drops,drlg,combat,ai,frame` in that order (`emit` and `merge` write it; a set of one type carries one word) |
 | `game_exe_sha256` | string or null | the pinned `Game.exe` ([inventory](../inventory.md#pinned)); null when the inventory is not readable |
 | `tables_digest` | string or null | sha256 over the sorted lines `<lower-case name> <sha256>` of every file of `data/global/excel`: the table set the cases were built on. Differs between table sets, so two people compare it before comparing results |
 | `case_kinds` | list | `["observed", "predicted"]` |
@@ -35,10 +35,10 @@ The header holds no date or path, so a set's digest is reproducible.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `id` | string | unique: `world:o:<log>`, `drop:o:<log>:<call>`, `drlg:o:outdoor:<map seed>:d<diff>:l<level>:<window seed>`, `drlg:o:maze:l<level>:<window seed>` (observed), `world:p:<seed>:d<diff>:e<exp>` (predicted) |
+| `id` | string | unique: `world:o:<log>`, `drop:o:<log>:<call>`, `drlg:o:outdoor:<map seed>:d<diff>:l<level>:<window seed>`, `drlg:o:maze:l<level>:<window seed>`, `combat:o:<log>:<event>`, `ai:o:<log>:<decision>`, `frame:o:<log>:w<wid>:f<start>-<end>` (observed), `world:p:<seed>:d<diff>:e<exp>` (predicted) |
 | `kind` | `observed` or `predicted` | see below |
-| `type` | `world`, `drop` or `drlg` | which inputs and fields the case has |
-| `source` | object | observed: `log` (file name), `log_sha256` (first 16 hex of the kept log), `run` (the experiment record, when given), `call` (a drop's index among the log's TC calls), `window` (a DRLG case: the log line that opens the window, `OD0` or `MZ0`). Predicted: `model` (the tool that produced it) |
+| `type` | `world`, `drop`, `drlg`, `combat`, `ai` or `frame` | which inputs and fields the case has |
+| `source` | object | observed: `log` (file name), `log_sha256` (first 16 hex of the kept log), `run` (the experiment record, when given or inferred), plus `call` (drop), `window` (`OD0` or `MZ0` for DRLG; integer window id for `frame`, with `frames: [start, end]`), `event` (combat event index in the log) or `decision` (AI `AID.n` index). Predicted: `model` (the tool that produced it) |
 | `inputs` | object | what a reimplementation is given (below). Names are plain, not spec fields |
 | `expected` | object | field name to value; only the fields in the table below |
 | `quirks` | list of strings | ids from the quirks catalogue ([plan 0057](../plans/done/0057-quirks-catalogue.md)) of the quirks that change an output of this case. Reserved: version 1 files carry `[]`, and `emit` never invents an id. A mismatch report prints a failing case's ids so the implementer sees which trap it hit |
@@ -65,6 +65,14 @@ predicted one. (A format rule of this project, not a game fact; `emit` writes an
   room seed the window starts the first room from, from the log's preceding `RC` line, as `tools/maze_replay.py` takes it: [drlg/maze](../specs/drlg/maze.md) B1's seed, `Init(window_seed.low)` then one `Step`, **before** any growth step; it is a function of `window_seed`, so a reimplementation may derive it). A maze case carries no `difficulty`: the 12 maze levels of the v1 set (8–12, 34–36, 47–49, 65) have equal `LvlMaze` `Rooms`, `Rooms(N)` and `Rooms(H)`, so the case holds for all three `[C]` (by script over `lvlmaze.txt`, 2026-11-10); a set with another maze level would need the input.
   The case holds the window's output, not the level: an outdoor window is the generator from `OD0` to the end of
   `OutdoorRoomsCreate`, a maze window `MZ0` to `MZ1` (before the placement shift). A DRLG case is observed only.
+
+- `combat`: `event` (`"mas"`, `"melee"` or `"missile"`), `frame`, `difficulty` (0 to 2), `expansion` (0 or 1).
+  - `"mas"` (`MonAttackStats`): adds `class_id` (`MonStats` row), `mode` (`Unit+0x10`) and `unit_seed` (`low:high`).
+  - `"melee"` and `"missile"`: add `role` (`0` player melee `pa`, `1` monster melee `ma`, `2` hireling melee `ha`, `3` monster/env missile `md`, `4` player/hireling missile `pm`), `attacker` and `defender` (each `{type, class_id, mode, flags, unit_flags, seed, stats}` where `flags` is `MonData+0x16` byte, `unit_flags` is `Unit+0xC4` u32, and `stats` maps decimal `"stat"` or `"stat:layer"` strings to signed 32-bit values). `"melee"` adds optional `ar_pct`, `mastery_ar_pct`, `auto_hit` (`1` on a running player defender without a hit roll), `build` (`{packet_in, src_dam, no_crit}` plus optional `weapon_class`, `base_phys`, `two_handed`, `mastery_ed`, `mastery_crit`) or `packet_in` (28 signed 32-bit ints when no `BD0..BD1` ran); `"missile"` adds `missile_id` (`Missiles` row), `missile_seed` (`low:high`), `packet_in` (28 signed 32-bit ints at `AD0`, or `MS0` when no delivery ran) and optional `use_block`. Both add optional `can_block` (`1`), `is_moving` (`1`), `weapon_block` (chance), and `delivery` (`{attacker_life, attacker_max_life, attacker_mana, attacker_max_mana, defender_life, defender_max_life, apply_reductions, handlers}`, `handlers` listing `15` for `STATEVENT_CrushingBlow` and `16` for `STATEVENT_OpenWounds` in execution order). Observed only.
+
+- `ai`: `mode` (`"first"` for the first-boundary think model of `tools/ai.py`, `"block"` for the full catalogue decision model of `tools/ai_model_check.py`), `ai` (`MonAi` row 0..147), `state` (`AiCtl+0x00` special-state row 0..17; `0` uses `ai`), `alt` (`0` primary think `+0x08`, `1` alternate think `+0x0C` in `g_MonAiTable` / `g_MonAiStateRows`), `class_id` (`MonStats` row, from which `aip1..8` and `Skill1..8`/`Sk1mode..8` are read — no table bytes are stored), `difficulty` (0 to 2), `frame`, `unit_mode`, `entry_seed` (`s0`) and `unit_seed` (`s`), `v14`, `v18`, `v1c` (signed 32-bit `AiCtl+0x14..+0x1C`), `unit_flags` (`Unit+0xC4` u32), `mon_flags` (`MonData+0x16` byte), `has_target` (`0` or `1`), `distance` (signed 32-bit sub-tiles), `melee` (`0` or `1`), `pos` (`[x, y]`), plus optional `target` (`[type, class_id, mode, align, x, y, flags]`), `param_head` (7 tagged words `[tag, val]`), `ctl_words` (non-zero `AiCtl` dwords outside `+0x14..+0x1C`, decimal byte-offset string to `[tag, val]`), `logger_rev`, `rev_words` (string code `"1".."20"` to scalar or tagged word; § AI cases), and, in `"block"` mode, `oracles` (`[[ret_word, seed_after, [v14, v18, v1c], c4, out_blocks], ...]` per top-level boundary call, the boundary returns of ADR-0004). Observed only.
+
+- `frame`: `scene` (`"town"`, `"pack"` or `"maze"`), `rev` (`1` aggregate-step window or `2` per-draw `XS` window), `start_frame`, `frame_count` (1 to 8 consecutive frames), `game_seed` (`FT0.gs` at `start_frame`), `hit_counter` (`FT0.hc` at `start_frame`), `initial_seeds` (`[[1, unit_type, unit_id, seed], ...]` for units whose first event is not a newly created `Init` missile, and `[[2, 0, room_idx, seed], ...]` for rooms active before `RC`), and `frames` (one list of compact integer-coded event/step tuples per frame, codes `1..15`; § Frame cases). Observed only.
 
 Seeds are written `low:high`, 8 hex digits each, lower case, as in the specs. (A format rule; `tools/test_golden.py` `test_canon`.)
 
@@ -103,6 +111,39 @@ sha256 of its canonical JSON (`golden.py digest --value`), named `*_digest`.
 | `drlg.outdoor.rooms_digest`, `.room_count` | sha256, int | the out rooms, each `[x, y]` (absolute tiles, `L.rect.x + 8·cx`, the rect origin the room-link line logs; [drlg/overview](../specs/drlg/README.md) step 8), in creation order | drlg/outdoor |
 | `drlg.maze.seed_after` | `low:high` | the level seed after the maze window (`MZ1`) | [drlg/maze](../specs/drlg/maze.md) |
 | `drlg.maze.rooms_digest`, `.room_count` | sha256, int | the rooms `[x, y, w, h, def, forced index]` in list order (newest first, [drlg/maze](../specs/drlg/maze.md) § Outputs), `x` and `y` absolute tiles minus the bounding box's minimum | drlg/maze |
+| `combat.mas.el_applied` | int (0..3) | `MonAttackStats`: count of `El1..El3` slots applied | [combat/damage § E](../specs/combat/damage.md#e-a-monsters-attack-stats-monattackstats) |
+| `combat.mas.end_seed` | `low:high` | `MonAttackStats`: the monster's unit seed at `MAS1` | combat/damage § E |
+| `combat.tohit.ar` | int | base attack rating before the percent bonus (`THV`) | [combat/to-hit § A](../specs/combat/to-hit.md#a-the-chance-to-hit-combat_tohitroll) |
+| `combat.tohit.def` | int | defender defense rating (`UNIT_GetDefense` + stat 33) | [combat/to-hit § B](../specs/combat/to-hit.md#b-defence-unit_getdefense) |
+| `combat.tohit.chance` | int (5..95) | clamped hit chance `c` (`THR`) | combat/to-hit § A |
+| `combat.tohit.roll`, `.hit`, `.attacker_seed` | int, 0/1, `low:high` | `Range(100)` draw `r` on the attacker's seed, `1` when `r < c` else `0`, and the attacker's seed after `THR` | [combat/to-hit § C](../specs/combat/to-hit.md#c-the-hit-test-and-the-defence-rolls) |
+| `combat.defence.rolls`, `.outcome`, `.defender_seed` | `[[code, chance, roll], ...]`, int, `low:high` | defence rolls over block (`1`), avoid (`2`), dodge (`4`), evade (`8`) and weapon block (`16`), the avoiding roll code (`0` when none avoided), and the defender's seed after the rolls | combat/to-hit § C |
+| `combat.build.phys` | int | physical damage (256ths) at `BD1` | [combat/damage § B](../specs/combat/damage.md#b-the-physical-roll-combat_rollphysical) |
+| `combat.build.elem` | `[fire, burn, light, magic, cold, poison]` | elemental damages (256ths) at `BD1` | [combat/damage § C](../specs/combat/damage.md#c-one-element-combat_rollelemstat-combat_rollrange) |
+| `combat.build.packet_digest`, `.attacker_seed` | sha256, `low:high` | digest of the 28-dword packet and the attacker's seed at `BD1` | [combat/damage § A](../specs/combat/damage.md#a-combat_builddamage-in-order) |
+| `combat.reduce.percent` | int | `COMBAT_DamagePercent` multiplier `P` (`RDP`) | [combat/reductions § A](../specs/combat/reductions.md#a-combat_applyreductions) |
+| `combat.reduce.elem`, `.absorbed` | `[phys, fire, light, magic, cold, poison]`, int | reduced channel damages and absorbed life (`+0x48`, 256ths) at `RD1` | [combat/reductions § B](../specs/combat/reductions.md#b-the-rows-g_damageresisttable) |
+| `combat.reduce.total`, `.packet_digest` | int, sha256 | total damage (`+0x4C`, 256ths) and digest of the 28-dword packet at `RD1` | combat/reductions § A |
+| `combat.deliver.cb_life`, `.ow_bleed` | int, int (`<= 0`) | defender life (256ths) after `STATEVENT_CrushingBlow`; stat-74 bleed delta applied by `STATEVENT_OpenWounds` (`0` on miss) | [combat/delivery § E](../specs/combat/delivery.md#e-the-stat-events-crushing-blow-open-wounds-freeze) |
+| `combat.deliver.leech` | `[life, mana]` | attacker life and mana (256ths) after `COMBAT_Leech` | [combat/delivery § C](../specs/combat/delivery.md#c-leech-combat_leech) |
+| `combat.deliver.defender_hp`, `.attacker_seed`, `.defender_seed` | int, `low:high`, `low:high` | defender life (256ths) and both unit seeds at `AD1` | [combat/delivery § B](../specs/combat/delivery.md#b-delivery-combat_applydamage) |
+| `combat.missile.end_seed` | `low:high` | the missile's unit seed at `MSX` after any knockback draw | [skills/missiles § E](../specs/skills/missiles.md#e-the-hit) |
+| `ai.first.action` | int (0..141) | first boundary helper code (`0` direct return; § AI cases) | [monsters/ai/overview § G](../specs/monsters/ai/README.md#g-the-first-boundary) |
+| `ai.first.seed` | `low:high` | the monster's unit seed at the first boundary call (or return) | [monsters/ai/overview § A](../specs/monsters/ai/README.md#a-the-event-kinds-and-their-seeds) |
+| `ai.decision.calls`, `.call_count` | `[[action, args, seed, [v14, v18, v1c]], ...]`, int | every top-level boundary call made by the think, in order, and the count | [monsters/ai/catalogue § Algorithm](../specs/monsters/ai/catalogue.md#algorithm) |
+| `ai.decision.skills_used` | `[[mode, skill_id], ...]` | skill dispatches passed to `MonAiUseSkill` or `MonAiUseSeqSkill` (`mode = 14`) | [skills/dispatch § M](../specs/skills/dispatch.md#m-monster-skill-use) |
+| `ai.decision.end_ctl` | `[v14, v18, v1c]` | signed 32-bit `AiCtl` words `+0x14..+0x1C` at `AIX` | [monsters/ai/overview § E](../specs/monsters/ai/README.md#e-the-ai-state-on-the-unit) |
+| `ai.decision.end_c4` | int (u32) | `Unit+0xC4` flags at `AIX` | [monsters/ai/machinery § B](../specs/monsters/ai/machinery.md#b-the-command) |
+| `ai.decision.end_seed` | `low:high` | the monster's unit seed at `AIX` | monsters/ai/overview § A |
+| `frame.tick.end_game_seed`, `.ft1_seeds_digest` | `low:high`, sha256 | the game seed after the last frame and its message drain; digest of `[ft1_seed, ...]` across the slice's frames | [sim/frame § B](../specs/sim/frame.md#b-gametick) |
+| `frame.timers.due` | `[t20, d12, u11, s1500]` | frames in `[start_frame, start_frame + frame_count)` hitting `f % 20 == 0`, `f % 12 == 0`, `f % 11 == 0`, `f % 1500 == 0` | [sim/frame § I](../specs/sim/frame.md#i-the-periodic-calls) |
+| `frame.order.ue_count`, `.ranks_digest` | int, sha256 | unit events (`UE0`) run; digest of `[[frame, rank, type, id, kind], ...]` over top-level unit events | [sim/frame § D](../specs/sim/frame.md#d-the-unit-events-the-control-the-pass-the-runners) |
+| `frame.seeds.chained_entries` | int | top-level event entries whose seeds handed off unchanged from their prior observation in the slice | [sim/frame § K](../specs/sim/frame.md#k-what-the-frame-windows-test) |
+| `frame.seeds.step_counts` | `[own, game, pass, kill, room, combat]` | LCG steps applied to own unit/room seeds, the game seed inside pairs, pass-level sites, and touch sites (kill/killev, room, owner/defender) | [sim/frame § J](../specs/sim/frame.md#j-draws-per-pass-and-the-shared-seeds) |
+| `frame.seeds.missile_init_count`, `.missile_inits_digest` | int, sha256 | new missiles whose first `UE0` seed is `Init(post_low)` from an earlier `UnitSeedInit` + `QF`, and digest of `[[missile_id, seed], ...]` | [skills/missiles § C](../specs/skills/missiles.md#c-the-damage-the-missile-carries) |
+| `frame.seeds.draw_free_runs` | int | kind-6 and kind-11 unit events executed with 0 own draws | [sim/frame § F](../specs/sim/frame.md#f-dispatch-the-event-tables-the-freeze-drop-kinds-6-and-11) |
+| `frame.seeds.kd_drops` | `[[unit_ctor, item_ctor], ...]` | game-seed `UnitSeedInit` and `ItemSeedInit` step counts per `KD` drop segment (`unit_ctor >= item_ctor`) | sim/frame § K |
+| `frame.seeds.unit_exits_digest` | sha256 | digest of `{"type:id": seed}` over every chained unit still alive at the end of the slice | sim/frame § K |
 
 Observed `world` cases hold only the fields their log shows (`GAME`, `OGC`, `LC0` lines); predicted ones
 hold every `world` field, with the level singles for the levels they name. Both mean the same by a field name.
@@ -180,13 +221,49 @@ Every list is built by `drop_case` from the call's logger lines, `TCR` to `TCEND
 - **`g6a`** is the game's type byte, `Game+0x6A` (`game.type` in [items/tc § Runtime state](../specs/items/tc.md#runtime-state): 3 single-player, 2 a TCP/IP host). It gates the `/players`
   override in `players`; with `players` given, a reimplementation does not need it.
 
+### Combat cases
+
+Every `combat` case is one self-contained single-frame combat event from `tools/gdb/combat.py`, checked first by `tools/combat.py` (`0` mismatches on the log) and then re-evaluated from `case["inputs"]` alone by `model_combat` before the case is written. [C] (`tools/golden.py observed_combat`, `tools/test_golden.py` `test_synthetic_combat_observed_and_model_check`)
+
+- **Packets and digests.** A damage packet is 28 signed 32-bit little-endian integers (`0x00..0x6C`, `struct.unpack("<28i", ...)`). `combat.build.packet_digest` and `combat.reduce.packet_digest` are `value_digest(packet)` over that 28-element JSON integer list at `BD1` and `RD1`. On a melee hit where `BD0..BD1` ran, the packet enters `COMBAT_ApplyReductions` preserving `BD1`'s `F_RES` (`+0x04`) low bits (`0x0001` hit, `0x0004` melee, `0x2000` crit/deadly) rather than resetting `+0x04` to `1`. On a missile hit where `AD0` ran, `inputs.packet_in` is the `AD0` packet (after `MISSILE_ApplyDamage`'s pre-delivery `MonCritDouble` and hit-class adjustments); when `MS0`'s physical field (`+0x08`) and `AD0`'s differ in non-zeroness, `inputs.use_block` records `MS0`'s physical test (`1` or `0`) for the block roll.
+- **Presence of stage fields.** An event holds only the fields of the stages it reached: `"mas"` holds `combat.mas.*`; `"melee"` holds `combat.tohit.*` unless `auto_hit` is `1`; `"missile"` always holds `combat.missile.end_seed`; `combat.defence.*` is present whenever the hit test succeeded (or `auto_hit` / `"missile"`); `combat.build.*` is present when `BD0..BD1` ran; `combat.reduce.*` and `combat.deliver.{defender_hp,attacker_seed,defender_seed}` are present when `AD0..AD1` ran (and `combat.deliver.leech` whenever the defender was not already dead at `AD0`); `combat.deliver.cb_life` and `combat.deliver.ow_bleed` are present when `delivery.handlers` contains `15` (`STATEVENT_CrushingBlow`) or `16` (`STATEVENT_OpenWounds`), respectively.
+- **Self-contained single-frame boundary.** Deferred melee deliveries (`AD0.fr != EV0.g.frame` or `EVX.fr != EV0.g.frame`, where AI draws occur between hit test and delivery), program/conversion hooks (`PRG`, packet `+0x64` high byte), attacker-nested `MAS0`, monster on-hit skills (`MH0`), and unmodelled `EVH` handlers (such as `STATEVENT_Freeze` or defender thorns) are not emitted as standalone cases: `tools/combat.py` checks them across the full log stream with value oracles, whereas a golden case must evaluate from `inputs` alone with no mid-event resynchronisation.
+
+### AI cases
+
+Every `ai` case is one monster think decision (`AID .. AIX`, `tools/gdb/ai.py`) that passes `tools/ai.py` (`check_decision`, `0` diffs) and, when its think function has a fork-free seeded entry in `tools/ai_model_check.py`, passes `ai_model_check.check` (`status == "ok"`, `forks == 0`) and `model_ai(inputs)` before it is written. [C] (`tools/golden.py observed_ai`, `tools/test_golden.py` `test_synthetic_ai_observed_and_model_check`)
+
+- **No table bytes and no code addresses.** `AID` logs 48 bytes of `aip1..8` (`MonStats+0x56`) and 24 bytes of `Skill1..8`/`Sk1mode..8` (`MonStats+0x170`), plus the `.text` think pointer `th`. `observed_ai` verifies that `aip` and `sk` match `monstats.bin[class_id]` and resolves `th` to `(ai, state, alt)` via `g_MonAiTable` (`0x0073CA18`, 148 rows) or `g_MonAiStateRows` (`0x0073D358`, 18 rows when `state > 0`), storing only `class_id`, `ai`, `state` and `alt`.
+- **Action codes (`0..141`).** `ai_action_maps()` collects every boundary callee address in `tools/ai_model_check.py` `CONV` and `tools/ai.py` `OBSERVE` / `HAND_OBS`, sorts the 141 distinct addresses in ascending order, and numbers them `1..141`, with `0` for a direct return without calling an observed boundary (`60` is `MonAiUseSeqSkill`, `67` is `MonAiUseSkill`). No `.text` address appears in `inputs` or `expected`; `UnitSearch` (`51`) omits its `cb` callback code-pointer argument from `ai.decision.calls`.
+- **Symbolic pointers and tagged words.** Live heap addresses in `AiCtl`, `param_head`, `rev_words`, `oracles` and boundary call `args` are replaced by deterministic negative symbols: `-1` `Game`, `-2` `Unit` (`U`), `-3` target (`t`), `-4` `AiCtl`, `-5` `MonData`, `-6` `MonStats` row, `-7` AI context, `-8` `param_head`, `[-2, off]` or `[-3, off]` for interior unit pointers (`0 < off < 0x40`), and `-100 - k` (`k >= 1`) for the `k`-th dynamic pointer first seen in the decision. Tagged words in `param_head`, `ctl_words`, `rev_words` and `oracles` use `[0, literal_int]`, `[1, sym_code]` (`-1..-8`), or `[2, dyn_index]` (`k >= 1`).
+- **`rev_words` keys (`"1".."20"`).** When a catalogue think reads an extra rev-7 logger word (`R7W`), `inputs.rev_words` keys it by decimal string `"1".."20"` in `R7_KEYS` order: `"1"` `speed`, `"2"` `run_bonus`, `"3"` `arrow.region`, `"4"` `AiNearestPlayer`, `"5"` `MonPlayerBonus`, `"6"` `MonsterOwnerRef`, `"7"` `R73.aurastate`, `"8"` `R73.md0e`, `"9"` `R118.cmp`, `"10"` `R118.ctl`, `"11"` `R118.flag0x20`, `"12"` `R119.cmp`, `"13"` `R119.flag0x20`, `"14"`..`"16"` `R120.hasskill1..3`, `"17"` `R48.act`, `"18"` `R48.quest21`, `"19"` `owner.mode`, `"20"` `found.mode`.
+
+### Frame cases
+
+Every `frame` case is a slice of 1 to 8 consecutive server frames extracted from a counted window (`WIN .. WEND`, `tools/gdb/frame.gdb`) that passes `tools/frame_window.py` `check_whole` and `tools/frame_xs.py` `check_chain2` on both the whole window and the slice itself, and reproduces through `model_frame(inputs)` reading **zero game files**. [C] (`tools/golden.py observed_frame`, `tools/test_golden.py` `test_synthetic_frame_observed_and_model_check`)
+
+- **Slice selection.** Inside each window (by default the 10 counted windows of [sim/frame § K1](../specs/sim/frame.md#k-what-the-frame-windows-test); `--all-windows` includes every passing window), `observed_frame` marks each frame where a unit or game seed stepped, a `MSG0`, `RU0`, `KD` or `SV0` event ran, a `1500`- or `8192`-frame period hit, or the window opened, together with its successor frame (so new missiles created on frame `f` are checked on their first `UE0` at `f + 1`), and groups consecutive marked frames into slices of at most 8 frames (extending singletons to 2 frames).
+- **Frame op codes (`1..15`) and `XS` site kinds (`0..8`).** Each element of `inputs.frames[fi]` is an integer-coded tuple:
+  - `1`: `[1, unit_type, unit_id, list_code, kind]` (`UE0`; `list_code` is `0` every-frame `ef`, `1` slot bucket `sl`; appends a 6th element `recreated_seed` only when `unit_id` was recycled under a new unit pointer);
+  - `2`: `[2, unit_id, gone]` (`UE1` in `rev == 2`, where `gone` is `1` if the unit freed its seed; `rev == 1` appends `unit_steps, game_steps`);
+  - `3`, `4`: `[3, room_idx]` (`RU0`) and `[4, room_idx]` (`RU1`; `rev == 1` appends `room_steps, game_steps`);
+  - `5`, `6`: `[5, room_idx, seed_or_empty]` (`RC`) and `[6, room_idx]` (`RR`);
+  - `7`, `8`: `[7, unit_type, unit_id, kind, asked_frame]` (`QE`) and `[8, unit_type, unit_id, kind]` (`QF`);
+  - `9`: `[9, dead_type, dead_id]` (`KD`);
+  - `10`, `11`: `[10]` (`SV0`) and `[11]` (`SV1`; `rev == 1` appends `game_steps`);
+  - `12`: `[12]` (`FT1`, end of `GameTick` before the post-tick message drain);
+  - `13`, `14`: `[13, player_id, opcode]` (`MSG0`, `player_id = -1` when none; must occur after `12`) and `[14]` (`MSG1`; `rev == 1` appends `player_steps, game_steps`);
+  - `15`: `[15, site_kind, pre_step_low]` (server-applied `XS` LCG step in `rev == 2`, client between-tick steps already excluded; `site_kind` is `0` own/general, `1` `UnitSeedInit`, `2` `ItemSeedInit`, `3` server `PASSDRAW`, `4` `TOUCH` kill, `5` `TOUCH` killev, `6` `TOUCH` room, `7` `TOUCH` owner, `8` `TOUCH` defender).
+- **Predicted missile `Init` seeds.** In `rev == 2`, when a game-seed `XS` step at `site_kind == 1` (`UnitSeedInit`) is followed by `[8, 3, missile_id, kind]` (`QF` for unit type 3), `observed_frame` omits `missile_id` from `inputs.initial_seeds`; `model_frame` predicts its initial seed `(post_step_game_low, 0x0000029a)` (`Init(post.low)`) on its first `UE0` in a later frame and records `[missile_id, seed]` in `frame.seeds.missile_inits_digest`.
+- **Digested shapes.** `frame.tick.ft1_seeds_digest` digests `[ft1_seed, ...]`; `frame.order.ranks_digest` digests `[[frame, pass_rank, unit_type, unit_id, kind], ...]` (`RANK`: missile `4/5`, player `6/7`, monster `8/9`, object `10/11`, item `12/13` for `ef/sl`); `frame.seeds.missile_inits_digest` digests `[[missile_id, seed], ...]`; `frame.seeds.unit_exits_digest` digests `{"<type>:<id>": seed, ...}` over live units at the slice's exit.
+
 ## Checking
 
-`golden.py check SET CANDIDATE`: the candidate is JSON Lines, one `{"id": ..., "outputs": {field: value}}` per case
-(a full case line of a set, with `expected`, is read the same way, so a set checks against itself). Values compare
+`golden.py check SET [CANDIDATE | --model]`: the candidate is JSON Lines, one `{"id": ..., "outputs": {field: value}}` per case
+(a full case line of a set, with `expected`, is read the same way, so a set checks against itself). With `--model`, `golden.py` evaluates every case directly from `case["inputs"]` through the reviewed Python models (`model_combat`, `model_ai`, `model_frame`, `world_expected`; `golden.py model SET --out CANDIDATE` writes those model outputs to a candidate file). Values compare
 as canonical JSON. The report counts compared and different fields per field pattern, prints the first differences of
 each failing case (with its `kind` and `quirks`), and lists missing cases; exit 0 only when nothing differs and no
-case is missing. `--fields PREFIX` restricts the comparison. [C] (`tools/test_golden.py`: pass against itself, fail on
+case is missing. `--fields PREFIX` restricts the comparison. [C] (`tools/test_golden.py`: pass against itself and `--model`, fail on
 one altered field, fail on a missing field and a missing case)
 
 `golden.py digest SET` prints the set's identity: sha256 over the header's `golden`, `version`, `game_exe_sha256`,
@@ -213,23 +290,24 @@ room differs; the set's `inputs` and a replay of the kept log do. [I] (a convent
   `tools/maze_replay.py` does not model are counted and skipped. A log can therefore write no case without a fault: of the 133 logs with an `OD0` or `MZ0` line in the v1 build, 21 wrote none,
   the 2 skipped for their `-seed` and 19 whose outdoor windows (and duplicate or unmodelled maze windows) an earlier log of the list had already written (`[C]`, by script, 2026-10-30; which log writes a shared window depends on the order of the list).
 - Predicted: `golden.py emit --predicted --seeds 4802,100-103 --diffs 0,1,2 --exps 0,1 --levels 1,57`.
+- Simulation events (Set v2): `golden.py emit --combat|--ai|--frame|--events --out SET [--per-log N] LOG...` checks each log with `tools/combat.py`, `tools/ai.py` + `tools/ai_model_check.py`, or `tools/frame_window.py` + `tools/frame_xs.py`, infers `run:<id>` from the kept log's stem when `--run` is omitted, re-evaluates every emitted case from `inputs` alone through `model_combat`, `model_ai` or `model_frame`, and exits 1 if any log or event fails reproduction.
 - `merge` joins sets (cases by id; the scope is the union); `coverage` prints, per field pattern, the observed and predicted
-  cases and the distinct levels reached.
-- `sample` takes a spread subset (worlds by difficulty and game type, DRLG windows by generator and level (outdoor and maze half and half), drops by difficulty, game type, item or none,
-  sub-class depth); `merge` joins sets of one header.
+  cases and the distinct levels, event kinds, AI rows/states and frame scenes reached.
+- `sample` takes a spread subset (worlds by difficulty and game type; DRLG windows half outdoor, half maze; drops by difficulty, game type, item or none and sub-class depth; combat split across melee, missile and `MonAttackStats`; AI split half catalogue `block` and half `first`; frame slices across scenes, missile creations and `KD` drops); `merge` joins sets of one header.
 
-Nothing in a case is a table row or file bytes: seeds, indices, codes, counts, class ids of a region pool (as in the
-chain worked example) and digests. This is by construction of the field list, which holds no string field, and the sample holds no string value except two `monster_flags` bytes. [I]
+Nothing in a case is a table row or file bytes: seeds, indices, codes, counts, stat snapshots, class ids of a region pool (as in the
+chain worked example) and digests. Every string inside `sample-v2.jsonl`'s `inputs` and `expected` is a `low:high` seed, a 64-hex sha256 digest, or one of the eight format tags (`mas`, `melee`, `missile`, `first`, `block`, `town`, `pack`, `maze`), and no integer lies in `Game.exe`'s `.text` range `0x00400000..0x009B9FFF`. [C] (`tools/test_golden.py` `test_sample_v2_fields_audit_and_check`)
 
 ## Evidence
 
-- `python3 -I tools/test_golden.py`: 16 tests, no game file.
+- `python3 -I tools/test_golden.py`: 22 tests, no game file (covers `sample-v1.jsonl`, `sample-v2.jsonl`, synthetic `drop`, `drlg`, `combat`, `ai` and `frame` logs, and `check --model` / `model`).
 - run:2026-10-21-chain2, 37 kept logs (`p2-s1-*.log` without the `raven-xn` one, `p2r2-s1-*.log`): `golden.py emit
   --chain-check` wrote 37 observed `world` cases and 3 784 observed `drop` cases (0 calls failed or cut off) and
   `tools/chain.py check` exited 0 with 37 logs, 0 sub-checks failed; `golden.py check` of that set against itself
   passes. The sample set was drawn from it and from a predicted grid (seeds 4802 and 12345, Normal and Hell, both game
   types, levels 1, 57, 103). The full set is regenerated locally; its digest is recorded in the plan log, not the
   set. [C]
+- Set v2 (`combat,ai,frame`): 160 kept logs across 11 runs (run:2026-10-16-combat, run:2026-10-20-shortfalls, run:2026-10-21-shortfalls2, run:2026-11-03-ai-3, run:2026-11-04-ai-r5, run:2026-11-15-ai-tour-1, run:2026-11-16-ai-tour-2, run:2026-11-16-ai-tour-3, run:2026-11-04-frame, run:2026-11-04-frame2, run:2026-11-04-frame3) emitted **77 226** observed cases (`0` failed), and `golden.py check workspace/golden-v2-full.jsonl --model` compared **488 327** field values with **0** differences. [C]
 
 ## Set v1: coverage per spec step
 
@@ -264,6 +342,33 @@ not in the list are in no kept log that reproduces; maze windows of level types 
 rolls hold only on the edited table; no DRLG case is predicted (the generators are checked against windows of logs
 only); a window that fails to reproduce is never written (0 did in the full run). Item seeds after the drop and room
 populations stay for a later set version.
+
+## Set v2: simulation events
+
+The full v2 set is built locally (`workspace/golden-v2-full.jsonl`, about 75 MB, never in git; **77 226** observed cases, scope `combat,ai,frame`, full-set sha256 digest `a40af268b156f409a66790b132ef50aa496c8152a11927b5c4ad4b6c78b4ebe3`; committed 24-case sample [golden/sample-v2.jsonl](golden/sample-v2.jsonl), digest `2039bc815c2dc1634c1bafc7ff7b926b79e079e0c71a2adcdb14a5b59cd0f82a`, exercising all 47 v2 field patterns). Counts are by `golden.py coverage` and `golden.py check --model` (`[C]`, by script: 77 226 cases, 488 327 fields compared, 0 different).
+
+| Part | Cases | Set digest | Source |
+|---|---|---|---|
+| observed `combat` | 49 224 (`19 780` `mas`, `22 870` `melee`, `6 574` `missile`) | `9ad7562c48a921b725abdb0705c6035be3162b467e8b89ba0857dae47deabfab` | 74 kept logs checked (`0` mismatches in `tools/combat.py`; 72 wrote cases): run:2026-10-16-combat (39 logs, 31 520 cases), run:2026-10-20-shortfalls (30 logs, 15 741 cases), run:2026-10-21-shortfalls2 (3 logs, 1 963 cases) |
+| observed `ai` | 27 601 (`16 237` `first`, `11 364` `block`, `334` with skill use) | `fa209656ec06cdf564c9d42d159eb21439a5d5b294f576698e83135d9b4fa75b` | 80 kept logs (`0` mismatches in `tools/ai.py` and `tools/ai_model_check.py`; 77 distinct `MonAi` rows + 4 state rows): run:2026-11-03-ai-3 (18 logs, 5 682), run:2026-11-04-ai-r5 (17 logs, 5 603), run:2026-11-15-ai-tour-1 (12 logs, 4 612), run:2026-11-16-ai-tour-2 (17 logs, 5 955), run:2026-11-16-ai-tour-3 (16 logs, 5 749) |
+| observed `frame` | 401 (`39` `town`, `218` `pack`, `144` `maze`; 1 134 frames) | `5be19598d6b0c73ae33def5aac7824bc5898ff1ab38d8b94ee7b5240baee87d3` | 6 kept logs, all 10 counted windows of [sim/frame § K1](../specs/sim/frame.md#k-what-the-frame-windows-test) (`0` failures in `frame_window.py` and `frame_xs.py`): run:2026-11-04-frame (1 log, 39 slices), run:2026-11-04-frame2 (4 logs, 213 slices), run:2026-11-04-frame3 (1 log, 149 slices) |
+
+| Spec step (field pattern) | Observed | Predicted |
+|---|---|---|
+| `combat.mas.el_applied`, `combat.mas.end_seed` | 19 780 each | 0 |
+| `combat.tohit.ar`, `.def`, `.chance`, `.roll`, `.hit`, `.attacker_seed` | 22 819 each (51 `auto_hit` running-player melee attacks skip the roll) | 0 |
+| `combat.defence.rolls`, `.outcome`, `.defender_seed` | 17 549 each | 0 |
+| `combat.build.phys`, `.elem`, `.packet_digest`, `.attacker_seed` | 6 251 each | 0 |
+| `combat.reduce.percent`, `.elem`, `.absorbed`, `.total`, `.packet_digest` | 10 019 each | 0 |
+| `combat.deliver.defender_hp`, `.attacker_seed`, `.defender_seed` | 10 019 each | 0 |
+| `combat.deliver.leech` | 9 658 (361 deliveries hit an already-dead defender and returned before leech) | 0 |
+| `combat.deliver.cb_life`, `combat.deliver.ow_bleed` | 4 810 each | 0 |
+| `combat.missile.end_seed` | 6 574 | 0 |
+| `ai.first.action`, `ai.first.seed` | 27 601 each | 0 |
+| `ai.decision.calls`, `.call_count`, `.skills_used`, `.end_ctl`, `.end_c4`, `.end_seed` | 11 364 each | 0 |
+| `frame.tick.*`, `frame.timers.due`, `frame.order.*`, `frame.seeds.*` (all 12 `frame.*` patterns) | 401 each (covering 19 848 `UE0` events, 2 177 predicted `Init` missile seeds, 54 `KD` drops, 40 draw-free kind-6/11 runs) | 0 |
+
+Boundaries and skips, all stated: v2 cases are `observed` only (`0` predicted); 2 of the 74 combat logs (`c37p2-sor-nm-highlands.log`, `p47h-sorh-h-lostcity2.log`) contain only multi-frame deferred or unmodelled-handler events and emit 0 single-frame cases while passing `combat.py` with 0 mismatches; 4 AI logs with known early-logger defects documented in [ai/experiments](../findings/ai/experiments.md) (3 rev-4 logs lacking `AIL` at the 600-call `OUT_LIMIT` on `R23`, and `t-a5-crystal.log` with rev-7's `w_eax` register-read defect on `R118`) are excluded so all 80 included AI logs pass both `ai.py` and `ai_model_check.py` with 0 mismatches; AI `block` cases carry the logged boundary-call return values (`oracles`, ADR-0004) as inputs so the think's control flow, RNG draws, skill uses and `AiCtl` mutations are tested cleanly without reimplementing pathfinding or collision inside the AI stage; and `frame` cases default to the 10 counted windows of [sim/frame § K1](../specs/sim/frame.md#k-what-the-frame-windows-test) (`--all-windows` enables uncounted windows).
 
 ## Open questions
 
