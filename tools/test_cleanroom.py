@@ -1,8 +1,10 @@
 """No-game tests for tools/cleanroom.py (plan 0064 Phase 1): python3 -I tools/test_cleanroom.py
 
 A synthetic git repo stands in for the project, a synthetic set and excel folder for the game's data. Checks:
-  - make: the tree holds docs/specs, tables, formats, glossary and no findings, re, tools, .claude, Game.exe, no .git,
-    no docs/formats/golden; cases.jsonl has no `expected`, `source` or `quirks`; S4 adds the DS1/DT1 files;
+  - make: the tree holds docs/specs, tables, formats, glossary and no findings, re, tools, .claude, Game.exe,
+    its own empty .git, no docs/formats/golden; cases.jsonl has no `expected`, `source` or `quirks`; S4 adds the DS1/DT1
+    files; `--force` succeeds on a pristine sandbox, refuses dirty non-sandbox files (code, candidates, score logs, git
+    state) unless `--keep-code` is given; `--out DIR` writes `--out DIR` into `score.sh`;
   - score: a correct candidate passes, a changed field fails, a missing case fails, only the slice's fields count,
     a malformed candidate is refused and not logged, the first run is logged as the first pass;
   - audit: a planted Read of docs/findings, a Bash cat of re/, a Grep with no path from a project cwd, a Glob under
@@ -84,7 +86,9 @@ class Base(unittest.TestCase):
         cleanroom.ROOT = os.path.dirname(HERE)
 
     def make(self, s, **kw):
-        cleanroom.cmd_make(NS(slice=s, out=self.sb, set=self.set, game=self.data, force=kw.get("force", False)))
+        out = self.sb if "out" not in kw else kw["out"]
+        cleanroom.cmd_make(NS(slice=s, out=out, set=self.set, game=self.data,
+                              force=kw.get("force", False), keep_code=kw.get("keep_code", False)))
 
 
 class Make(Base):
@@ -123,11 +127,77 @@ class Make(Base):
         with self.assertRaises(SystemExit):
             self.make("S4")
 
-    def test_force_keeps_code(self):
+    def test_force_refuses_dirty_unless_keep_code(self):
         self.make("S1")
-        open(os.path.join(self.sb, "mine.py"), "w").write("1\n")
-        self.make("S1", force=True)
-        self.assertTrue(os.path.exists(os.path.join(self.sb, "mine.py")))
+        self.make("S1", force=True)                   # pristine sandbox: --force rebuilds cleanly
+        for dirty in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            p = os.path.join(self.sb, dirty)
+            open(p, "w").write("1\n")
+            with self.assertRaises(SystemExit):       # dirty non-sandbox file refused without --keep-code
+                self.make("S1", force=True)
+            self.assertEqual(open(p).read(), "1\n")   # refused before touching existing files
+            os.remove(p)
+        os.makedirs(os.path.join(self.sb, "src"))
+        open(os.path.join(self.sb, "src", "sol.py"), "w").write("2\n")
+        with self.assertRaises(SystemExit):           # non-sandbox directory also refused
+            self.make("S1", force=True)
+        shutil_rm = os.path.join(self.sb, "src")
+        import shutil
+        shutil.rmtree(shutil_rm)
+        # a previous commit inside the sandbox's own .git is also refused even after working-tree cleanup
+        p = os.path.join(self.sb, "old.py")
+        open(p, "w").write("secret\n")
+        sh("git", "-C", self.sb, "add", "old.py")
+        sh("git", "-C", self.sb, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "wip")
+        os.remove(p)
+        with self.assertRaises(SystemExit):
+            self.make("S1", force=True)
+        # --force --keep-code explicitly preserves non-sandbox files (and --keep-code alone without --force still fails)
+        for kept in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            open(os.path.join(self.sb, kept), "w").write(kept + "\n")
+        with self.assertRaises(SystemExit):
+            self.make("S1", keep_code=True)
+        ns = cleanroom.build_parser().parse_args(
+            ["make", "S1", "--out", self.sb, "--set", self.set, "--game", self.data, "--force", "--keep-code"])
+        cleanroom.cmd_make(ns)
+        for kept in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            self.assertEqual(open(os.path.join(self.sb, kept)).read(), kept + "\n")
+        # a fresh --out pointing at an unbuilt directory that already contains files is also refused
+        pre = os.path.join(self.t, "prepopulated")
+        os.makedirs(pre)
+        open(os.path.join(pre, "stray.py"), "w").write("x\n")
+        with self.assertRaises(SystemExit):
+            self.make("S1", out=pre)
+
+    def test_score_sh_out_propagation(self):
+        # default sandbox path: score.sh omits --out
+        self.make("S1", out=None)
+        def_sb = os.path.join(self.repo, "workspace", "cleanroom", "S1")
+        def_sh = open(os.path.join(def_sb, "score.sh")).read()
+        self.assertNotIn("--out", def_sh)
+        # explicit --out naming the default path also omits --out
+        self.make("S1", out=def_sb, force=True)
+        self.assertNotIn("--out", open(os.path.join(def_sb, "score.sh")).read())
+        # custom --out DIR: score.sh carries --out DIR and logs runs into DIR, never into the default sandbox
+        alt = os.path.join(self.t, "S1r")
+        orig_stable = cleanroom.stable_tool_path
+        cleanroom.stable_tool_path = lambda: os.path.join(HERE, "cleanroom.py")
+        try:
+            self.make("S1", out=alt)
+        finally:
+            cleanroom.stable_tool_path = orig_stable
+        alt_sh = open(os.path.join(alt, "score.sh")).read()
+        self.assertIn("--out", alt_sh)
+        self.assertIn(alt, alt_sh)
+        cand = os.path.join(alt, "cand.jsonl")
+        jl(cand, [{"id": "w1", "outputs": {"chain.A1.map_seed": 5, "chain.B2.level_seed.1": "00000001:00000002"}},
+                  {"id": "w2", "outputs": {"chain.A1.map_seed": 6}}])
+        r = subprocess.run(["sh", os.path.join(alt, "score.sh"), cand, "--set", self.set],
+                           cwd=alt, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("run 1 (first pass)", r.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(alt, "score-log.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(def_sb, "score-log.jsonl")))
 
     def test_own_empty_git_repo(self):
         # without a repository of its own, git run in the sandbox finds the project's (and its history) above it

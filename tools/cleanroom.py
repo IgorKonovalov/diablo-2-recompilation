@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Clean-room sandbox for plan 0064 / ADR-0032: build it, score a candidate in it, audit a lane's transcript.
 
-    python3 -I tools/cleanroom.py make SLICE [--out DIR] [--set SET.jsonl] [--game DATA_DIR] [--force]
+    python3 -I tools/cleanroom.py make SLICE [--out DIR] [--set SET.jsonl] [--game DATA_DIR] [--force] [--keep-code]
     python3 -I tools/cleanroom.py score SLICE CANDIDATE.jsonl [--out DIR] [--set SET.jsonl] [--limit N]
     python3 -I tools/cleanroom.py audit TRANSCRIPT.jsonl [--slice SLICE | --sandbox DIR] [--allow PATH ...] [--cwd DIR]
     python3 -I tools/cleanroom.py reference SLICE OUT.jsonl [--set SET.jsonl] [--excel DIR]   # the project's own model
@@ -14,8 +14,11 @@ make: a plain directory (with an empty git repository of its own: without one gi
   sandbox) holding the tracked files of docs/specs, docs/tables,
   docs/formats (without docs/formats/golden/, which holds expected values) and docs/glossary.md, as of the working
   tree; data/ with the extracted excel tables (S4 adds the DS1 and DT1 files, hard links else copies; excel files are copied);
-  cases.jsonl, the slice's cases with inputs only; score.sh; MANIFEST.json. It checks that docs/findings, re, tools,
-  .claude and any Game.exe are absent. An existing tree is rebuilt only with --force (code and candidates stay).
+  cases.jsonl, the slice's cases with inputs only; score.sh (carrying `--out DIR` whenever `--out` differs from the
+  default `workspace/cleanroom/<slice>`); MANIFEST.json. It checks that docs/findings, re, tools,
+  .claude and any Game.exe are absent. A re-run uses a fresh `--out DIR`; an existing tree is rebuilt only with
+  `--force`, which refuses non-sandbox files (code, candidates, `score-log.jsonl` or git commits) unless `--keep-code`
+  is also passed.
 score: the full set is cut to the slice (its case types, its field prefixes, nothing else), then `tools/golden.py
   check` runs on the cut; every call appends a line to <sandbox>/score-log.jsonl (the first line is the first pass).
 audit: reads a Claude Code subagent transcript and lists every path the lane touched outside its sandbox. Exit 0
@@ -64,6 +67,7 @@ SLICES = collections.OrderedDict([
     ("S4", (("drlg",), ("drlg.maze", "drlg.outdoor"), True, "DRLG")),
 ])
 INPUT_KEYS = ("id", "kind", "type", "inputs")   # what cases.jsonl keeps of a case
+SANDBOX_TOP = frozenset({"docs", "data", "cases.jsonl", "score.sh", "MANIFEST.json", ".git"})
 
 SYSTEM_OK = ("/usr/", "/lib/", "/lib64/", "/bin/", "/sbin/", "/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr",
              "/etc/localtime", "/etc/os-release", "/proc/cpuinfo", "/proc/meminfo")
@@ -170,11 +174,30 @@ def check_clean(sb):
         raise SystemExit("cleanroom: forbidden paths in the sandbox: %s" % ", ".join(bad))
 
 
+def non_sandbox_entries(sb):
+    """Non-sandbox entries in an existing target directory (implementer code, candidates, score logs, or git state)."""
+    extra = sorted(e for e in os.listdir(sb) if e not in SANDBOX_TOP)
+    gdir = os.path.join(sb, ".git")
+    if os.path.isdir(gdir):
+        has_refs = any(fn for _dp, _dn, fn in os.walk(os.path.join(gdir, "refs")))
+        if has_refs or os.path.exists(os.path.join(gdir, "index")):
+            extra.append(".git (modified)")
+    elif os.path.lexists(gdir):
+        extra.append(".git")
+    return extra
+
+
 def cmd_make(ns):
     s = slice_of(ns.slice)
     sb = sandbox_dir(s, ns.out)
+    keep_code = getattr(ns, "keep_code", False)
     if os.path.exists(os.path.join(sb, "docs")) and not ns.force:
-        die("%s already built (use --force to rebuild docs/, data/, cases.jsonl; your code stays)" % sb)
+        die("%s already built (use a fresh --out DIR for a re-run, or --force to rebuild)" % sb)
+    if os.path.isdir(sb) and not keep_code:
+        dirty = non_sandbox_entries(sb)
+        if dirty:
+            die("%s holds non-sandbox files (%s); a re-run needs a fresh --out DIR (or pass --force --keep-code)"
+                % (sb, ", ".join(dirty)))
     for sub in ("docs", "data"):
         shutil.rmtree(os.path.join(sb, sub), ignore_errors=True)
     os.makedirs(sb, exist_ok=True)
@@ -214,10 +237,12 @@ def cmd_make(ns):
         for c, _e in cut:
             fh.write(json.dumps({k: c[k] for k in INPUT_KEYS if k in c}, sort_keys=True, separators=(",", ":")) + "\n")
     tool = stable_tool_path()
+    default_sb = sandbox_dir(s)
+    out_arg = "" if os.path.normpath(sb) == os.path.normpath(default_sb) else " --out %s" % shlex.quote(sb)
     score_sh = os.path.join(sb, "score.sh")
     with open(score_sh, "w") as fh:
         fh.write("#!/bin/sh\n# Score a candidate (JSON Lines, docs/formats/golden-trace.md § Checking) for slice %s.\n"
-                 "exec python3 -I %s score %s \"$@\"\n" % (s, shlex.quote(tool), s))
+                 "exec python3 -I %s score %s%s \"$@\"\n" % (s, shlex.quote(tool), s, out_arg))
     os.chmod(score_sh, 0o755)
     man = {"slice": s, "what": SLICES[s][3], "case_types": list(SLICES[s][0]), "field_prefixes": list(SLICES[s][1]),
            "cases": len(cut), "excel_files": n_excel, "tile_files": n_tiles, "doc_files": len(files),
@@ -583,6 +608,7 @@ def build_parser():
     m.add_argument("--set")
     m.add_argument("--game")
     m.add_argument("--force", action="store_true")
+    m.add_argument("--keep-code", action="store_true")
     sc = sub.add_parser("score")
     sc.add_argument("slice")
     sc.add_argument("candidate")

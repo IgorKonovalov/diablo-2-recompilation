@@ -2,7 +2,7 @@
 
 > **Source archive:** patch_d2 (`.txt` and `.bin`)   **Rows:** 103 (104 data rows − 1 `Expansion` marker at row 58)   **Record:** 228 B
 > **sha256:** `.txt` `d399dc5d0f3a3e1a4f1eb611dabef8311b7025392c416f58dc26baff93af3550`, `.bin` `233068c5ff96101cd9c460ddf6b7274286e4bd7967dc8168ddda80c3908826b3`
-> **Doc status:** columns listed, `.bin` layout complete, semantics pending except [§ Fields the base-stat roll reads](#fields-the-base-stat-roll-reads-plan-0024-phase-1) (`[I]`, plan 0024 Phase 1)
+> **Doc status:** columns listed, `.bin` layout complete; semantics documented for [Equiv1 and Equiv2](#equiv1-and-equiv2--the-equivalence-matrix-plan-0064), [quality roll](#fields-the-quality-roll-reads-plan-0010-phase-0), [TC resolver](#fields-the-tc-resolver-reads-items0001), [base-stat and auto-equip](#fields-the-base-stat-roll-reads-plan-0024-phase-1), and [repair and throwing](#repair-and-throwing-columns-plan-0043-phase-0) (remaining columns pending)
 
 ## Purpose
 
@@ -33,8 +33,8 @@ inventory graphics. Item rows (`weapons`/`armor`/`misc` `type`, `type2`) and aff
 |---|---|---|---|---|
 | `ItemType` | str, 100 distinct, len ≤ 16 | — (display name for editors; not in the record (rows are addressed by Code / index)) | — | — |
 | `Code` | str, 98 distinct, len ≤ 4, 5 blank | `+0x000` char[4] code | — | [C] |
-| `Equiv1` | str, 25 distinct, len ≤ 4, 11 blank | `+0x004` u16 index | `itemtypes:Code` | [C] |
-| `Equiv2` | str, 13 distinct, len ≤ 4, 87 blank | `+0x006` u16 index | `itemtypes:Code` | [C] |
+| `Equiv1` | str, 25 distinct, len ≤ 4, 11 blank | `+0x004` u16 index (read as s16, [§ Equiv1 and Equiv2](#equiv1-and-equiv2--the-equivalence-matrix-plan-0064)) | `itemtypes:Code` | [C] |
+| `Equiv2` | str, 13 distinct, len ≤ 4, 87 blank | `+0x006` u16 index (read as s16, [§ Equiv1 and Equiv2](#equiv1-and-equiv2--the-equivalence-matrix-plan-0064)) | `itemtypes:Code` | [C] |
 | `Repair` | int 0..1 (2 distinct) | `+0x008` u8 | — | [C] |
 | `Body` | int 0..1 (2 distinct) | `+0x009` u8 | — | [C] |
 | `BodyLoc1` | str, 8 distinct, len ≤ 4, 62 blank | `+0x00A` u8 index | `bodylocs:Code` | [C] |
@@ -76,6 +76,61 @@ inventory graphics. Item rows (`weapons`/`armor`/`misc` `type`, `type2`) and aff
 `+0x10`..`+0x1E` one byte each, `Throwable` … `Rarity` · `+0x1F` `StaffMods`, `+0x21` `Class`
 (u8 index into `playerclass`, blank → `0xFF`) · `+0x20` `CostFormula` · `+0x22` `StorePage`
 (u8 index into `storepage`) · `+0x23` `VarInvGfx` · `+0x24 + 32·i` `InvGfx(i+1)` `char[32]`. No unknown bytes.
+
+## Equiv1 and Equiv2 — the equivalence matrix (plan 0064)
+
+From [items/0001 § Plan 0064](../findings/items/0001-tc-resolution.md#plan-0064-2026-11-10-the-item-type-test-and-its-equiv-matrix)
+and [items/tc § K](../specs/items/tc.md#k-the-item-type-test--items_istype-and-items_unitistype); stock-table counts
+verified over all 103 records of `itemtypes.bin` (`python3 -I tools/itypes_equiv.py`).
+
+- `[C]` **Blank `Equiv` cells store record `0`.** The `.txt` compiler looks a blank cell up like any code key and finds
+  row `0` (`None`, blank `Code`), storing `0` in all 11 blank `Equiv1` cells and all 87 blank `Equiv2` cells of the
+  103 records (fn:EXCEL_AddCode@0x006BD230, 0x006BDD82,
+  [data/0004 § Answer](../findings/data/0004-cell-converters.md#answer-summary), tbl:ItemTypes.txt:Equiv1,
+  tbl:ItemTypes.txt:Equiv2).
+- `[I]` **Built once at load into a bit matrix.** Neither `ITEMS_IsType` nor `ITEMS_UnitIsType` (nor the direct matrix
+  reader `sub_00629B50_ItemTypeMatrixTest`) walks `Equiv1`/`Equiv2` when called. After loading the records and linking
+  the codes, `ITEMS_LoadItemTypes` allocates `n × W` dwords (`n` = `g_nItemTypes`, row stride `W = (n + 31) ÷ 32`
+  signed at `g_ItemTypeEquivStride`, matrix pointer at `g_pItemTypeEquivBits`) and sets bit `t` of row `i`
+  (`0 ≤ i, t < n`) whenever `sub_00638CD0_ItemTypeIsOf(i, t)` returns `1` (fn:ITEMS_LoadItemTypes@0x00638D80,
+  fn:sub_00638CD0_ItemTypeIsOf@0x00638CD0, fn:ITEMS_IsType@0x00629A90, fn:ITEMS_UnitIsType@0x00629BB0,
+  fn:sub_00629B50_ItemTypeMatrixTest@0x00629B50, data:g_nItemTypes@0x0096C82C,
+  data:g_ItemTypeEquivStride@0x0096C830, data:g_pItemTypeEquivBits@0x0096C834).
+- `[I]` **Bit `0` is set in every row.** `ItemTypeIsOf(i, t)` tests `t ≤ 0` first (`0x00638CD9`) and returns `1` before
+  testing `i`, so bit `0` is `1` in every row `0..n−1` (`ITEMS_IsType(item, 0)` and `ITEMS_UnitIsType(unit, 0)` return
+  true for every item with a valid type); then `i ≤ 0` or `i ≥ n` (`0x00638CE6`, `0x00638CF5`) returns `0`, so row `0`
+  holds bit `0` only (fn:sub_00638CD0_ItemTypeIsOf@0x00638CD0, fn:ITEMS_IsType@0x00629A90).
+- `[I]` **Depth-first walk, `Equiv1 ≤ 0` skipping `Equiv2`, depth bound `124`, no visited set.** `ItemTypeIsOf` seeds an
+  explicit 128-dword LIFO stack with `[i]` and keeps no visited set. Each iteration pops the top `x` (`0x00638D10`),
+  returns `1` if `x == t` (`0x00638D1A`), returns `0` if `x ≥ n` (signed compare, `0x00638D1E`) or if more than `124`
+  entries remain on the stack after the pop (`c > 124` at `0x00638D22`, the depth bound; at most two pushes per pop, so
+  the 128-entry stack cannot overflow), and reads `e1 = (s16) rec[x].Equiv1` (`+0x04`, `0x00638D2D`): **only when
+  `e1 > 0`** (`0x00638D34`) does it push `e1` and then read `e2 = (s16) rec[x].Equiv2` (`+0x06`), pushing `e2` when
+  `e2 ≠ 0` (`0x00638D4A`). Thus **`Equiv1 ≤ 0` (including a blank `0` cell) ends that branch and skips that row's
+  `Equiv2` as well**; `Equiv1` is pushed before `Equiv2`, so `Equiv2`'s branch is popped and walked first; and a
+  negative `Equiv2` (with `Equiv1 > 0`) would be pushed and, on pop, pass the signed `x ≥ n` check to read below the
+  record array. When the stack empties (`0x00638D5C`), `ItemTypeIsOf` returns `0`
+  (fn:sub_00638CD0_ItemTypeIsOf@0x00638CD0).
+- `[I]` **Cycles (edited data only).** With no visited set, unless `t` is met first: a cycle through one-parent rows
+  never grows the stack, so the loop never ends and the loader hangs; at a two-parent row, `Equiv2` is popped first, so
+  a cycle continuing through `Equiv2` leaves that row's `Equiv1` on the stack each turn until the `124` depth bound
+  returns `0`, whereas a cycle continuing through `Equiv1` resumes once the `Equiv2` branch empties and hangs the loader
+  with an unchanging stack (fn:sub_00638CD0_ItemTypeIsOf@0x00638CD0).
+- `[C]` **Stock table: acyclic, longest chain `4`.** Over all 103 records of stock `itemtypes.bin` (`W = 4` dwords per
+  row, `tools/itypes_equiv.py`): `0` rows have `Equiv1 ≤ 0` with `Equiv2 ≠ 0`, `0` rows have a negative `Equiv1` or
+  `Equiv2` word, the `Equiv` graph has **no cycle**, and its longest chain is **`4` edges** (six 4-edge paths:
+  `scep`/`wand`/`staf` → `rod` → `blun` → `mele` → `weap`, and `ajav` → `jave` → `spea` → `mele` → `weap` or
+  `ajav` → `jave` → `comb` → `thro`/`mele` → `weap`) (tbl:ItemTypes.txt:Equiv1, tbl:ItemTypes.txt:Equiv2,
+  [items/0001 § Plan 0064](../findings/items/0001-tc-resolution.md#plan-0064-2026-11-10-the-item-type-test-and-its-equiv-matrix)).
+- `[I]` **Stock matrix and item-type readers.** On stock data the stack never holds more than `2` entries (`426` bits
+  set across `103 × 103`), none of the depth bound, skipped-`Equiv2` or cycle cases is reached, and row `i` equals bit
+  `0` plus the plain transitive closure over non-blank `Equiv1`/`Equiv2`. `ITEMS_IsType(item, t)` tests row `type`
+  (`0 ≤ ty < n`) and then `(s16) type2` when `type2 ≠ 0` and `< n` (returning the masked dword on a `type2` hit);
+  `ITEMS_UnitIsType(unit, t)` tests the base item's `type` (without a range test on `type`) and `(s16) type2` only when
+  `type2 > 0` (`0x00629C3B`) and `< n` (`[C]` that its answers match the closure of `type` and `type2` on every type
+  the affix and TC runs tested, `run:2026-10-14-affixes`, `run:2026-10-20-sweep-items-tc`; `[I]` for the matrix layout,
+  guards and `type2` tests; fn:ITEMS_IsType@0x00629A90, fn:ITEMS_UnitIsType@0x00629BB0,
+  [items/tc § K](../specs/items/tc.md#k-the-item-type-test--items_istype-and-items_unitistype)).
 
 ## Fields the quality roll reads (plan 0010 Phase 0)
 
@@ -188,7 +243,11 @@ The per-type columns the repair, price and wear code is expected to read. Offset
 
 ## Open questions
 
-- `[L]` How `Equiv1/2` chains are walked (depth, cycles) (backlog → reverser).
+- ~~How `Equiv1/2` chains are walked (depth, cycles)~~: answered (`[I]` walk and matrix, `[C]` stock table) by
+  [items/0001 § Plan 0064](../findings/items/0001-tc-resolution.md#plan-0064-2026-11-10-the-item-type-test-and-its-equiv-matrix)
+  and [items/tc § K](../specs/items/tc.md#k-the-item-type-test--items_istype-and-items_unitistype) — see
+  [§ Equiv1 and Equiv2 — the equivalence matrix](#equiv1-and-equiv2--the-equivalence-matrix-plan-0064) above
+  ([backlog](../backlog/archive/2026-11-10-reverser-archivist-itemtypes-equiv-walk-lead-answered.md)).
 - Answered `[I]`: each type with `TreasureClass` ≠ 0 (5 types: `bow`, `weap`, `mele`, `armo`, `abow`)
   gets 32 auto TCs named code + level (3, 6, …, 96), which fill TC indices 1–160
   ([data/0001 §7](../findings/data/0001-excel-loader.md#7-treasure-classes-at-load-time)). Item filters and naming details are with the

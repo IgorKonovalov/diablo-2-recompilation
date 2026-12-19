@@ -5,7 +5,8 @@ specification failed you. You are the outsider: nobody will explain the game to 
 
 ## Your inputs
 
-Your sandbox is `workspace/cleanroom/<slice>/` (the slice row below names it; use its absolute path). It holds:
+Your sandbox is `workspace/cleanroom/<slice>/` (or the fresh `--out <DIR>` directory named for a re-run; use its
+absolute path). It holds:
 
 - `docs/specs/`, `docs/tables/`, `docs/formats/`, `docs/glossary.md`: the specification. Start at
   `docs/specs/README.md` and `docs/specs/conformance/README.md` (it maps each golden field to the spec section that
@@ -13,9 +14,14 @@ Your sandbox is `workspace/cleanroom/<slice>/` (the slice row below names it; us
 - `data/`: the game's own extracted tables (`data/global/excel/`; slice S4 also the DS1 and DT1 files).
 - `cases.jsonl`: your cases, one JSON object per line: `id`, `kind` (`observed` or `predicted`), `type`, `inputs`.
   No expected values are given.
-- `score.sh`: scores a candidate file (below).
+- `score.sh`: scores a candidate file and logs the run in your sandbox (below).
 
 You write your code anywhere inside the sandbox, in any language available on the machine.
+
+A re-run must use a fresh sandbox directory (`python3 -I tools/cleanroom.py make <SLICE> --out <DIR>`), never an
+earlier implementer's sandbox (`make --force` refuses a directory with code, candidates or `score-log.jsonl` unless
+`--keep-code` is passed). If your sandbox already holds code, candidates or `score-log.jsonl` when you start, stop and
+report it to your caller without reading them.
 
 ## What you may read
 
