@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, data/excel]
 consumed_by: [monsters/spawn, monsters/special, monsters/stats, objects, hirelings]
-tags: {C: 102, I: 22, L: 4}
-updated: 2026-11-10
+tags: {C: 102, I: 22, L: 3}
+updated: 2026-12-19
 ---
 
 # Level monster pools ("monster regions") and the monster level
@@ -384,14 +384,23 @@ D6. repeat n times:
       e.sets[e.nVariants] ← new;  e.nVariants ← e.nVariants + 1  ; appended even if still a duplicate
 ```
 
-- D1. [I] `m2` is none when the class's `MonStatsEx` index (read signed) is not a `monstats2` record position, that
-  is `< 0` or `≥` the `monstats2` record count, the form the same lookup takes inline in `MonSpawnTry`
-  (`i2 < 0 or i2 ≥ nMonStats2`, then a null record), [monsters/0002 §6](../../findings/monsters/0002-room-population.md#6-placement-monspawntry)
-  (0x005B2A66, 0x005B2A72, 0x005B2A8B). `MonStats2Rec`'s own test is not read yet.
-  (fn:sub_00451FE0_MonStats2Rec@0x00451FE0, fn:sub_005B2A00_MonSpawnTry@0x005B2A00)
-- D1. [C] No stock class reaches the "none" exit: every `MonStatsEx` holds 0..603 and `monstats2` has 609 records,
-  so on stock data the bound decides nothing and a reimplementation may use any out-of-range rule. (table survey;
-  tbl:MonStats.txt:MonStatsEx, [MonStats § Columns](../../tables/MonStats.md#columns), [MonStats2](../../tables/MonStats2.md))
+- D1. [I] `sub_00451FE0_MonStats2Rec(classId)` (`0x00451FE0`–`0x0045201E`) tests two signed 32-bit ranges (`test`/`jl`
+  and `cmp`/`jge`): first `classId < 0` or `classId ≥ nMonStats` (`[g_pDataTables + 0xA80]`, `0x00451FE0`–`0x00451FF0`),
+  then `i2 < 0` or `i2 ≥ nMonStats2` (`[g_pDataTables + 0xA98]`, `0x00452003`–`0x0045200D`) on the sign-extended `i16`
+  `MonStatsEx` field (`movsx` of `MonStats[classId] + 0x18`, stride `0x1A8` from `[g_pDataTables + 0xA78]`,
+  `0x00451FF2`–`0x00451FFE`). Either out-of-range test returns null (`0` at `0x0045201C`). In range, it returns
+  `[g_pDataTables + 0xA90] + 0x134 · i2` directly (`0x0045200F`–`0x0045201B`) with no post-add null check (so a null
+  `[g_pDataTables + 0xA90]` with `0 ≤ i2 < nMonStats2` would return `0x134 · i2`).
+  (fn:sub_00451FE0_MonStats2Rec@0x00451FE0, data:g_pDataTables@0x00744304, tbl:MonStats.txt:MonStatsEx,
+  [monsters/0001 § Plan 0073 Phase 2](../../findings/monsters/0001-level-pool.md#plan-0073-phase-2-monstats2rec-range-checks-2026-12-19))
+- D1. [C] In stock `patch_d2.mpq` data, `monstats.bin` holds 734 records (`0x1A8` B each), every record's signed 16-bit
+  `MonStatsEx` (`+0x18`) lies in `0..603`, and `monstats2.bin` holds 609 records (`0x134` B each), so every valid stock
+  `classId` in `0..733` satisfies `0 ≤ i2 < 609` and never reaches the second out-of-range return; S1f's `varroll`
+  emulation exercised the first out-of-range return on `classId = −1` and `classId ≥ nMonStats`.
+  (fn:sub_00451FE0_MonStats2Rec@0x00451FE0, tbl:MonStats.txt:MonStatsEx,
+  [MonStats § Columns](../../tables/MonStats.md#columns), [MonStats2](../../tables/MonStats2.md),
+  run:2026-10-17-sweep-emu2,
+  [monsters/0001 § Plan 0073 Phase 2](../../findings/monsters/0001-level-pool.md#plan-0073-phase-2-monstats2rec-range-checks-2026-12-19))
 - [C] These draws sit between one level's pool picks and the next level's, on the same `R`, so a
   reimplementation must make them even if it never draws monsters, or every later pool is wrong.
   (fn:sub_005BDB20_MonVariantRoll@0x005BDB20, run:2026-10-12-mon-pool)
@@ -804,7 +813,9 @@ prints `monster level 68 (difficulty index 2)`, and `--exp 0` prints 67.
 ## Evidence
 
 - [findings/monsters/0001-level-pool.md](../../findings/monsters/0001-level-pool.md): the whole algorithm
-  (sections 1–4 pool and sets, 5 monster level, 6 consumers, 7 critters, 8 ordinal 723).
+  (sections 1–4 pool and sets, 5 monster level, 6 consumers, 7 critters, 8 ordinal 723, and
+  [§ Plan 0073 Phase 2](../../findings/monsters/0001-level-pool.md#plan-0073-phase-2-monstats2rec-range-checks-2026-12-19)
+  for `MonStats2Rec`'s range checks).
 - [findings/monsters/experiments.md § run:2026-10-12-mon-pool](../../findings/monsters/experiments.md#run2026-10-12-mon-pool):
   ten games, 1360 regions, 47 monster levels, 130 critter rooms, 1557/1557; the forced difficulty byte and the
   room-seed oracle are listed there.
@@ -848,6 +859,6 @@ prints `monster level 68 (difficulty index 2)`, and `--exp 0` prints 67.
   [MonStats2](../../tables/MonStats2.md) and [data/0004](../../findings/data/0004-cell-converters.md) (plan 0015):
   the `HDv` … `S8v` counts, Σ(count − 1), and `TotalPieces`; see section D and § Consumers.
 - [L] The draws of `sub_0046C1A0_ClientCritterCreate` belong to `monsters/spawn`.
-- [L] `MonStats2Rec`'s own range test (D1's "none"): the lead is the inline form of the same lookup in `MonSpawnTry`
-  (step note D1). No stock class reaches it. Filed for the reverser:
-  [monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md).
+- ~~`MonStats2Rec`'s own range test (D1's "none")~~: answered in § D1 from
+  [monsters/0001 § Plan 0073 Phase 2](../../findings/monsters/0001-level-pool.md#plan-0073-phase-2-monstats2rec-range-checks-2026-12-19)
+  ([monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md)).

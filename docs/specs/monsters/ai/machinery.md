@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, monsters/ai/overview, anim/timing, skills/dispatch, path/overview, path/search, drlg/collision]
 consumed_by: [monsters/ai/overview, skills/dispatch, hirelings, drlg/lifecycle, path/overview, sim/frame]
-tags: {C: 87, I: 85, L: 4}
-updated: 2026-11-16
+tags: {C: 88, I: 85, L: 4}
+updated: 2026-12-19
 ---
 
 # Monster AI: target search, the command, the path request, following, the tier AIs
@@ -477,7 +477,7 @@ Idle(aip(2))
        if m and m.mode = 0 and AiDistToPoint(m, U.x, U.y) < 15:
          v14 ← 1;  AiParamsPop(U);  Ovr(0, 50, 0)
          if StepAway(t, 12, 1):
-           if low(step) mod 20 < 1: UnitSetEvent(U, 17, 0)     ; draw#1, only after a successful step
+           if low(step) mod 20 < 1: UnitSetEvent(U, 17, 0)     ; draw#1, only after a successful step; U+0xC4 |= 0x400 (T6a)
            return
          leave the scan                      ; the step was refused
 4. if the mode read at step 1 ≠ 1: Idle(10); return                          ; only from NU
@@ -505,9 +505,9 @@ Idle(aip(2))
    AiParamsPop(U);  Idle(10)
 ```
 
-- T6a. [I] **Draws.** The scan's mod-20 draw only after a successful step; then at most three `Range(100)` (`aip1` or 30, `aip3`, `aip4`).
+- T6a. [I] **Draws and `UnitSetEvent`.** The scan's mod-20 draw only after a successful step; then at most three `Range(100)` (`aip1` or 30, `aip3`, `aip4`).
   `UNIT_CancelEvents` runs on every event before the scan, so a path that only returns queues nothing itself, and the next AI event
-  comes from the mode's end. (fn:UNIT_CancelEvents@0x00540E60, fn:sub_0061AFA0_RoomRecordDeath@0x0061AFA0, fn:sub_00553380_UnitSetEvent@0x00553380)
+  comes from the mode's end. `UnitSetEvent(U, 17, 0)` at `0x005F0471` asserts `U ≠ 0`, writes `U+0x6E ← 17` (`u16`, `0x005533AD`) and `U+0x70 ← 0` (`u32`, `0x005533B1`), and calls `UnitMarkUpdated(U)` (`0x005533B4`). (fn:UNIT_CancelEvents@0x00540E60, fn:sub_0061AFA0_RoomRecordDeath@0x0061AFA0, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, 0x005F0471, struct:Unit+0x6E) [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` (`0x005533B9`, [overview F3](README.md#f-the-pre-checks-and-the-walk-check), [ai/0002 § 2.5](../../../findings/ai/0002-pool-a.md#25-row-6-fallen-0x005f02c0)). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4, run:2026-11-03-ai-3)
 - T6b. [C] The logged first call in every compared decision of the first run (1 393) is `UNIT_CancelEvents` at site 0x005F02FD with
   arguments 2 and 0. One outcome: the map's mode 0 and 12 return was never taken. (run:2026-11-03-ai, 0x005F02FD)
 - T6c. [I] Past the first boundary this row is a consistency check only ([README H3](README.md#h-past-the-first-boundary)). (run:2026-11-04-ai-resume-flip, 0x005F0367)

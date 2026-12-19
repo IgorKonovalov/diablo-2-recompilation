@@ -445,8 +445,12 @@ An item on the ground has an **expiry frame**, or none. There are three lives, w
 | How it got to the ground | Its expiry | In a room that stays active |
 |---|---|---|
 | made by the item-creation function for a monster's or chest's drop (and a gold pile) | none (0) | never swept |
-| placed by the game's ground-placement function: a player's drop, an overflow, a gold amount, NPC menus, the cube's | the frame plus 15 000, 30 000 or 45 000 (below) | freed at the first multiple of 1 500 at or past it |
+| placed by the game's ground-placement function: a player's drop, the belt and corpse overflows, a gold amount, NPC menus (three calls), the cube's contents, a quest gift, an ear, a player's corpse, and a target's belt item sent to the ground | the frame plus 15 000, 30 000 or 45 000 (below) | freed at the first multiple of 1 500 at or past it |
 | restored when a room comes back | the larger of its saved word and now plus 15 000; a saved 0 stays 0 | as the second row |
+
+- **The twelve callers** of the ground-placement function (in ten functions, with no jump or pointer to it) are
+  **confirmed by a second reading**; what each caller drops is **read from the code**
+  ([§ K](../specs/items/inventory.md#k-a-ground-items-life)).
 
 - **The amounts** (the rule is **emulated**, 600 cases): a quest item has no expiry; quality 4 and a socket filler (a
   gem, rune or jewel) get 30 000 frames; qualities 5 to 9 get 45 000; gold gets 45 000 above 10 000 gold and 15 000 otherwise;

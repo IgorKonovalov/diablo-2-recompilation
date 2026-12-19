@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, drlg/overview, drlg/warps]
 consumed_by: [drlg/overview, drlg/warps, drlg/room-tiles, drlg/collision, monsters/spawn, objects]
-tags: {C: 191, I: 23, L: 3}
-updated: 2026-11-10
+tags: {C: 202, I: 37, L: 2}
+updated: 2026-12-19
 ---
 
 # Outdoor generators: the cell grid, borders, placements and the act layouts
@@ -291,8 +291,11 @@ C4. VertexRingSeams, per node n in list order, q ← n.rect:           [C] (fn:s
       VertexMarkSeam(p, n.isPreset)                                  ; p.flags |= 1; if isPreset: p.flags |= 2
       if b·c < e·c: insert a vertex after p at b                     ; the seam ends inside the edge
 C5. OutVertsToCells(ring): every vertex ÷ 8 (signed);                [C] (fn:sub_00675080_OutVertsToCells@0x00675080, run:2026-10-15-drlg-outdoor)
-      a vertex equal to its successor is merged into it (flags or-ed)
-      ; which of the two survives, and its type: Open questions (no stock case in Acts I, II, IV, V)
+      walk v along ring;  n ← v.next                                 [I] (fn:sub_00675080_OutVertsToCells@0x00675080, 0x006750B7, 0x006750DA)
+        if v.x = n.x and v.y = n.y:                                  ; the earlier vertex v survives
+          if n = ring: ring ← v
+          v.next ← n.next;  v.flags |= n.flags;  v.type ← n.type;  free n
+        v ← v.next
 ```
 
 - C1. [C] **An empty slot makes no node.** `LevelBorderAdj` skips a slot whose `Vis` is 0 (`test eax, eax; je` at
@@ -309,7 +312,11 @@ C5. OutVertsToCells(ring): every vertex ÷ 8 (signed);                [C] (fn:su
 - [C] `VertexMarkSeam(v, isPreset)` (`EAX` the vertex, one stack argument) is the only writer of these two bits here:
   `v.flags |= 1`, then `v.flags |= 2` when `isPreset` is non-zero; its caller is `VertexRingSeams`.
   (fn:sub_0067CE00_VertexMarkSeam@0x0067CE00, fn:sub_0067CE20_VertexRingSeams@0x0067CE20, run:2026-10-15-drlg-outdoor)
-- [I] A vertex merge in `OutVertsToCells` happened in no logged window. It needs an adjacency overlap of exactly 8 tiles
+- [I] **Duplicate-vertex merge (`OutVertsToCells`).** When `v.x = n.x` and `v.y = n.y` (`n = v.next`, `0x006750A6`–`0x006750B5`),
+  the **earlier vertex `v` survives** in place (updating the ring head to `v` if `n` was the head, `0x006750BB`), with
+  `v.next ← n.next` (`0x006750C0`), `v.flags |= n.flags` (`0x006750C6`), and `v.type ← n.type` (`0x006750C9`, `0x006750DA`;
+  every vertex carries `type = 0` when `OutVertsToCells` runs), before freeing `n` (`0x006750DD`) and advancing
+  `v ← v.next` (`0x006750E2`). A vertex merge happened in no logged window. It needs an adjacency overlap of exactly 8 tiles
   along an edge, or a level size or neighbour origin off the 8-tile grid. **In Acts I, II, IV and V no layout the link
   builder can give meets that condition**: `sweep_rbs4.py layouts` enumerates each of the builder's draws over the bits
   it is masked with, a superset of the layouts any map seed gives, and finds 0 such seams on the three difficulties
@@ -317,19 +324,26 @@ C5. OutVertsToCells(ring): every vertex ÷ 8 (signed);                [C] (fn:su
   bound is a reading too. **Act III is not covered**: its jungle layout takes ranged draws and restarts, so levels
   76–83 keep the sample of the offline scan (0 of 52 200 windows over every outdoor level of the five acts, map seeds
   1–600, three difficulties), and whether stock data reaches the merge there is an open question.
-  (fn:sub_00675080_OutVertsToCells@0x00675080, fn:sub_006772C0_LevelLinkBuild@0x006772C0, run:2026-10-16-sweep-mazes,
-  [drlg/0008 § H5e (a) layout bound](../../findings/drlg/0008-outdoor.md#h5e-reachability-a-the-layout-bound-2026-10-17-lanerbs4),
+  (fn:sub_00675080_OutVertsToCells@0x00675080, fn:sub_006772C0_LevelLinkBuild@0x006772C0, 0x006750B7, 0x006750DA,
+  run:2026-10-16-sweep-mazes,
+  [drlg/0008 § Plan 0073 Phase 2 (f)](../../findings/drlg/0008-outdoor.md#f-outvertstocells-duplicate-vertex-merge-0x00675080),
+  [§ H5e (a) layout bound](../../findings/drlg/0008-outdoor.md#h5e-reachability-a-the-layout-bound-2026-10-17-lanerbs4),
   [§ Plan 0038 batch H5e](../../findings/drlg/0008-outdoor.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes))
 - [C] C2 states the compare `LevelAdjLess` and the order the ring reads: `VertexRingSeams` (C4) takes the nodes in
   list order and each acts on its own side's edge, so only the order **within a side** reaches the ring, and every logged
   ring is reproduced. (fn:sub_0066B6A0_LevelAdjLess@0x0066B6A0, fn:sub_0067CE20_VertexRingSeams@0x0067CE20,
   run:2026-10-15-drlg-outdoor)
-- [I] **How `LevelAdjInsert` places a node.** Into an empty list, the node becomes the list. Into a list of one node it
-  compares the new node with the head: before the head when `LevelAdjLess(new, head)`, after it otherwise. Into a list of
-  two or more nodes it does not compare with the head, so a node that sorts before the head is not put before it; a node
-  that does not sort before the head goes where C2 puts it. Where a node that sorts before the head goes instead is not
-  read yet (Open questions). (fn:sub_0066B720_LevelAdjInsert@0x0066B720,
-  [drlg/0008 § 13](../../findings/drlg/0008-outdoor.md#13-reading-check-the-logged-windows), [§ Plan 0038 batch S4a](../../findings/drlg/0008-outdoor.md#plan-0038-batch-s4a-2026-10-16))
+- [I] **How `LevelAdjInsert` places a node.** Into an empty list (`0x0066B72A`), the node becomes the list (`next` is 0).
+  Into a list of one node (`head.next = null`), it compares the new node with the head (`0x0066B746`): before the head when
+  `LevelAdjLess(new, head)`, after it otherwise. Into a list of two or more nodes (`head.next ≠ null`, `0x0066B742`), the
+  head is never compared and the head pointer is never updated: the walk starts at `prev ← head, cur ← head.next`
+  (`0x0066B760`–`0x0066B773`) and inserts before the first `cur` (from the second node onward) with `LevelAdjLess(new, cur)`
+  (`new.next ← cur; prev.next ← new` at `0x0066B777`–`0x0066B77E`, immediately after `head` when `cur` is the second node),
+  or appends at the tail (`0x0066B780`–`0x0066B782`). (fn:sub_0066B720_LevelAdjInsert@0x0066B720,
+  fn:sub_0066B6A0_LevelAdjLess@0x0066B6A0, 0x0066B742, 0x0066B760,
+  [drlg/0008 § 13](../../findings/drlg/0008-outdoor.md#13-reading-check-the-logged-windows),
+  [§ Plan 0038 batch S4a](../../findings/drlg/0008-outdoor.md#plan-0038-batch-s4a-2026-10-16),
+  [§ Plan 0073 Phase 2 (h)](../../findings/drlg/0008-outdoor.md#h-leveladjinsert-with-two-or-more-nodes-0x0066b720))
 - [I] **A reimplementation keeps the list in C2's full order.** Of the act link model's 177 inserts, 19 go into a list of
   two or more nodes; in 5 the new node sorts before the head, and in all 5 the head is on another side, so the
   within-side order is the same either way; the same run with a full compare gives 0 mismatches. Example: a list holding
@@ -625,7 +639,9 @@ G2. BorderSubRecord(rec):                                             [C] (fn:su
         if ok and rec.BordType = 0: return
 G3. BorderSubGroup(rec, g) → bool:                                    [C] (fn:sub_0066F690_BorderSubGroup@0x0066F690, tbl:LvlSub.txt:GridSize, run:2026-10-15-drlg-outdoor)
       GS ← rec.GridSize;  off ← (Type = 1 and (O.flags & 0xC)) ? −1 : 1
-      nx ← cw − g.w·GS + off;  ny ← ch − g.h·GS + 1;  N ← nx·ny;  if N = 0: return false
+      nx ← cw − g.w·GS + off;  ny ← ch − g.h·GS + 1;  N: i32 ← nx·ny
+      if N = 0: return false
+      if N < 0: return false                                         ; [I] signed imul and jle skip shuffle and loop (0x0066F70F, 0x0066F745, 0x0066F870)
       skip22 ← Type = 1 and 2 ≤ L.id ≤ 7 and nx < 6 and ny < 6
       list ← Shuffle(N, nx)                                          ; 2N level draws
       for (px, py) in list:
@@ -635,27 +651,77 @@ G3. BorderSubGroup(rec, g) → bool:                                    [C] (fn:
           BorderSubStamp(px, py, g, rec, variant v + 1)              ; G4
           if rec.BordType ≤ 1: return true                           ; BordType 2: keep stamping
       return false
+G4. BorderSubFits(px, py, g, rec) → bool:                             [C] (fn:sub_0066F3B0_BorderSubFits@0x0066F3B0, fn:sub_006704E0_LvlSubLoadDs1@0x006704E0, run:2026-10-15-drlg-outdoor)
+      snap px, py down to multiples of GS
+      for gx in 0 ..< g.w, gy in 0 ..< g.h:
+        (X, Y) ← (px + GS·gx, py + GS·gy);  D ← def(X, Y)
+        W: u32 ← rec.nWalls ≠ 0 ? rec.wall0(g.x + gx, g.y + gy) : 0
+        F: u32 ← rec.nFloors ≠ 0 ? rec.floor0(g.x + gx, g.y + gy) : 0
+        if C.extraFit:                                               ; Act V Type 12: BarricadeSubMatch (§ L5)
+          if not C.extraFit(L, X, Y, D, F, W): return false
+        else if (W & 1) ≠ 0:                                         ; else-if: skips F & 2 when W & 1 is set
+          o: i32 ← ((W >> 8) & 0xFF) − 1
+          if o ≠ C.wildcard and C.baseDef + o ≠ D: return false      ; sub 63 (o = 62) matches any D, Def 0 included
+          if not OutCellNotOpening(L, X, Y): return false            ; (cell(X, Y) & 0x400) = 0, on wildcards too
+        else if (F & 2) ≠ 0:
+          if not OutPresetFits(L, X, Y, 0, 0, 0): return false       ; OutCellFree(L, X, Y)
+        ; neither W & 1 nor F & 2: cell matches unconditionally
+      return true
+    BorderSubStamp(px, py, g, rec, variant v + 1):                    [C] (fn:sub_0066F520_BorderSubStamp@0x0066F520, run:2026-10-15-drlg-outdoor)
+      snap px, py down to multiples of GS;  srcX: i32 ← (g.w + 1)·(v + 1)
+      for gx in 0 ..< g.w, gy in 0 ..< g.h:
+        (X, Y) ← (px + GS·gx, py + GS·gy)
+        W: u32 ← rec.nWalls ≠ 0 ? rec.wall0(g.x + gx + srcX, g.y + gy) : 0
+        F: u32 ← rec.nFloors ≠ 0 ? rec.floor0(g.x + gx + srcX, g.y + gy) : 0
+        if (W & 1) ≠ 0:
+          main: i32 ← (W >> 20) & 0x3F;  sub: i32 ← (W >> 8) & 0xFF;  o: i32 ← sub − 1
+          d: i32 ← C.defMap ? C.defMap(L, main, sub) : C.baseDef + o
+          if d ≠ −5 and o ≠ C.wildcard: OutPresetPlace(L, X, Y, d, 0, 1)   ; else write nothing
+        else if (F & 2) ≠ 0:
+          OutCellClear(L, X, Y)                                      ; def ← 0, cell ← 0
+        else:
+          OutCellCover(L, X, Y)                                      ; def ← 0, cell ← 0x100
 ```
 
-- G4. [C] **Match and stamp.** Positions snap down to multiples of `GS`, and group cell `(gx, gy)` covers outdoor cell
-  `(px + GS·gx, py + GS·gy)`. The match reads variant 0: a wall cell with bit 0 names the border piece
-  `baseDef + ((W >> 8) & 0xFF) − 1` (63 means any), which must be the cell's `Def` and must not be a seam opening; a
-  floor cell with `F & 2` must be free. The stamp writes variant `v + 1`: wall pieces are placed with file 0 and
-  `borderFlag` 1 (no rotation draw), floor cells with `F & 2` are cleared to open cells (`OutCellClear`), and the others
-  are covered (`OutCellCover`). (fn:sub_0066F3B0_BorderSubFits@0x0066F3B0, fn:sub_0066F520_BorderSubStamp@0x0066F520,
-  run:2026-10-15-drlg-outdoor)
+- G3. [I] **`N < 0` returns `false` with no draw.** `BorderSubGroup` computes `N ← ny · nx` (`imul` at `0x0066F70F`).
+  `N = 0` returns `0` immediately (`0x0066F714`–`0x0066F719`); when `N < 0` (one of `nx`, `ny` negative and the other
+  positive), both the list-fill/shuffle block (`jle` at `0x0066F747`) and the match loop (`jle` at `0x0066F875`) are
+  skipped and it returns `0` (`nx < 0` and `ny < 0` together would give `N > 0`). On stock level sizes and `tag_type` 2
+  groups, `nx ≥ 0` and `ny ≥ 1` everywhere, so `N < 0` is unreached. (fn:sub_0066F690_BorderSubGroup@0x0066F690,
+  0x0066F70F, 0x0066F745, 0x0066F870,
+  [drlg/0008 § Plan 0073 Phase 2 (a)](../../findings/drlg/0008-outdoor.md#a-and-i-border-stamp-layers-wildcards-precedence-and-n--0-0x0066f3b0-0x0066f520-0x0066f690))
+- G4. [C] **Layers read.** `LvlSubLoadDs1` builds `DrlgGrid` views of each DS1 wall layer and of floor layer 0 (when
+  `nFloors ≠ 0`), and both `BorderSubFits` (`0x0066F40F`–`0x0066F454`) and `BorderSubStamp` (`0x0066F584`–`0x0066F5CF`)
+  read **only wall tile layer 0** (`0` when `nWalls = 0`) and **floor layer 0** (`0` when `nFloors = 0`). All five stock
+  `tag_type` 2 DS1s have `nWalls = 1`; `Types` 0–3 have `nFloors = 1` and `Type` 12 (`4x3barricade_rules.ds1`) has
+  `nFloors = 0`. (fn:sub_006704E0_LvlSubLoadDs1@0x006704E0, fn:sub_0066F3B0_BorderSubFits@0x0066F3B0,
+  fn:sub_0066F520_BorderSubStamp@0x0066F520, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (a)](../../findings/drlg/0008-outdoor.md#a-and-i-border-stamp-layers-wildcards-precedence-and-n--0-0x0066f3b0-0x0066f520-0x0066f690))
+- G4. [C] **Precedence, wildcards, replacement sub-index `63`, and covered cells.** In Acts I, II and IV (`C.extraFit`
+  null): (1) `BorderSubFits` is an `if (W & 1) … else if (F & 2)` chain (`jmp 0x0066F4CC` at `0x0066F4B4`), so the 52
+  variant-0 cells of `Type` 3 (`BorderBorder.ds1`) with both `W & 1` and `F & 2` take the **wall rule only** (testing
+  `F & 2` in addition separates `236 / 522` windows across 14 levels), and cells with neither `W & 1` nor `F & 2` match
+  unconditionally (`0x0066F4BA`); (2) `BorderSubRecord` sets `C.wildcard` from `−1` to `62` (`0x0066F9AF`–`0x0066F9B5`),
+  and on `W & 1` `BorderSubFits` tests `o = C.wildcard` (sub-index `63`, equivalently `baseDef + o = baseDef + 62`,
+  `0x0066F49C`) before `C.baseDef + o = D` (`0x0066F4A1`), matching **any** `D` in `def(X, Y)` including `Def 0`
+  (`18 / 522` windows on levels 41 and 104 separate rejecting `Def 0`), while **still testing `OutCellNotOpening`**
+  (`0x0066F4B2`) on wildcard cells (`94 / 522` windows separate skipping it; contrast Act V's `BarricadeSubMatch` in § L5);
+  (3) in `BorderSubStamp`, a `W & 1` cell with `d = −5` (`0x0066F623`) or `o = C.wildcard` (`62`, sub-index `63`,
+  `0x0066F628`; 192 replacement cells across `Types` 0, 2 and 3) **writes nothing**, leaving `def(X, Y)` and `cell(X, Y)`
+  unchanged (`260 / 522` windows separate clearing those cells), any other `W & 1` cell places `d` with `file = 0` and
+  `borderFlag = 1` (no rotation draw), and only cells with `(W & 1) = 0` reach `else if (F & 2)` (`OutCellClear`:
+  `def ← 0, cell ← 0`, `0x0066F674`–`0x0066F682`) and `else` (`OutCellCover`: `def ← 0, cell ← 0x100`,
+  `0x0066F684`–`0x0066F689`; `254 / 522` windows separate leaving those cells untouched).
+  (fn:sub_0066F990_BorderSubRecord@0x0066F990, fn:sub_0066F3B0_BorderSubFits@0x0066F3B0,
+  fn:sub_0066F520_BorderSubStamp@0x0066F520, fn:sub_006741E0_OutCellNotOpening@0x006741E0,
+  fn:sub_00674160_OutCellClear@0x00674160, fn:sub_006741A0_OutCellCover@0x006741A0, 0x0066F492, 0x0066F4B4,
+  run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (a) and (i)](../../findings/drlg/0008-outdoor.md#a-and-i-border-stamp-layers-wildcards-precedence-and-n--0-0x0066f3b0-0x0066f520-0x0066f690))
 - G4. [C] **Where a variant is.** The variants of a group sit side by side in the DS1 at a stride of `g.w + 1` cells:
   variant 0 is the group's own rectangle and variant `v + 1` starts `(g.w + 1)·(v + 1)` cells to its right (the source
   column G3 hands `BorderSubStamp`). (fn:sub_0066F690_BorderSubGroup@0x0066F690,
   fn:sub_0066F520_BorderSubStamp@0x0066F520, run:2026-10-15-drlg-outdoor,
   [drlg/0008 § 7](../../findings/drlg/0008-outdoor.md#7-the-border-stamps-lvlsub-tag_type-2), [ds1 § Substitution groups](../../formats/ds1.md#substitution-groups-v--12-and-tag_type--1-2))
-- G4. [I] **"63 means any" and G2's `wildcard ← 62` are one rule.** Sub-index 63 gives `baseDef + 63 − 1 = baseDef + 62`,
-  that is `baseDef + wildcard`, the value the context's wildcard (G2) names; such a cell matches any `Def`. A
-  reimplementation tests the computed piece against `baseDef + 62`, or the sub-index against 63, not against a bare 62.
-  (fn:sub_0066F990_BorderSubRecord@0x0066F990, fn:sub_0066F3B0_BorderSubFits@0x0066F3B0,
-  [drlg/0008 § 7](../../findings/drlg/0008-outdoor.md#7-the-border-stamps-lvlsub-tag_type-2))
-- G4. Four points of the match and the stamp are not read yet and are listed under *Open questions*: the DS1 layer
-  read, a sub-index-63 cell in a replacement variant, which cells "the others" are, and `N < 0` in G3.
 - [C] **`BordType`**: 0 = one `RangeB(groups)` picks the start group, and the record stops after its first stamp; 1 = every
   group is tried and stamped at most once; 2 = every group is stamped at every matching position. Stock: `Border - Cliffs`
   1, `- Middle` 0, `- Corner` 1, `- Border` 2, `Barricade` 2. **`GridSize`**: 1, and 2 for `Barricade`.
@@ -701,11 +767,12 @@ flag}`) with (`level` = `L.id` or `level` = 0) and `L.id` ≠ `not1` and `L.id` 
 | 13 | 2 | 0, 0 | (2, 2) → `0x80` |
 | 14 | 2 | 0, 0 | (3, 2) → `0x100` |
 
-[C] Rows 6–14 store 0 in both `not1` and `not2`: `L` is an Act I level of `DrlgType` 3, never level 0 (*Null*), so they
-exclude nothing, and each of these rows applies to level 2 whenever its two sides match (for level 2 with `B.dir[i]` = 0 and `B.dir[i + 1]` = 0, row 6 ORs
-`0x8`). drlg/0008 § 16.3 prints these cells as "—"; the values are the table's at 0x006F1258 as the reference model reads
-it, the read every § 16 table rests on. (data:g_LinkOutdoorFlags@0x006F1258, fn:sub_00677180_LinkOutdoorFlags@0x00677180,
-run:2026-10-15-drlg-outdoor, [drlg/0008 § 16.3](../../findings/drlg/0008-outdoor.md#163-act-i))
+[C] Rows 6–14 store 0 in both `not1` and `not2` (`{2, 0, 0, dirI, dirNext, flag}` at `0x006F1258`): `L` is an Act I level
+of `DrlgType` 3, never level 0 (*Null*), so they exclude nothing, and each of these rows applies to level 2 whenever its
+two sides match (for level 2 with `B.dir[i]` = 0 and `B.dir[i + 1]` = 0, row 6 ORs `0x8`).
+(data:g_LinkOutdoorFlags@0x006F1258, fn:sub_00677180_LinkOutdoorFlags@0x00677180,
+run:2026-10-15-drlg-outdoor, [drlg/0008 § 16.3](../../findings/drlg/0008-outdoor.md#163-act-i),
+[§ Plan 0073 Phase 2 (g)](../../findings/drlg/0008-outdoor.md#g-g_linkoutdoorflags-zero-not1not2-fields-0x006f1258))
 
 The last row's `flag` (`0x006F13BC`, 256) is also entry 0 of `g_JungleClearingDefs` (§ J2), where it is never read.
 
@@ -800,9 +867,11 @@ H3. A1RiverPlace(L, x):                                              [C] (fn:sub
     A1RiverColumnClear(x): no cliff bit (bit 1) in columns x and x + 1.
     A1BridgePlace(L, x):                                             [C] (fn:sub_0067FD20_A1BridgePlace@0x0067FD20, run:2026-10-15-drlg-outdoor)
       s ← Range(L.seed, ch − 2)                                      ; level draw
-      first y = (k + s) % (ch − 2) + 1 (k = 0, 1, …) with free cells beside it and index 3 in both river cells:
-                                                                     ; "beside": Open questions
-        Place(x, y, 28, 1);  Place(x + 1, y, 28, 2 + ((O.flags & 4) ≠ 0))
+      for k in 0 ..< ch − 2:  y: i32 ← (k + s) % (ch − 2) + 1
+        bankOk: bool ← OutCellFree(L, x − 1, y) and ((O.flags & 4) ≠ 0 or OutCellFree(L, x + 2, y))
+                                                                     ; [I] exact bank coordinates (0x0067FDD9, 0x0067FDF2); [C] (O.flags & 4) ≠ 0 skips (x + 2, y)
+        if bankOk and (cell(x, y) & 0xF0000) = 0x30000 and (cell(x + 1, y) & 0xF0000) = 0x30000:
+          Place(x, y, 28, 1);  Place(x + 1, y, 28, 2 + ((O.flags & 4) ≠ 0));  break
 H4. A1RiverMidTransCave(L):                                          [C] (fn:sub_006803D0_A1RiverMidTransCave@0x006803D0, run:2026-10-15-drlg-outdoor)
       if (O.flags & 0x10) and A1RiverColumnClear(cw ÷ 2 − 1): A1RiverPlace(cw ÷ 2 − 1)
       town transitions (explicit indices, no draw):
@@ -830,12 +899,36 @@ H4. A1RiverMidTransCave(L):                                          [C] (fn:sub
 - [C] `O.flags` selects the river columns (`0xC` east, `0x10` middle), the bridge (`0x14`), the corner cave and level 2's
   town transitions. (fn:sub_00677180_LinkOutdoorFlags@0x00677180, fn:sub_00680200_A1RiverEastAndCave@0x00680200,
   fn:sub_006803D0_A1RiverMidTransCave@0x006803D0, run:2026-10-15-drlg-outdoor)
+- H3. [C] **`A1BridgePlace` skips `(x + 2, y)` when `(O.flags & 4) ≠ 0`.** On the east-edge river (`x = cw − 2`), column
+  `x + 2 = cw` lies outside the level and wraps to `(0, y + 1)` in the flat `GridAlloc` buffer; branching on `O.flags & 4`
+  (`0x0067FD2F`, `0x0067FDD9`–`0x0067FDF2`) skips `(x + 2, y)` and tests only `(x − 1, y)`. Testing `(x + 2, y)` when
+  `(O.flags & 4) ≠ 0` separates `2 / 522` windows on level 6 (`od-s10-3110-classic-normal.log`) under flat-grid wrap and
+  rejects every east-river bridge under a bounds-checked grid. (fn:sub_0067FD20_A1BridgePlace@0x0067FD20,
+  fn:sub_00674200_OutCellFree@0x00674200, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (e)](../../findings/drlg/0008-outdoor.md#e-and-k-act-i-a1bridgeplace-0x0067fd20-and-a1bridgefind-0x0067fb90))
+- H3. [I] **Exact bank coordinates tested in `A1BridgePlace`.** `OutCellFree` (`0x00674200`) performs no bounds check;
+  before testing `(cell(x, y) & 0xF0000) = 0x30000` and `(cell(x + 1, y) & 0xF0000) = 0x30000`, `A1BridgePlace` requires
+  `OutCellFree(L, x − 1, y)` and `OutCellFree(L, x + 2, y)` when `(O.flags & 4) = 0` (`0x0067FDE0`, `0x0067FDF2`), and
+  `OutCellFree(L, x − 1, y)` only when `(O.flags & 4) ≠ 0` (`0x0067FDF2`). Omitting `OutCellFree` altogether separates
+  `0 / 522` and `0 / 91` windows because every logged `0x30000` river pair already had free adjacent bank cells.
+  (fn:sub_0067FD20_A1BridgePlace@0x0067FD20, fn:sub_00674200_OutCellFree@0x00674200, 0x0067FDD9, 0x0067FDF2,
+  [drlg/0008 § Plan 0073 Phase 2 (e)](../../findings/drlg/0008-outdoor.md#e-and-k-act-i-a1bridgeplace-0x0067fd20-and-a1bridgefind-0x0067fb90))
 - [C] `BridgeFind` on the non-square Blood Moor: every Blood Moor is 12×7 or 7×12 cells, and the ones with flag `0x10`
   are 12×7, so the row bound `cw − 1` = 11 runs past the 7 rows and the bridge (`Def` 28, file 1) always stands in a row
   the loop reaches first. Map seed 45 (two windows) matched the bridge hub and every road draw; the offline scan set
   flag `0x10` in 564 of 1 800 Blood Moor windows, all 12×7. (fn:sub_0067FC20_A1BridgeFindMid@0x0067FC20,
   fn:sub_0067FB90_A1BridgeFind@0x0067FB90, run:2026-10-16-sweep-mazes,
   [drlg/0008 § Plan 0038 batch H5e](../../findings/drlg/0008-outdoor.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes))
+- H6c. [I] **What `A1BridgeFind` reads if `y ≥ ch`.** `A1BridgeFind` (`0x0067FB90`–`0x0067FC12`) loops `y` in
+  `1 … cw − 2` with no `y < ch` test, calling `GridCellGet(&O.defs, x, y)` and `GridCellGet(&O.cells, x, y)`, and
+  `GridCellGet` (`0x0067C570`) performs no bounds check either: `GridAlloc` (`0x0067CB80`–`0x0067CBC4`) places
+  `pRowOffs[0 ..< ch]` and `pCells[0 ..< ch·cw]` back to back in one `4·ch·(cw + 1)`-byte buffer (`pCells = pRowOffs + ch`),
+  so `y = ch + k` (`k ≥ 0`) reads `pRowOffs[ch + k] = pCells[k]` (row-0 cell `(k, 0)`) as the row offset and indexes
+  `pCells[grid(k, 0) + x]`. Unreached on stock data: levels 3–7 have `cw = ch = 10`, and on a `12 × 7` Blood Moor with
+  `O.flags & 0x10`, `A1BridgePlace(5)` places in `y ∈ 1..5 < ch = 7`, so the ascending scan always returns before `y = 7`
+  (and a bounds-checked implementation treating `y ≥ ch` as non-matching agrees on all stock inputs).
+  (fn:sub_0067FB90_A1BridgeFind@0x0067FB90, fn:sub_0067C570_GridCellGet@0x0067C570, fn:sub_0067CB80_GridAlloc@0x0067CB80,
+  [drlg/0008 § Plan 0073 Phase 2 (k)](../../findings/drlg/0008-outdoor.md#e-and-k-act-i-a1bridgeplace-0x0067fd20-and-a1bridgefind-0x0067fb90))
 - [C] The cliff-cave scan with columns outer (`r & 1` = 1) matched in 6 windows on square 10×10 levels, and the rows-outer
   scan in 2. (fn:sub_00680200_A1RiverEastAndCave@0x00680200, run:2026-10-16-sweep-mazes)
 - [I] The swapped bounds of that scan would differ from the plain scan only on a non-square level, and that half has
@@ -1339,6 +1432,18 @@ JungleRectRel(parent, w, h, d) → rect:                                [C] (fn:
   (fn:sub_0066B860_RectGapTest@0x0066B860, fn:sub_0066B800_RectGap@0x0066B800, fn:sub_00677880_JungleLayout@0x00677880,
   run:2026-10-15-drlg-outdoor, [drlg/0007 § 3](../../findings/drlg/0007-warps.md#3-the-act-link-builder) *The validators*,
   [drlg/0006 § 2](../../findings/drlg/0006-maze.md#2-placing-a-room))
+- J2c–J2d. [C] **The 1-cell grid margin.** `JungleLayout` allocates `owner`, `order`, `marks` and `res` as four flat
+  `i32[gh · gw]` buffers (`gw = (maxx − minx) ÷ 32 + 2`, `gh = (maxy − miny) ÷ 32 + 2`), zeroed with `memset`
+  (`0x00677AF8`–`0x00677BAB`), and places every jungle's cells inside `1 … gw − 2 × 1 … gh − 2`. Every cell of the 1-cell
+  outer margin (`row ∈ {0, gh − 1}` or `col ∈ {0, gw − 1}`) therefore holds `owner = 0, order = 0, marks = 0, res = 0`
+  throughout: in J2c, 4-neighbour reads (`c ± 1`, `c ± gw`) run only inside `if marks(c) = 1` (`0x0067804D`–`0x0067805C`)
+  and `if order(c) ≠ 0` (`0x006781AE`–`0x006781B3`), and in J2d, after the per-cell `r ← Step(A) & 3` draw (`0x006782AA`),
+  neighbour accesses run only inside `if marks(c) = 2` (`0x006782D1`–`0x006782DD`), so margin cells never access
+  neighbours and any interior cell's out-of-jungle neighbour lands in the zeroed margin and reads `0` for all four arrays.
+  (fn:sub_00677880_JungleLayout@0x00677880, 0x00677AF8, 0x0067804D, 0x006782D1, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (m)](../../findings/drlg/0008-outdoor.md#m-jungle-exit-mask-and-clearing-grid-margin-0x00677880))
+  [I] No explicit bounds check exists on the flat `c ± 1` and `c ± gw` offsets. (fn:sub_00677880_JungleLayout@0x00677880,
+  0x0067804D, 0x006782D1)
 - [C] **`g_JungleSideDefs`** (`i32[16][4]`): row = the cell's path exit mask, column = the clearing side bit W `0x10`, E
   `0x20`, S `0x40`, N `0x80`. Rows 0 and 15 are all 0. (data:g_JungleSideDefs@0x006F13F0, fn:sub_00677880_JungleLayout@0x00677880,
   run:2026-10-15-drlg-outdoor)
@@ -1406,22 +1511,35 @@ J4. OutdoorAct3(L):  OutSeamMark(L); OutJungleCells(L); OutKurastLevel(L); OutTr
   data:g_JungleClearingPerm@0x006F2328, fn:sub_0067E910_OutJungleCells@0x0067E910, run:2026-10-15-drlg-outdoor)
 
 ```
-J5. OutKurastLevel (79 … 82):                                        [C] (fn:sub_0067F190_OutKurastLevel@0x0067F190, run:2026-10-15-drlg-outdoor)
-      ; RingSlums, RingBurbs, RingMetro: J5a
-      79: RingSlums;  PlaceRandom(631, 0);  Fill(618, 618, 4);  Fill(616, 617, 0);  Fill(615, 615, 0)
-      80: RingBurbs;  Place(3, 3, 629, 0);  Place(cw − 4, 3, 629, 1);  PlaceRandom(630, 0);  PlaceRandom(630, 1);
-          PlaceRandom(631, 0);  Fill(635 …);  Fill(633, 634);  Fill(632)
-      81: RingMetro;  Place(3, ch − 4, 646, 0);  Place(cw − 4, ch − 4, 646, 1);  PlaceRandom(647, 0);  PlaceRandom(647, 1);
-          PlaceRandom(631, 0);  Fill(651 …);  Fill(649, 650);  Fill(648)
+J5. OutKurastLevel (79 … 82):                                        [C] (fn:sub_0067F190_OutKurastLevel@0x0067F190, fn:sub_00674730_OutPresetPlaceRandom@0x00674730, run:2026-10-15-drlg-outdoor)
+      ; RingSlums, RingBurbs, RingMetro: J5a; PR(d, f) = PlaceRandom(L, d, f, pad 0, sides 0xF)
+      79: RingSlums;  PR(631, 0);  Fill(618, 618, 4);  Fill(616, 617, 0);  Fill(615, 615, 0)
+      80: RingBurbs;  Place(3, 3, 629, 0);  Place(cw − 4, 3, 629, 1);  PR(630, 0);  PR(630, 1);
+          PR(631, 0);  Fill(635, 635, 4);  Fill(633, 634, 0);  Fill(632, 632, 0)
+      81: RingMetro;  Place(3, ch − 4, 646, 0);  Place(cw − 4, ch − 4, 646, 1);  PR(647, 0);  PR(647, 1);
+          PR(631, 0);  Fill(651, 651, 4);  Fill(649, 650, 0);  Fill(648, 648, 0)
       82: Place(0, 0, 652, 0)                                        ; the bridge, explicit index: no draw
-      ; the arguments 80 and 81 leave out, OutFillRandom's shuffle width and fit test, and
-      ; PlaceRandom(631, 0)'s pad and sides are not read yet: Open questions
-    Fill = OutFillRandom(lo, hi, max):                               [C] (fn:sub_0067EED0_OutFillRandom@0x0067EED0, run:2026-10-15-drlg-outdoor)
-      list ← the shuffle of all cw·ch cells                          ; 2·cw·ch level draws
-      for each cell: d ← lo + Range(L.seed, hi − lo + 1)             ; drawn also when hi = lo
-        if OutPresetFits: Place(d, −1); stop after max placements when max > 0
+    Fill = OutFillRandom(L, lo, hi, max):                            [C] (fn:sub_0067EED0_OutFillRandom@0x0067EED0, fn:sub_00674230_OutPresetFits@0x00674230, run:2026-10-15-drlg-outdoor)
+      list ← Shuffle(cw·ch, cw)                                      ; all N = cw·ch unshifted cells (x = i % cw, y = i ÷ cw), 2N level draws
+      placed: i32 ← 0
+      for (x, y) in list:
+        d: i32 ← lo + Range(L.seed, hi − lo + 1)                     ; drawn also when hi = lo
+        if OutPresetFits(L, x, y, d, pad 0, sides 0xF):              ; [I] sides 0xF unread when pad = 0 (0x0067427C)
+          Place(x, y, d, −1);  placed ← placed + 1
+          if max > 0 and placed ≥ max: return
 J6. OutTravincal (83): Place 653 at (0, 0), 654 (2, 0), 655 (6, 0), 656 (0, 4), 657 (2, 4), 658 (6, 4), all file −1.   [C] (fn:sub_0067F3B0_OutTravincal@0x0067F3B0, run:2026-10-15-drlg-outdoor)
 ```
+
+- J5. [C] **Kurast `PlaceRandom` and `OutFillRandom` arguments.** Every `PlaceRandom` call on levels 79–81 passes
+  `pad = 0, sides = 0xF` (`pad = 1` separates `48 / 522` windows across levels 79–81), and `OutFillRandom` shuffles all
+  `N = cw · ch` unshifted cells at shuffle width `cw` (`0x0067EEF2`–`0x0067EF59`) and tests
+  `OutPresetFits(L, x, y, d, pad 0, sides 0xF)` (`0x0067F121`–`0x0067F131`); shuffling only interior cells
+  `(cw − 2) · (ch − 2)` separates all `56 / 522` Kurast windows. (fn:sub_0067F190_OutKurastLevel@0x0067F190,
+  fn:sub_0067EED0_OutFillRandom@0x0067EED0, fn:sub_00674730_OutPresetPlaceRandom@0x00674730,
+  fn:sub_00674230_OutPresetFits@0x00674230, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (d)](../../findings/drlg/0008-outdoor.md#d-kurast-outkurastlevel-outfillrandom-and-outpresetplacerandom-0x0067f190-0x0067eed0-0x00674730))
+  [I] Inside `OutPresetFits`, `sides = 0xF` is unread when `pad = 0` (`0x0067427C`).
+  (fn:sub_00674230_OutPresetFits@0x00674230, 0x0067427C)
 
 ```
 J5a. The Kurast rings: every piece file −1, no fit test.              [C] (fn:sub_0067EAD0_OutKurastRingSlums@0x0067EAD0, fn:sub_0067EC30_OutKurastRingBurbs@0x0067EC30, fn:sub_0067ED70_OutKurastRingMetro@0x0067ED70, run:2026-10-15-drlg-outdoor)
@@ -1590,19 +1708,57 @@ L3. BarricadeRavine(L):                                               [C] (fn:su
   `(+1, 0)`, 11 `(0, +1)`. The walk runs down the east column and along the bottom row; every ravine piece takes file −1,
   so each new ravine `Def` draws its first use. (data:g_A5RavineStep@0x006F1FD8, fn:sub_0067DEF0_BarricadeRavine@0x0067DEF0,
   run:2026-10-15-drlg-outdoor)
-- L4. [C] **Gates.** Each edge's first `0x400` cell gets one gate, file −1: 909 top, 908 bottom, 910 left, 907 right.
-  (fn:sub_0067DB50_BarricadeGates@0x0067DB50, run:2026-10-15-drlg-outdoor)
-- L4. Which row or column is each edge, and the direction each is scanned in, are not read yet (*Open questions*).
+```
+L4. BarricadeGates(L):                                                [C] (fn:sub_0067DB50_BarricadeGates@0x0067DB50, run:2026-10-15-drlg-outdoor)
+      file: i32 ← (L.id = 110) ? 1 : −1                              ; [I] L.id = 110 arm unreached (0x0067DB54); −1 on 111, 112, 117
+      for x in 0 ..< cw:  if (cell(x, 0) & 0x400) ≠ 0:        Place(x, 0,      909, file);  break   ; top, row 0
+      for x in 0 ..< cw:  if (cell(x, ch − 2) & 0x400) ≠ 0:   Place(x, ch − 2, 908, file);  break   ; bottom, row ch − 2
+      for y in 0 ..< ch:  if (cell(0, y) & 0x400) ≠ 0:        Place(0, y,      910, file);  break   ; left, column 0
+      for y in 0 ..< ch:  if (cell(cw − 2, y) & 0x400) ≠ 0:   Place(cw − 2, y, 907, file);  break   ; right, column cw − 2
+```
+
+- L4. [C] **Gates.** Four edges in fixed order (top row `0`, bottom row `ch − 2`, left column `0`, right column `cw − 2`),
+  each scanned in ascending coordinate order (`step +1`), placing with `borderFlag = 0` (`file = −1` on reached levels
+  `111, 112, 117`) at the first `0x400` cell and breaking to the next edge (`0x0067DB5C`–`0x0067DC94`). Because `L2`
+  marks two adjacent `2 × 2` blocks (`g` and `g + 2`) with `0x400` on every seam, scanning even coordinates in descending
+  order anchors the 4-cell gate two cells too high and separates `24 / 522` windows (`111` and `112`).
+  (fn:sub_0067DB50_BarricadeGates@0x0067DB50, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (c)](../../findings/drlg/0008-outdoor.md#c-barricadegates-0x0067db50-and-barricadeprisons-0x0067e240))
 - L4. [C] **Caves**, `g_A5CaveEntries` (`i32[3][5]` `{level, file, far, defTall, defWide}`): `(112, 0, 0, 913, 914)`,
   `(117, 0, 1, 983, 984)`, `(117, 0, 0, 985, 986)`. For each row of the level, in table order: a wide level (`L.h < L.w`)
   gets `Place(far ? cw − 2 : 0, 2, defWide, file)`, a tall one `Place(2, far ? ch − 2 : 0, defTall, file)`. No fit test, no
   draw. (data:g_A5CaveEntries@0x006F1F9C, fn:sub_0067DA70_BarricadeCaveEntries@0x0067DA70, run:2026-10-15-drlg-outdoor)
-- L5. [C] **Stamps.** `Type` 12 (`Barricade`, `BordType` 2, `GridSize` 2) through G1's record loop with base 0, the Act V
-  match callback and `Def` map: DS1 main index 48 names the border or ravine piece expected, 49 the Barricade piece 915–930
-  (987–1002 on snow) it becomes; sub 31 of main 48 is the wildcard −5. (fn:sub_0067E0E0_BarricadeLvlSub@0x0067E0E0,
-  fn:sub_0067E000_BarricadeSubDefMap@0x0067E000, fn:sub_0067E080_BarricadeSubMatch@0x0067E080, run:2026-10-15-drlg-outdoor)
-- L5. Whether the Act V match callback also refuses a seam opening, as G4's match does, is not read yet (*Open
-  questions*).
+
+```
+L5. BarricadeLvlSub(L):                                               [C] (fn:sub_0067E0E0_BarricadeLvlSub@0x0067E0E0, fn:sub_0067E080_BarricadeSubMatch@0x0067E080, fn:sub_0067E000_BarricadeSubDefMap@0x0067E000, run:2026-10-15-drlg-outdoor)
+      run G1 on Type 12 (Barricade, BordType 2, GridSize 2) with baseDef 0,
+      extraFit = BarricadeSubMatch, defMap = BarricadeSubDefMap
+
+    BarricadeSubMatch(L, X, Y, D, F, W) → bool:                       ; F is ignored (Type 12 has nFloors = 0)
+      m: i32 ← BarricadeSubDefMap(L, (W >> 20) & 0x3F, (W >> 8) & 0xFF)
+      if m = −5: return true                                          ; [C] wildcard (48, 31): NO OutCellNotOpening check (0x0067E09B)
+      if m ≠ D:  return false
+      return OutCellNotOpening(L, X, Y)                               ; [I] non-wildcard match checks (cell(X, Y) & 0x400) = 0 (0x0067E0C0)
+```
+
+- L5. [C] **Stamps and wildcard `−5` skipping `OutCellNotOpening`.** `Type` 12 (`Barricade`, `BordType` 2, `GridSize` 2)
+  runs through G1's record loop with base 0, `C.extraFit = BarricadeSubMatch` (`0x0067E11B`), and
+  `C.defMap = BarricadeSubDefMap`: DS1 main index 48 names the border or ravine piece expected, 49 the Barricade piece
+  915–930 (987–1002 on snow) it becomes. When `BarricadeSubDefMap` returns `−5` (main `48` sub `31`, the 4 corner cells of
+  each group), `BarricadeSubMatch` returns `true` immediately (`0x0067E09B`–`0x0067E0A8`) **without** calling
+  `OutCellNotOpening` — unlike G4's `BorderSubFits` (`0x0066F49C`–`0x0066F4B2`), which applies `OutCellNotOpening` to
+  wildcard sub-index `63`. Applying `OutCellNotOpening` to wildcard `−5` cells separates `10 / 522` windows on levels 111
+  and 112, including Worked example 5's level 111 (map seed 3101: a corner wildcard overlaps `To Siege` `880`'s `0x400`
+  mark at `(6, 16)`, dropping the window from the logged `2 376` draws and seed `E645993C:40AF44A9` to `2 361` draws and
+  `425553F9:40541193`). (fn:sub_0067E0E0_BarricadeLvlSub@0x0067E0E0, fn:sub_0067E000_BarricadeSubDefMap@0x0067E000,
+  fn:sub_0067E080_BarricadeSubMatch@0x0067E080, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (b)](../../findings/drlg/0008-outdoor.md#b-and-j-act-v-barricadesubmatch-and-g_a5subdefmap-0x0067e080-0x0067e000))
+- L5. [I] **Non-wildcard cells still test `OutCellNotOpening`.** When `m ≠ −5` and `m = D`, `BarricadeSubMatch` calls
+  `OutCellNotOpening(L, X, Y)` (`0x0067E0C0`), rejecting any non-wildcard match cell with `0x400` set (`0 / 522` and
+  `0 / 91` windows separate dropping that call because `BarricadeGates` and `BarricadeToSiege` already replace the border
+  `Def`s at `0x400` cells before `BarricadeLvlSub` runs). (fn:sub_0067E080_BarricadeSubMatch@0x0067E080,
+  fn:sub_006741E0_OutCellNotOpening@0x006741E0, 0x0067E0C0,
+  [drlg/0008 § Plan 0073 Phase 2 (b)](../../findings/drlg/0008-outdoor.md#b-and-j-act-v-barricadesubmatch-and-g_a5subdefmap-0x0067e080-0x0067e000))
 - L5. [C] **The stamp `Def` map**, `g_A5SubDefMap` (`i32[10][5]` `{main, subLo, subHi, defDirt, defSnow}`). For a DS1
   wall cell with `main = (W >> 20) & 0x3F` and `sub = (W >> 8) & 0xFF`, main 48 or 49, the first row with that `main` and
   `subLo ≤ sub ≤ subHi` gives `(L.id = 117 ? defSnow : defDirt) − subLo + sub`. No matching row, or another `main`, is a
@@ -1620,14 +1776,53 @@ L3. BarricadeRavine(L):                                               [C] (fn:su
   | 7 | 48 | 8 | 896 | 972 | 896 |
   | 8 | 48 | 30 | 0 | 0 | 0 |
   | 9 | 48 | 31 | −5 | −5 | −5, the wildcard |
-- L6. [C] **Prisons (111).** While fewer than 3 and up to 90 attempts: `x ← 2·Range(L.seed, cw ÷ 2)`,
-  `y ← 2·Range(L.seed, ch ÷ 2)`; a Barricade 1–8 piece (915–922) there becomes `Def + 16` (931–938, file −1). Then two more
-  `Range` draws, always, start a full scan for the rest. Fewer than 3 is a fatal error. (fn:sub_0067E240_BarricadePrisons@0x0067E240,
-  run:2026-10-15-drlg-outdoor)
-- L6. The fallback scan's order is not read yet (*Open questions*).
-- [C] The prisons' fallback scan places prisons in Frigid Highlands for map seed 312: 2 by the scan in each of the two
-  windows, every draw matched. (fn:sub_0067E240_BarricadePrisons@0x0067E240, run:2026-10-16-sweep-mazes,
-  [drlg/0008 § Plan 0038 batch H5e](../../findings/drlg/0008-outdoor.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes))
+
+- L5. [C] **Main `48` sub `30` (`Def 0`) and sub `31` (`−5`) in replacement variants (`1 … 8`).** Every cell of every
+  replacement variant in `4x3barricade_rules.ds1` has `(W & 1) = 1`. On `(48, 31)`, `BarricadeSubDefMap` returns `−5` and
+  `BorderSubStamp` (`0x0066F623`) skips the cell, leaving `def(X, Y)` and `cell(X, Y)` untouched. On `(48, 30)`,
+  `BarricadeSubDefMap` returns `0`; because `0 ≠ −5` and `sub − 1 = 29 ≠ C.wildcard` (`62`), `BorderSubStamp` calls
+  `OutPresetPlace(L, X, Y, 0, 0, 1)` (`0x0066F62D`–`0x0066F63B`), where `LvlPrest` row `0` (`Null`) has `SizeX = SizeY = 0`
+  (`w = h = 0`) and explicit `file = 0` (no rotation draw), so the footprint loop runs `0` iterations (leaving `cell(X, Y)`
+  untouched) and writes `def(X, Y) ← 0` (already `0` from variant 0's match). Neither `(48, 30)` nor `(48, 31)` falls into
+  `OutCellCover` (`0x100`); covering either separates all `36 / 522` Act V Barricade windows (`111, 112, 117`).
+  (fn:sub_0066F520_BorderSubStamp@0x0066F520, fn:sub_0067E000_BarricadeSubDefMap@0x0067E000,
+  fn:sub_006743C0_OutPresetPlace@0x006743C0, data:g_A5SubDefMap@0x006F2038, run:2026-10-15-drlg-outdoor,
+  [drlg/0008 § Plan 0073 Phase 2 (j)](../../findings/drlg/0008-outdoor.md#b-and-j-act-v-barricadesubmatch-and-g_a5subdefmap-0x0067e080-0x0067e000))
+
+```
+L6. BarricadePrisons(L):                                              [C] (fn:sub_0067E240_BarricadePrisons@0x0067E240, fn:sub_00674120_OutCellPresetDef@0x00674120, run:2026-10-15-drlg-outdoor, run:2026-10-16-sweep-mazes)
+      n: i32 ← 0;  tries: i32 ← 0
+      while n < 3 and tries < 90:
+        x: i32 ← 2·Range(L.seed, cw ÷ 2);  y: i32 ← 2·Range(L.seed, ch ÷ 2)
+        tries ← tries + 1;  d: i32 ← OutCellPresetDef(L, x, y)
+        if 915 ≤ d ≤ 922: Place(x, y, d + 16, −1);  n ← n + 1         ; 931–938, borderFlag 0
+      ox: i32 ← Range(L.seed, cw ÷ 2);  oy: i32 ← Range(L.seed, ch ÷ 2)   ; drawn unconditionally
+      if n ≤ 2:
+        for r in 0 ..< ch:                                            ; [I] rows outer, columns inner, step +1 (0x0067E3EC, 0x0067E41E)
+          if n > 2: break
+          for c in 0 ..< cw:
+            if n > 2: break
+            x ← (c + 2·ox) % cw;  y ← (r + 2·oy) % ch                 ; signed %
+            d ← OutCellPresetDef(L, x, y)                             ; non-zero only when cell & 0x200
+            if 915 ≤ d ≤ 922: Place(x, y, d + 16, −1);  n ← n + 1
+      if n < 3: fatal error
+```
+
+- L6. [C] **Prisons (111) and fallback draws.** After the `≤ 90` random attempts, `BarricadePrisons` unconditionally draws
+  `ox ← Range(L.seed, cw ÷ 2)` and `oy ← Range(L.seed, ch ÷ 2)` (signed `÷ 2`, `0x0067E2FA`–`0x0067E3EA`) and runs the
+  fallback scan when `n ≤ 2`; in map seed 312 (run:2026-10-16-sweep-mazes) the fallback scan places 2 prisons in each of
+  the two Frigid Highlands windows, every draw matched. Fewer than 3 after the fallback is a fatal error.
+  (fn:sub_0067E240_BarricadePrisons@0x0067E240, run:2026-10-15-drlg-outdoor, run:2026-10-16-sweep-mazes,
+  [drlg/0008 § Plan 0038 batch H5e](../../findings/drlg/0008-outdoor.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes),
+  [§ Plan 0073 Phase 2 (c)](../../findings/drlg/0008-outdoor.md#c-barricadegates-0x0067db50-and-barricadeprisons-0x0067e240))
+- L6. [I] **Fallback loop order.** The fallback scans rows outer `r` in `0 ..< ch` (`step +1`), columns inner `c` in
+  `0 ..< cw` (`step +1`), breaking out of both loops once `n > 2` (`0x0067E400`, `0x0067E418`), wrapping
+  `x ← (c + 2·ox) % cw` and `y ← (r + 2·oy) % ch` (`0x0067E41E`–`0x0067E43B`), and reading `OutCellPresetDef(L, x, y)`
+  (`0x00674120`, non-zero only on even anchor cells with `0x200`). Columns-outer separates `0 / 91` windows on
+  run:2026-10-16-sweep-mazes (seed 312 had one qualifying `915..922` piece left), so the row-outer vs column-outer order
+  stays `[I]`. (fn:sub_0067E240_BarricadePrisons@0x0067E240, fn:sub_00674120_OutCellPresetDef@0x00674120, 0x0067E3EC,
+  0x0067E41E,
+  [drlg/0008 § Plan 0073 Phase 2 (c)](../../findings/drlg/0008-outdoor.md#c-barricadegates-0x0067db50-and-barricadeprisons-0x0067e240))
 - L7. [C] **Table**, `g_A5PlaceTable` (`i32[15][7]` `{level, defTall, defWide, file, unused, count, required}`; column 4
   is not read). For each row of the level, in table order: `Def ← L.w < L.h ? defTall : defWide`, then `count` ×
   `PlaceRandom(Def, file, pad 0, sides 0xF)`; if `count ≤ 0` or the last call failed, and the row is `required`, error
@@ -1912,7 +2107,9 @@ are the `Range(6 or 2)` and seven first uses. Blood Moor is 12 × 7 cells (its l
   `OutdoorRoomsCreate` boundary.
 - [findings/drlg/experiments.md § run:2026-10-15-drlg-outdoor](../../findings/drlg/experiments.md#run2026-10-15-drlg-outdoor):
   522 windows, 572211 checks, 0 mismatches; its 2026-10-15 addendum (the out-room grids at the first `LvlSub` pass,
-  352204 checks, 0 mismatches); the earlier reading check in the 2026-10-14 addendum to
+  352204 checks, 0 mismatches) and its 2026-12-19 addendum (`tools/outdoor_s4_controls.py` single-branch separations for
+  [drlg/0008 § Plan 0073 Phase 2](../../findings/drlg/0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19));
+  the earlier reading check in the 2026-10-14 addendum to
   [run:2026-10-12-drlg-gen](../../findings/drlg/experiments.md#run2026-10-12-drlg-gen).
 - Reference model: `python3 -I tools/drlg.py gen` replays the run (the worked examples included). It is a check of this
   spec, not a source: every statement above cites the code, the data or a run.
@@ -1943,17 +2140,13 @@ are the `Range(6 or 2)` and seven first uses. Blood Moor is 12 × 7 cells (its l
   600-seed sample; the full waypoint pass has no static bound and stays a shortfall. Also the reads past a table
   that the stock tables never reach: a second side bit on one jungle cell (J2e), a river-column `Def` above 15 (H3),
   and `LinkOutdoorFlags`' `B.dir[i + 1]` past link entry 14 (H0), where the code reads the next slot.
-- [L] **Steps no finding states** (plan 0064 Phase 4; filed for the reverser as
+- ~~**Steps no finding states** (plan 0064 Phase 4,
   [plan-0064-outdoor-unstated-steps](../../backlog/archive/2026-11-10-spec-writer-reverser-plan-0064-outdoor-unstated-steps.md),
-  whose items give the clean-room implementer's guesses that scored right as leads): (a) G4: the DS1 wall and floor
-  layer the match and the stamp read, what a sub-index-63 wall cell of a replacement variant writes, which cells "the
-  others are covered" means, and whether G3's `N = 0` exit also takes `N < 0`; (b) L5: whether the Act V match callback
-  refuses a seam opening; (c) L4: each edge's row or column and scan direction, and L6: the fallback scan's order; (d)
-  J5: the `hi`/`max` that 80's and 81's `Fill` calls leave out, `OutFillRandom`'s shuffle width and fit pad and sides,
-  and `PlaceRandom(631, 0)`'s pad and sides; (e) H3: which cells are "the free cells beside" the bridge row; (f) C5:
-  which vertex survives a merge and what its `type` becomes; (h) § C: where `LevelAdjInsert` puts a node that sorts
-  before the head of a list of two or more (C2's full order is what a reimplementation uses). The entry's item (g), the
-  zeros of `g_LinkOutdoorFlags` rows 6–14, is answered in H0.
+  items (a)–(m)).~~ Answered from
+  [drlg/0008 § Plan 0073 Phase 2](../../findings/drlg/0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19)
+  and [drlg/0007 § Plan 0073 Phase 2](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19):
+  (a) and (i) in § G3–G4; (b) and (j) in § L5; (c) in § L4 and § L6; (d) in § J5; (e) and (k) in § H3 and § H6c; (f) and
+  (h) in § C; (g) in § H0; (l) in [warps.md § B2](warps.md#b-the-act-link-builder); (m) in § J2c–J2d.
 - ~~Roads with 5 or 6 endpoints or an exhausted pool (H6)~~ answered in H6 from drlg/0008's H5e reachability reads (c)
   and (d): no stock case (at most 4 endpoints, at most 45 pool nodes against 900).
 - ~~The swapped cliff-cave scan on a non-square level (H2)~~ answered in H2 from drlg/0008's H5e reachability reads (e)

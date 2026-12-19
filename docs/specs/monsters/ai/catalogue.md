@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, monsters/ai/overview, monsters/ai/machinery, skills/dispatch, path/overview, stats/states]
 consumed_by: [monsters/ai/overview, monsters/ai/machinery, hirelings]
-tags: {C: 521, I: 510, L: 18}
-updated: 2026-11-17
+tags: {C: 526, I: 510, L: 18}
+updated: 2026-12-19
 ---
 
 # Monster AI: the catalogue, one entry per AI row
@@ -3791,7 +3791,7 @@ init 0x005EF310: ret 4                                                    [C] (r
        if r = 0 or r+0x04 < 0: return              ; no command
        message 0xA4 with that word to U (0x00571C00)
        that word 62: a second with 0x17;  105: one with 0x17D
-     MonAiUseSkill(10, 285, U, 0, 0);  v18 ← v18 | 1;  v1C ← T + 250;  UnitSetEvent(U, 0x10, 0); return
+     MonAiUseSkill(10, 285, U, 0, 0);  v18 ← v18 | 1;  v1C ← T + 250;  UnitSetEvent(U, 0x10, 0); return   ; U+0xC4 |= 0x400 (R134a)
 7. if w ≥ 5:                                       ; signed; the stairs
      MonChangeClass(559, 1);  MonAiInit(MonAiCtlGet(U), 0);  State(142, 1)
      l ← STATLIST_Alloc(flags 0, end 0, U's type and id)
@@ -3804,7 +3804,7 @@ AiBaalThroneWave (0x005EF210):                                            [I] (0
   MonAiUseSkill(10, 286, 0, X, Y + 13);  v14 ← v14 + 1;  v1C ← T + 100;  v18 ← (v18 | 2) & ~1
 ```
 
-- R134a. [I] The block is read from the code; its bit test is the mask 1. Each wave is an announce (285, 250 frames), then the spawn (286, 100 frames), then a wait for the room to clear; after the fifth spawn one more announce runs, with no message, and at the next clear room the throne becomes `baalcrabstairs` ([row 138](#r138-row-138-baaltostairs-fnsub_005ef620_aibaaltostairs0x005ef620)). `0x00586B30` returns the u16 at `DataTables+0xAE0 + 2k` for `k < 66`, else −1; the five codes are 61–65, the SuperUniques `hcIdx` of `Baal Subject 1..5`. (fn:sub_005EF320_AiBaalThrone@0x005EF320, fn:sub_005EF210_AiBaalThroneWave@0x005EF210, fn:sub_00574370_MonChangeClass@0x00574370, fn:sub_005B0E00_MonAiInit@0x005B0E00, data:g_AiBaalWaveSuperUniques@0x006E3528, tbl:SuperUniques.txt:hcIdx)
+- R134a. [I] The block is read from the code; its bit test is the mask 1. Each wave is an announce (285, 250 frames), then the spawn (286, 100 frames), then a wait for the room to clear; after the fifth spawn one more announce runs, with no message, and at the next clear room the throne becomes `baalcrabstairs` ([row 138](#r138-row-138-baaltostairs-fnsub_005ef620_aibaaltostairs0x005ef620)). `0x00586B30` returns the u16 at `DataTables+0xAE0 + 2k` for `k < 66`, else −1; the five codes are 61–65, the SuperUniques `hcIdx` of `Baal Subject 1..5`. `UnitSetEvent(U, 0x10, 0)` at `0x005EF42E` asserts `U ≠ 0`, writes `U+0x6E ← 16` (`u16`), `U+0x70 ← 0` (`u32`), and calls `UnitMarkUpdated(U)` (`0x005533AD`–`0x005533B4`). (fn:sub_005EF320_AiBaalThrone@0x005EF320, fn:sub_005EF210_AiBaalThroneWave@0x005EF210, fn:sub_00574370_MonChangeClass@0x00574370, fn:sub_005B0E00_MonAiInit@0x005B0E00, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, 0x005EF42E, data:g_AiBaalWaveSuperUniques@0x006E3528, tbl:SuperUniques.txt:hcIdx, struct:Unit+0x6E) [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` (`0x005533B9`, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130), [ai/0011 § 2.9](../../../findings/ai/0011-batch10.md#29-row-134-baalthrone-init-0x005ef310-think-0x005ef320-and-the-wave-step-0x005ef210)). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4, run:2026-11-03-ai-3)
 - R134b. [C] The init's return; steps 1 to 4 up to the search and its block, 3 boundaries: families `thronei`, `throne`, 240 cases each; control `cmp` fails the 19 it separates, at `T < v1C`. (run:2026-11-03-ai-cat-emu-10)
 
 - R134i. [C] As data: kind 2, `init` 0x005EF310, no `alt`; 1 records (543 baalthrone); reach ·; `aip` set 1; `aidel` 15/15/15; skills Decrepify, Baal Corpse Explode, Defense Curse, Blood Mana. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4087,10 +4087,10 @@ BaalCloneSpawn:                                                            [I] (
   c+0xC4 ← c+0xC4 | 0x4020000;  Delay(15) on c
   MonSetOwner both ways;  MonGroupAddMember
   c's stat 7 ← UnitGetMaxHp(U) ÷ 3;  c's stat 6 ← U's stat 6 ÷ 3;  c's stat 74 ← 0
-  UnitSetEvent(U, 16, 0);  v18 ← v18 + 1
+  UnitSetEvent(U, 16, 0);  v18 ← v18 + 1                                     ; U+0xC4 |= 0x400 (R135a)
 ```
 
-- R135a. [C] The three tables' start words are [ai/0012 § 2.8](../../../findings/ai/0012-batch11.md)'s (objdump and r2); `w0` is stored only 0 in all three; the ranged `w7` is stored 0 at 0x005FC481 and by `P` at 0x005FC5A4 and nowhere else, so `P` only zeroes a 0 and the portal flag has no effect on Baal's draw; the level compare `0x84` is at 0x005FC74F ([run:2026-11-16-sweep2-s1f](../../../findings/ai/experiments.md#run2026-11-16-sweep2-s1f)). [I] Actions by weight: 1 idle, 2 walk toward, 3 `T56`, 4 ring 16, 5 home, 8 curse, 9 Tentacle, 10 A2, 11 Nova, 12 Inferno, 13 Cold Missiles, 14 teleport, 15 clone. `v18` counts the clones, so the clone weight falls from 20 to 0 after two. `S(t)` is `AiUnitHasAreaSkill`: the target's right skill, else its left. Level 132 is the Worldstone Chamber. The block's clone, its room test included, is read from the code. `Skill5`'s slot is used with no test. (0x005FC59E, 0x005FCDC6, 0x005FCB41, fn:sub_005FC1C0_AiBaalDecideMelee@0x005FC1C0, fn:sub_005FC450_AiBaalDecideRanged@0x005FC450, fn:sub_005FC300_AiBaalDecideBlocked@0x005FC300, fn:sub_005FC0C0_AiUnitHasAreaSkill@0x005FC0C0, data:g_AiBaalActJumps@0x005FCEF0, fn:sub_0054DC40_SpawnPosPick@0x0054DC40, fn:sub_0058F380_MonGroupForEach@0x0058F380, fn:sub_0063EFA0_SpawnClassByBase@0x0063EFA0, fn:sub_005B2F20_SpawnAtPos@0x005B2F20, fn:sub_005FC830_BaalCloneCountCb@0x005FC830)
+- R135a. [C] The three tables' start words are [ai/0012 § 2.8](../../../findings/ai/0012-batch11.md)'s (objdump and r2); `w0` is stored only 0 in all three; the ranged `w7` is stored 0 at 0x005FC481 and by `P` at 0x005FC5A4 and nowhere else, so `P` only zeroes a 0 and the portal flag has no effect on Baal's draw; the level compare `0x84` is at 0x005FC74F ([run:2026-11-16-sweep2-s1f](../../../findings/ai/experiments.md#run2026-11-16-sweep2-s1f)); `UnitSetEvent` sets `U+0xC4 |= 0x400` at `0x005533B9` (fn:sub_00553380_UnitSetEvent@0x00553380, struct:Unit+0xC4, run:2026-11-03-ai-3, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). [I] Actions by weight: 1 idle, 2 walk toward, 3 `T56`, 4 ring 16, 5 home, 8 curse, 9 Tentacle, 10 A2, 11 Nova, 12 Inferno, 13 Cold Missiles, 14 teleport, 15 clone. `v18` counts the clones, so the clone weight falls from 20 to 0 after two. `S(t)` is `AiUnitHasAreaSkill`: the target's right skill, else its left. Level 132 is the Worldstone Chamber. The block's clone, its room test included, is read from the code; `UnitSetEvent(U, 16, 0)` at `0x005FCB39` asserts `U ≠ 0`, writes `U+0x6E ← 16` (`u16`), `U+0x70 ← 0` (`u32`), and calls `UnitMarkUpdated(U)` (`0x005533AD`–`0x005533B4`, [ai/0012 § 2.9](../../../findings/ai/0012-batch11.md)). `Skill5`'s slot is used with no test. (0x005FC59E, 0x005FCDC6, 0x005FCB39, 0x005FCB41, fn:sub_005FC1C0_AiBaalDecideMelee@0x005FC1C0, fn:sub_005FC450_AiBaalDecideRanged@0x005FC450, fn:sub_005FC300_AiBaalDecideBlocked@0x005FC300, fn:sub_005FC0C0_AiUnitHasAreaSkill@0x005FC0C0, data:g_AiBaalActJumps@0x005FCEF0, fn:sub_0054DC40_SpawnPosPick@0x0054DC40, fn:sub_0058F380_MonGroupForEach@0x0058F380, fn:sub_0063EFA0_SpawnClassByBase@0x0063EFA0, fn:sub_005B2F20_SpawnAtPos@0x005B2F20, fn:sub_005FC830_BaalCloneCountCb@0x005FC830, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, struct:Unit+0x6E)
 - R135b. [C] Row 135's map to the pick; `AiBaalDecide`'s to its first callee, and each table at its first call with its start words, the blocked table's `n < 2` edits and the ranged table's clone weight included; `AiBaalAct`'s for every `k` (1–15, 0, 16, 100, `0xFFFFFFFF`), each action's first callee, and no more, so the curse choice, the teleport point and the clone stay `[I]`: families `bcrab`, `bdec`, `bmelee`, `bblock`, `branged`, `bact`, 240 cases each. (run:2026-11-03-ai-cat-emu-11)
 
 - R135i. [C] As data: kind 0, no `init`, `alt` 0x005FCF30; 1 records (544 baalcrab); reach ·; `aip` set —; `aidel` 15/13/12; skills Baal Nova, Baal Inferno, Baal Tentacle, Baal Cold Missiles, Baal Teleport, Defense Curse, Blood Mana. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4191,7 +4191,7 @@ think:                                                                     [I] (
 10. Idle(20)
 ```
 
-- R31a. [I] No draw. `UnitSetStat(U, 6, 0, 0)` is `hitpoints`. The block is read from the code. (fn:sub_005E7880_AiNpcOutOfTown@0x005E7880, fn:sub_005E77A0_AiNpcOutOfTownInit@0x005E77A0, fn:sub_00627260_UnitSetStat@0x00627260)
+- R31a. [I] No draw. `UnitSetStat(U, 6, 0, 0)` is `hitpoints`. The block is read from the code; step 5's `AiNpcNearPlayer` calls `UnitSetEvent(U, 18, p)` ([row 32](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). (fn:sub_005E7880_AiNpcOutOfTown@0x005E7880, fn:sub_005E77A0_AiNpcOutOfTownInit@0x005E77A0, fn:sub_00627260_UnitSetStat@0x00627260, fn:sub_005E68F0_AiNpcNearPlayer@0x005E68F0) [C] `UnitSetEvent` sets `U+0xC4 |= 0x400` (`0x005533B9`, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4, run:2026-11-03-ai-3)
 - R31b. [C] The think to its first boundary, 6 reached, and the init, 4: families `oot`, `h77a0`, 240 cases each; no control separates them. (run:2026-11-03-ai-cat-emu-12)
 
 - R31i. [C] As data: kind 0, no `init`, no `alt`; 2 records (146 cain1, 527 drehyaiced); reach ·; `aip` set —; `aidel` 15/15/15; skills —. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4245,7 +4245,7 @@ AiNpcNearPlayer:                                                           [I] (
      if AiNpcHomeLeash(16): true
      Ovr(1, 0, 0);  WalkToward(p, n ≥ 5 ? 3 : n − 2, 2);  true
 7. clear the path flag
-   if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)
+   if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)                 ; U+0xC4 |= 0x400 (R32a)
    else if v18 < 0: v18 ← 0
    else: v18 ← v18 − 1
    Idle(20);  true
@@ -4302,7 +4302,7 @@ the actions, a point with x = 0 or y = 0 giving false at once:             [I] (
   5:     as 4, with mode 9
 ```
 
-- R32a. [I] The blocks of `AiNpcNearPlayer`, `AiNpcScriptStep`, `AiNpcPathPick` are read from the code. `WalkPtCmd` is `MonAiWalkToPointCmd`. The `home` chain's quest words: `0x0059B6E0` reads quest 11's bytes `+0x0F` and `+0x10`, `0x005BAD20` quest 18's first byte, `0x005B9CA0` quest 17's `+0x06`, its point at `+0x10`. Stock path actions are 1–5. (fn:sub_005E7130_AiNpc@0x005E7130, fn:sub_005DEF30_MonAiWalkToPointCmd@0x005DEF30, data:g_NpcPathActions@0x00741D74, fn:sub_006660B0_PresetPathCopy@0x006660B0, tbl:MonStats.txt:interact)
+- R32a. [I] The blocks of `AiNpcNearPlayer`, `AiNpcScriptStep`, `AiNpcPathPick` are read from the code. `WalkPtCmd` is `MonAiWalkToPointCmd`. The `home` chain's quest words: `0x0059B6E0` reads quest 11's bytes `+0x0F` and `+0x10`, `0x005BAD20` quest 18's first byte, `0x005B9CA0` quest 17's `+0x06`, its point at `+0x10`. Stock path actions are 1–5. Before `0x005533B9`, `UnitSetEvent(U, 18, p)` (`0x005E6A1B` → `0x00553380`–`0x005533C5`) asserts `U ≠ 0` (`0x00553386`–`0x005533A4`), writes on the NPC `U` itself (not on `p`) `U+0x6E ← 18` (`u16`, `0x005533AD`) and `U+0x70 ← p` (`u32`, `0x005533B1`), and calls `UnitMarkUpdated(U)` (`0x005533B4`). (fn:sub_005E7130_AiNpc@0x005E7130, fn:sub_005E68F0_AiNpcNearPlayer@0x005E68F0, fn:sub_005DEF30_MonAiWalkToPointCmd@0x005DEF30, data:g_NpcPathActions@0x00741D74, fn:sub_006660B0_PresetPathCopy@0x006660B0, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, 0x005E6A1B, 0x005533AD, 0x005533B1, 0x005533B4, tbl:MonStats.txt:interact, struct:Unit+0x6E) [C] `UnitSetEvent` ends with `or dword [esi+0xC4], 0x400` (`U+0xC4 |= 0x400`, `0x005533B9`), corroborated on row 32 decision 1310 of run:2026-11-03-ai-3 (`U+0xC4` `0x0302200B → 0x0302240B` across `0x005E6A1B` at the following `Idle(20)` boundary; entry calls and arguments also confirmed in run:2026-10-27-sweep-cube). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, 0x005E6A1B, struct:Unit+0xC4, run:2026-11-03-ai-3, run:2026-10-27-sweep-cube, [ai/0013 § 2.1](../../../findings/ai/0013-batch12.md#21-the-town-chain))
 - R32b. [C] Each function's map to its first command or boundary, and no further: `npc` 7 boundaries; `h6800`, `h6860`, `h6ae0` 13 (`cmp` 75, `arg` 69), `h7080` 5 (`le` 45, `arg` 226), `act1`–`act5`, `hp`, `hcb` (`cmp` 23), 240 cases each. `AiNearestPlayerCb` tests **the searcher's** class record: a reading from the candidate's separates all 32 cases that reach 0x00544590. (0x005DDEB6, run:2026-11-03-ai-cat-emu-12)
 - R32c. [I] Row 32 has a fork in all 199 decisions of the rev 4 logs, so it does not count for the catalogue sample. (run:2026-11-04-ai-resume-flip)
 
@@ -4342,7 +4342,7 @@ No `aip` slot read.
      if p is a player and PlayerIsBusy(p) = 1: Idle(10); return
      if NpcInteractAny(L): Idle(10); return                ; L when U is a monster with its data
      if n < 24:
-       if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)
+       if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)             ; U+0xC4 |= 0x400 (R54a)
        else: v18 ← v18 − 1
      else:
        if v18 ≤ 0: v18 ← 60
@@ -4353,7 +4353,7 @@ No `aip` slot read.
 4. Idle(20)
 ```
 
-- R54a. [C] No draw on the logged path: the exit seed equal in all 316 fork-free decisions (run:2026-11-16-ai-tour-3, [the plan 0069 Phase 4 addendum](../../../findings/ai/experiments.md#run2026-11-16-ai-tour-3)). [I] The block is read from the code. `AiNpcMode0IfFree` does its own `SetMode(0, 0, 0)`. Its first call cannot fail: 0 of 3 sites, so the row does not count for the catalogue sample. (fn:sub_005E73A0_AiNpcStationary@0x005E73A0, fn:sub_005E7350_AiNpcMode0IfFree@0x005E7350, run:2026-11-04-ai-resume-flip)
+- R54a. [C] No draw on the logged path: the exit seed equal in all 316 fork-free decisions (run:2026-11-16-ai-tour-3, [the plan 0069 Phase 4 addendum](../../../findings/ai/experiments.md#run2026-11-16-ai-tour-3)); `UnitSetEvent` sets `U+0xC4 |= 0x400` at `0x005533B9` (fn:sub_00553380_UnitSetEvent@0x00553380, struct:Unit+0xC4, run:2026-11-03-ai-3, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). [I] The block is read from the code; `UnitSetEvent(U, 18, p)` at `0x005E744B` asserts `U ≠ 0`, writes `U+0x6E ← 18`, `U+0x70 ← p`, and calls `UnitMarkUpdated(U)` ([ai/0013 § 2.3](../../../findings/ai/0013-batch12.md#23-rows-54-41-81-31-58)). `AiNpcMode0IfFree` does its own `SetMode(0, 0, 0)`. Its first call cannot fail: 0 of 3 sites, so the row does not count for the catalogue sample. (fn:sub_005E73A0_AiNpcStationary@0x005E73A0, fn:sub_005E7350_AiNpcMode0IfFree@0x005E7350, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, 0x005E744B, struct:Unit+0x6E, run:2026-11-04-ai-resume-flip)
 - R54b. [C] The map to its first call, `nstat`, 4 boundaries, and `AiNpcMode0IfFree`'s, `h7350`, 240 cases each; no control separates them. (run:2026-11-03-ai-cat-emu-12)
 
 - R54i. [C] As data: kind 0, no `init`, no `alt`; 4 records (251 tyrael1, 367 tyrael2, 406 izualghost, 521 tyrael3); reach ·; `aip` set —; `aidel` 15/15/15; skills —. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4368,7 +4368,7 @@ No `aip` slot read.
 1. if NpcInteractAny(L): Idle(10); return                                  [I] (0x005E7E20, 0x005E7F3F)
 2. p ← AiNearestPlayer(&f)
 3. if p ≠ 0, p is a player, not busy, Range(3) ≠ 0 and f ≠ 0:              ; draw only past the first three
-     if v18 = 0: v18 ← 60;  UnitSetEvent(U, 18, p)
+     if v18 = 0: v18 ← 60;  UnitSetEvent(U, 18, p)                           ; U+0xC4 |= 0x400 (R58a)
      else if v18 < 0: v18 ← 0
      else if v18 > 0: v18 ← v18 − 1
      Idle(20); return
@@ -4377,7 +4377,7 @@ No `aip` slot read.
 6. Idle(50)
 ```
 
-- R58a. [I] The block is read from the code. (fn:sub_005E7E20_AiNavi@0x005E7E20, fn:sub_005DDC30_MonAiFindHostile@0x005DDC30)
+- R58a. [I] The block is read from the code; `UnitSetEvent(U, 18, p)` at `0x005E7EBB` asserts `U ≠ 0`, writes `U+0x6E ← 18`, `U+0x70 ← p`, and calls `UnitMarkUpdated(U)` ([ai/0013 § 2.3](../../../findings/ai/0013-batch12.md#23-rows-54-41-81-31-58)). (fn:sub_005E7E20_AiNavi@0x005E7E20, fn:sub_005DDC30_MonAiFindHostile@0x005DDC30, fn:sub_00553380_UnitSetEvent@0x00553380, fn:sub_0064C040_UnitMarkUpdated@0x0064C040, 0x005E7EBB, struct:Unit+0x6E) [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` (`0x005533B9`, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4, run:2026-11-03-ai-3)
 - R58b. [C] The map to its first boundary, 3 reached: family `navi`, 240 cases; no control separates it. (run:2026-11-03-ai-cat-emu-12)
 
 - R58i. [C] As data: kind 0, no `init`, no `alt`; 1 records (266 navi); reach ·; `aip` set —; `aidel` 15/15/15; skills —. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4433,7 +4433,7 @@ No `aip` slot read.
 9. Idle(120)
 ```
 
-- R81a. [I] The block is read from the code. At step 7 past `Idle(20)`, step 8 draws too, and both idles are queued. (fn:sub_005E7590_AiJarJar@0x005E7590)
+- R81a. [I] The block is read from the code. At step 7 past `Idle(20)`, step 8 draws too, and both idles are queued; steps 2 and 6's `AiNpcNearPlayer` calls `UnitSetEvent(U, 18, p)` ([row 32](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). (fn:sub_005E7590_AiJarJar@0x005E7590, fn:sub_005E68F0_AiNpcNearPlayer@0x005E68F0) [C] `UnitSetEvent` sets `U+0xC4 |= 0x400` (`0x005533B9`, [R32a](#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130)). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4, run:2026-11-03-ai-3)
 - R81b. [C] The map to its first boundary, 2 reached: family `jarjar`, 240 cases; no control separates it. (run:2026-11-03-ai-cat-emu-12)
 
 - R81i. [C] As data: kind 0, no `init`, no `alt`; 1 records (331 act2guard2); reach ·; `aip` set —; `aidel` 15/15/15; skills —. (data:g_MonAiTable@0x0073CA18, tbl:MonStats.txt:AI, [MonAI § The index](../../../tables/MonAI.md#the-index))
@@ -4762,7 +4762,7 @@ To check the count: every row has one heading `#### R<n>. Row <n> ` and every st
 ## Open questions
 
 - [L] **Row 15's alt, the kind-14 record's `+0x18`:** no writer found; a direct store into a list record was not scanned. A scan or a log of the alt settles it. ([ai/0002](../../../findings/ai/0002-pool-a.md), fn:sub_005F1750_AiSandMaggotAlt@0x005F1750)
-- [L] **Row 6's event 17, the `Unit+0xC4` bit `0x02` of the corpse callbacks** (rows 6, 13): what they show or mean is not read. ([ai/0002](../../../findings/ai/0002-pool-a.md))
+- [L] **Row 6's event 17, rows 31, 32, 54, 58 and 81's event 18, and the `Unit+0xC4` bit `0x02` of the corpse callbacks** (rows 6, 13): `UnitSetEvent` writes the event word, argument and `Unit+0xC4 |= 0x400` on `U` itself (R32a), and what downstream consumer reads events 17 and 18 (and `U+0x70`) or what bit `0x02` means is not read. ([ai/0002](../../../findings/ai/0002-pool-a.md), [ai/0013](../../../findings/ai/0013-batch12.md))
 - [L] **The killer of the self-kills** (rows 40, 46, 56): what `UnitKilled` does with it is not read, and a log of an egg hatching would settle whether its target is credited. ([ai/0004](../../../findings/ai/0004-pool-c.md), fn:sub_0057CCB0_UnitKilled@0x0057CCB0)
 - [L] **The group calls of rows 65 and 75:** whether the shaman's reaches `Fetish` minions and the mother's `QuillRat` ones. The orders match those two readers; the group's class is not read from the spawn data. A log of a `fetishshaman` breath and of a `quillbear` in the 3-or-19 state settles it. ([ai/0005](../../../findings/ai/0005-pool-d.md), fn:sub_0058F730_MonHelpBlock@0x0058F730)
 - [L] **Row 71's state 1:** tested but set by no code of the function; whether another path sets it, or the branch cannot be reached on stock data. ([ai/0005](../../../findings/ai/0005-pool-d.md), fn:sub_005FA710_AiRegurgitator@0x005FA710)

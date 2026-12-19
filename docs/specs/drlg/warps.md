@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, drlg/overview, drlg/maze, drlg/preset, drlg/room-tiles]
 consumed_by: [drlg/overview, drlg/maze, drlg/collision, monsters/spawn, objects]
-tags: {C: 104, I: 16, L: 1}
-updated: 2026-11-10
+tags: {C: 105, I: 18, L: 1}
+updated: 2026-12-19
 ---
 
 # Level links, warp slots and warp points
@@ -209,7 +209,7 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
 
 | Pick | Choice | Position by choice | Tag |
 |---|---|---|---|
-| fn:sub_006760F0_LinkAnchor@0x006760F0 | none, no draw | `(Levels OffsetX, Levels OffsetY)` | [C] |
+| fn:sub_006760F0_LinkAnchor@0x006760F0 | none (`B.dir[i]` stays −1), no draw | `(Levels OffsetX, Levels OffsetY)` | [C] |
 | fn:sub_00676150_LinkPick@0x00676150 | cycle 4 | 0 `(P.x − 16, P.y + P.h)`; 1 `(P.x − w, P.y − 16)`; 2 `(P.x + P.w − w + 16, P.y − h)`; 3 `(P.x + P.w, P.y + P.h − h + 16)` | [C] |
 | fn:sub_00676280_LinkPick@0x00676280 | cycle 8 | 0 `(P.x − 8 − w÷2, P.y + P.h)`; 1 `(P.x + w÷2 + 8, P.y + P.h)`; 2 `(P.x − w, P.y − h÷2 − 8)`; 3 `(P.x − w, P.y + h÷2 + 8)`; 4 `(P.x − 8 − w÷2, P.y − h)`; 5 `(P.x + w÷2 + 8, P.y − h)`; 6 `(P.x + P.w, P.y − h÷2 − 8)`; 7 `(P.x + P.w, P.y + h÷2 + 8)` | [C] |
 | fn:sub_00676450_LinkPick@0x00676450 | `d ← lo & 3`, then `f ← lo & 1` (two draws); next `(d, f) ← ((d + f) mod 4, (f + 1) mod 2)` until back at `(dir0, flip0)` | `f` 1: 0 `(P.x, P.y + P.h)`; 1 `(P.x − w, P.y + 8)`; 2 `(P.x + P.w − w, P.y − h)`; 3 `(P.x + P.w, P.y + P.h − h − 8)`. `f` 0: 0 `(P.x + P.w − w, P.y + P.h)`; 1 `(P.x − w, P.y + P.h − h − 8)`; 2 `(P.x, P.y − h)`; 3 `(P.x + P.w, P.y + 8)` | [C]; (0, 1) and (2, 0) placed, never kept (B2 note) |
@@ -217,7 +217,7 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
 | fn:sub_006768C0_LinkPickFixed@0x006768C0 (Tamoe Highland) | `d` 0, no draw | `(P.x, P.y + P.h)` | [C] |
 | fn:sub_006769A0_LinkPick@0x006769A0 (Rocky Waste) | first `d ← (lo & 1) + 1`, then the other of 1, 2 | 1 `(P.x − w, P.y)`; 2 `(P.x, P.y − h)` | [C] |
 | fn:sub_00676AE0_LinkPick@0x00676AE0 (Valley of Snakes) | cycle 8 | 0, 1 `(P.x, P.y + P.h)`; 2, 3 `(P.x − w, P.y)`; 4, 5 `(P.x, P.y − h)`; 6, 7 `(P.x + P.w, P.y)` | [C] |
-| fn:sub_00676C00_LinkPick@0x00676C00 (Outer Steppes) | `d` 3; a draw on every call | `lo & 1` = 1: `(P.x + P.w, P.y + P.h − h + 8)`, flag `0x800000`; `lo & 1` = 0: `(P.x + P.w, P.y − 8)`, flag `0x400000` | [C] |
+| fn:sub_00676C00_LinkPick@0x00676C00 (Outer Steppes) | `d` 3; a draw on every call | `lo & 1` = 1: `(P.x + P.w, P.y + P.h − h + 8)`, `g_LinkPickOutdoorFlag ← 0x800000`; `lo & 1` = 0: `(P.x + P.w, P.y − 8)`, `g_LinkPickOutdoorFlag ← 0x400000` | [C]; [I] overwrite on a second call (B2 note) |
 | fn:sub_0067D830_LinkPick@0x0067D830 (Rigid Highlands) | `b ← lo & 1` on every call | size 64×160 (`b` 0) or 160×64; `(P.x − w, P.y + P.h − h − 16)` | [C] |
 | fn:sub_0067D980_LinkPick@0x0067D980 (Arreat Plateau) | first `b ← lo & 1`, then the other value | size as above; `(P.x + T[k].dx, P.y + T[k].dy)`, `k = b + 2·dir[a]`, `T` = `g_LinkArreatOffsets` (Constants); the anchor is Rigid Highlands, so `dir[a]` is Rigid's `b` | [C] |
 | fn:sub_0067D8E0_LinkPick@0x0067D8E0 (Tundra Wastelands) | `b ← lo & 1` on every call | size as above; `(Levels OffsetX, Levels OffsetY)` | [C] |
@@ -242,6 +242,22 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
   Tundra Wastelands (117) ended on `b` 0 in 9 checked builds. (fn:sub_00676650_LinkPick@0x00676650,
   fn:sub_0067D830_LinkPick@0x0067D830, fn:sub_0067D980_LinkPick@0x0067D980, fn:sub_0067D8E0_LinkPick@0x0067D8E0,
   [drlg/0007 § 3 *The picks*](../../findings/drlg/0007-warps.md#3-the-act-link-builder), run:2026-10-12-drlg-gen, run:2026-10-15-drlg-maze)
+- B2. [C] **`LinkAnchor` leaves `B.dir[i] = −1`.** `LevelLinkBuild` initializes all 15 slots of `B.dir` (`B+0xFC`) and
+  `B.dir0` (`B+0x138`) to `−1` (`0x006772FC`–`0x00677319`); `LinkAnchor` (`0x006760F0`–`0x00676142`) leaves `B.dir0[i]`
+  unchanged on `B.dir0[i] = −1` and copies `B.dir[i] ← B.dir0[i]` (`0x006760FF`), so `B.dir[i]` stays `−1` (never `0`) and
+  matches none of `g_LinkOutdoorFlags`'s `0..3` direction pairs in `LinkOutdoorFlags` ([outdoor.md § H0](outdoor.md#h-act-i)).
+  (fn:sub_006760F0_LinkAnchor@0x006760F0, fn:sub_006772C0_LevelLinkBuild@0x006772C0,
+  fn:sub_00677180_LinkOutdoorFlags@0x00677180, data:g_LinkOutdoorFlags@0x006F1258, run:2026-10-15-drlg-maze,
+  run:2026-10-15-drlg-outdoor,
+  [drlg/0007 § Plan 0073 Phase 2](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19))
+- B2. [I] **A second Outer Steppes pick replaces `g_LinkPickOutdoorFlag`.** `0x00676C00` writes `0x800000` (`0x00676C9C`,
+  `0x00676CB6`, `0x00676CDE`, `0x00676D22`) or `0x400000` (`0x00676D91`) to `g_LinkPickOutdoorFlag` (`0x0096D66C`) with
+  `mov`, not `or`, so a second call on retry or backtrack overwrites the global with the new draw's single bit before
+  `ActLinkAct4` ORs it into level 104's outdoor data (`0x00678A50`). Unreached on stock data: `0x006F0C00` has only anchor
+  103 at slot 0 and Outer Steppes 104 at slot 1, and `LinkCheckAct4A` skips `j = anchor = 0`, so slot 1 is never rejected
+  or backtracked into. (fn:sub_00676C00_LinkPick@0x00676C00, fn:sub_00678A20_ActLinkAct4@0x00678A20,
+  fn:sub_006770A0_LinkCheckAct4A@0x006770A0, data:g_LinkPickOutdoorFlag@0x0096D66C,
+  [drlg/0007 § Plan 0073 Phase 2](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19))
 
 **B3. The validators.** `overlap` is the test of [maze.md § B](maze.md#b-primitives) step B2.
 
@@ -665,7 +681,8 @@ carries slot 6 (`0x400`) in this seed.
 ## Evidence
 
 - [findings/drlg/0007-warps.md](../../findings/drlg/0007-warps.md): links, slots, points, pairing; § 5 the Phase 2
-  reproduction.
+  reproduction; [§ Plan 0073 Phase 2](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19)
+  (`LinkAnchor` `dir` and `g_LinkPickOutdoorFlag` overwrite).
 - [findings/drlg/0006-maze.md](../../findings/drlg/0006-maze.md): the specials that hold a maze level's warps; levels 28
   and 107.
 - [findings/drlg/0008-outdoor.md](../../findings/drlg/0008-outdoor.md): the Act V and Blood Moor pick sizes, Act III's
