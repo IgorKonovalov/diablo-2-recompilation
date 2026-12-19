@@ -158,10 +158,11 @@ sequenceDiagram
   prediction in all 17. The seed chains from each use's return to the next one's entry, so nothing else drew on it
   between them. The prediction was evaluated per case on the logged inputs, so this checks the code against its reading
   on those inputs; it does not say which inputs occur.
-- **The doubling by potion.** The health potion showed both outcomes (6 doubled, 6 not, in 12 uses), and the prediction
-  agreed with the logged amount in all 12. **The mana potion showed only "not doubled", 5 of 5. Its doubled branch has
-  not been seen in a game.** At an energy of 150 the chance is about 37 %, so five misses in a row happen about one time
-  in ten; this batch does not say that a mana potion never doubles.
+- **The doubling by potion.** In the first run the minor health potion showed both outcomes (6 doubled, 6 not, in 12
+  uses) and the minor mana potion showed only "not doubled" (5 of 5); in the blend session (`h2`, ten uses across tiers
+  `hp1`, `hp2`, `hp4`, `hp5`, `mp1`, `mp2`, `mp3`, `mp4` and `mp5`) `hp2` and `mp4` each took the doubled branch once
+  and the other eight were not doubled, every outcome matching the replay. Only `mp1`'s own doubled branch (6 of 6 not
+  doubled across both runs; about a 6 % run at an energy of 150) has not been seen.
 - **The rate.** The total is stored as a rate per frame, truncated: total divided by the potion's duration, in stored
   units of 256 to a point. **Seen in
   16 of 16 uses on a fresh list:** 7 680 or 15 360 over 192 frames gave 40 or 80 for `hp1`, and 10 240 over
@@ -182,10 +183,10 @@ sequenceDiagram
   remainder and the new amount: `(old rate × remaining + new total) ÷ (new duration + remaining)`, truncated
   ([§ F](../specs/items/use.md#f-kinds-3-and-4-the-amount-and-the-two-draws)). Reaching the maximum life or mana frees
   that meter's potion list, so a potion used after the meter hit full starts a fresh list. **Seen in a game:** in a
-  session with the meter kept below its maximum across four pairs of different potion tiers (`hp1` with `hp2` and `mp1`
-  with `mp2`), every pair reused the running list and stored the blended rate (4 of 4 separating the blend from a plain
-  division of the new amount by its duration), and two mana-potion uses at full mana freed the mana-potion list at the
-  maximum before the next use started a fresh list.
+  session with the meter kept below its maximum across four pairs of different potion tiers (`hp1` then `hp4`, `hp5`
+  then `hp2`, `mp1` then `mp4`, and `mp5` then `mp2`), every pair reused the running list and stored the blended rate
+  (4 of 4 separating the blend from a plain division of the new amount by its duration), and after mana regenerated to
+  full two `mp3` uses freed the mana-potion list at the maximum before starting a fresh list.
 - **A healing or mana potion does not clear states** (no group clear); only kinds 6 and 9 do (read from the code).
 
 A health potion can also feed a Blood Golem: for a positive life amount on a player with a golem, a percentage
@@ -733,7 +734,7 @@ how the item itself is made is on the [items page](items.md).
 From the specs' open questions ([use](../specs/items/use.md#open-questions),
 [inventory](../specs/items/inventory.md#open-questions), [trade](../specs/items/trade.md#open-questions)).
 
-- **The mana potion's doubled branch** in a game (5 of 5 seen undoubled); every class's factors but the Sorceress's; the greater health potion; a rejuvenation on a maximum above 4 096.
+- **The minor mana potion's doubled branch** in a game (6 of 6 seen undoubled; `mp4` doubled once in the blend session); every class's factors but the Sorceress's; a rejuvenation on a maximum above 4 096.
 - **Other use cases never run:** the group clear on the antidote, thawing potion, stamina potion and herb; the Blood
   Golem split; both identify requests; a belt identify scroll and the town portal's column shift; the cube; a usable row
   with no kind; a key on a chest and a door; a forged mana-potion mercenary request on the server and the cursor removal when the use returns 0; a use while trading; the elixir; the four quest codes.
