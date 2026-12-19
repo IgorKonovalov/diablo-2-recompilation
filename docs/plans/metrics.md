@@ -917,6 +917,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-19 | `lane/r61p1a` check | 0061 P1.1 | architect-check | 0 | 8 | 7 | — | accept with fixes (Tier B) | 5: overclaim 5 (2nd Tier B after the n66sb audit) |
 | 2026-12-19 | `lane/r73p2` | 0073 P2 | reverser-static | 1 507 198 | 204 | 42 | — | — | — |
 | 2026-12-19 | `lane/r73p2` check | 0073 P2 | architect-check | 0 | 8 | 6 | — | accept with fixes (Tier B) | 2: overclaim 1, stale cross-reference 1 (3rd Tier B after the n66sb audit) |
+| 2026-12-19 | `lane/s73p3` | 0073 P3 | spec-writer | 569 047 | 148 | 19 | — | — | — |
+| 2026-12-19 | `lane/s73p3` review | 0073 P3 | architect-review | 0 | 6 | 5 | — | accept (Tier A) | 0; spec promotion, outside the Tier B audit count |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
