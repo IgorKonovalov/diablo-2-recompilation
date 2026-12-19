@@ -1,7 +1,7 @@
 # The public export's allowlist
 
 This folder holds the allowlist of the public export ([ADR-0009](../adrs/0009-public-documentation-site.md),
-[ADR-0035](../adrs/0035-public-export-hosting.md), [plan 0070](../plans/0070-redacted-public-export.md)) and, from
+[ADR-0035](../adrs/0035-public-export-hosting.md), [plan 0070](../plans/done/0070-redacted-public-export.md)) and, from
 plan 0070 Phase 5, the export-only pages. Nothing here is published by being in this folder. A page reaches the export
 only by being named in [`manifest.txt`](manifest.txt), and only through `tools/export_build.py` and a green
 `tools/export_check.py` (plan 0070 Phases 2 and 3).

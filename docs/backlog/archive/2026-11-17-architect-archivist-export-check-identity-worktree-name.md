@@ -4,7 +4,7 @@ to: archivist
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
 resolution: "git_identity() now derives the repository name from the remote URLs and the main checkout folder (git common dir), never the current worktree folder; tests in tools/test_export_check.py"
 ---
 

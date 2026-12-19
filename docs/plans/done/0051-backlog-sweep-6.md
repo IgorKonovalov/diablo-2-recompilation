@@ -277,7 +277,7 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
      `tools/gdb/s1b-pieces.gdb` + `.steps` (CalcSor: hover, drink, Save and Exit, load again) and assigned to plan 0038
      **H1a**, one extra session: no open batch loads either logger first. Tests: `tools/test_p51_staging.py`.
   3. **Plan 0044 shortfalls (2)–(4)**
-     ([entry](../../backlog/2026-10-20-architect-reverser-plan-0044-p2-review-agent-stageable-shortfalls.md)): staged
+     ([entry](../../backlog/archive/2026-10-20-architect-reverser-plan-0044-p2-review-agent-stageable-shortfalls.md)): staged
      MP18 (recipe `mp-sock-join`, logger `two-sockets.gdb`), MP25's offensive auras (recipe `mp-pal-conv`, `two-combat.gdb`
      and `mp_check.py aura` as they stand), MP30 (the QL0..QL1 lines in `tools/gdb/quests.py`, checker `mp_check.py
      leave`) and the open-wounds pair (recipe `mp-wound-join`, *Ripsaw*, logger `two-wounds.gdb`). `mp_saves.py check`:
@@ -509,7 +509,7 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
     played at plan 0038 Phase 3's items/quest-drops round if still unplayed) and
     [the plan 0044 owner play](../../backlog/2026-10-20-architect-human-plan-0044-owner-play-cases-mp12-mp14-mp17.md)
     (optional). The fourth was closed at approval. Phase 2's *Done when* is met.
-  - **What stays open, by design.** The [plan 0044 shortfalls entry](../../backlog/2026-10-20-architect-reverser-plan-0044-p2-review-agent-stageable-shortfalls.md)
+  - **What stays open, by design.** The [plan 0044 shortfalls entry](../../backlog/archive/2026-10-20-architect-reverser-plan-0044-p2-review-agent-stageable-shortfalls.md)
     for the two-client run (optional tail of the run order); the Phase 1a entries for their plan 0038 batches; the
     17 plan 0038 Phase 3 inputs and the three batch entries of § Routing with their plans.
   - **Close.** Phases 0, 1a, 1b and 2 are done and reviewed. Status `done`; moved to `done/`; links rewritten.

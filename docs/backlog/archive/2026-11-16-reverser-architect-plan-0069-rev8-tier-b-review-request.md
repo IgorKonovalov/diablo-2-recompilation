@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-16
 status: done
 context:
-  - ../../plans/0069-monster-ai-bestiary-tour.md
+  - ../../plans/done/0069-monster-ai-bestiary-tour.md
   - ../../findings/ai/experiments.md
 resolution: "Tier A audit: accept with fixes (5); merged to main 2026-11-16."
 ---

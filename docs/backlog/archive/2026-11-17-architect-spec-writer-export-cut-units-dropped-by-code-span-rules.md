@@ -4,7 +4,7 @@ to: spec-writer
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
   - ../../export/allow-hex.txt
 resolution: "lane/x13r reworded the units (62 restored); review of lane/x13r added five seed pins to allow-hex, refused the four-character code (missiles B1 now in decimal), 2 command-line blocks stay dropped by ruling"
 ---

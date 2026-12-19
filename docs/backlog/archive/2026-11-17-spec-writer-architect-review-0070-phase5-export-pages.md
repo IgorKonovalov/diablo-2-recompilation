@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
 resolution: "Tier A review 2026-11-17: accept with fixes (3, wording in reading-the-tags.md); see plan 0070 log"
 ---
 

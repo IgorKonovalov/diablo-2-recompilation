@@ -3,7 +3,7 @@
 > **Status:** accepted (owner, 2026-11-16: "for public export simplifications are fine btw, but diagrams and
 > animations are needed"; asked how the export should draw the animations, the owner chose "Schematic")
 > **Date:** 2026-11-16
-> **Related plan(s):** [0070-redacted-public-export](../plans/0070-redacted-public-export.md)
+> **Related plan(s):** [0070-redacted-public-export](../plans/done/0070-redacted-public-export.md)
 
 ## Context
 
@@ -11,7 +11,7 @@
 leave the machine, and that ADR-0009's export "carries no illustrations". The reason was game art: `maze_anim.py`
 draws the level's floor and wall tiles from DT1/DS1 files in the game's palette, and `tc_anim.py` ends each drop with
 the items' inventory icons, decoded from DC6 files. [ADR-0009](0009-public-documentation-site.md) keeps all game art
-out of any export. [Plan 0070](../plans/0070-redacted-public-export.md) therefore dropped every illustration block
+out of any export. [Plan 0070](../plans/done/0070-redacted-public-export.md) therefore dropped every illustration block
 from the cut, and its publish check failed on any image (X8) and any file but Markdown (X11).
 
 On 2026-11-16 the owner said: "for public export simplifications are fine btw, but diagrams and animations are

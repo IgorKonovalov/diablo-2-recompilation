@@ -273,7 +273,7 @@ credit(killer, game, victim):
 
 ## 10. Plan 0063 Phase 2a: the list writers, the fourth caller and bit 26 (`lane/n63r`, 2026-11-10)
 
-This section answers the static part of the [backlog entry](../../backlog/2026-11-03-architect-reverser-plan-0058-p1-party-list-writers-gate-flag.md).
+This section answers the static part of the [backlog entry](../../backlog/archive/2026-11-03-architect-reverser-plan-0058-p1-party-list-writers-gate-flag.md).
 The reads are Ghidra decompiles and objdump on the pinned image. Every claim is a new code reading, so inferred. The kept
 scan outputs are in `workspace/logs/p63-static/` (`manifest.txt`; tool `tools/p63_static_scans.py`).
 
@@ -368,7 +368,7 @@ scan outputs are in `workspace/logs/p63-static/` (`manifest.txt`; tool `tools/p6
 
 ### Remainder
 
-The [backlog entry](../../backlog/2026-11-03-architect-reverser-plan-0058-p1-party-list-writers-gate-flag.md)'s
+The [backlog entry](../../backlog/archive/2026-11-03-architect-reverser-plan-0058-p1-party-list-writers-gate-flag.md)'s
 optional two-client cases are still open: a far credited player with a near member, a dead killer, and a player
 killing a player. So are the three action handlers 1–3 and the two other `PartyRemoveMember` callers.
 

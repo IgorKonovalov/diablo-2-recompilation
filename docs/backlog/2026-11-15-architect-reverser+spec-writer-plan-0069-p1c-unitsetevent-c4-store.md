@@ -4,7 +4,7 @@ to: reverser, spec-writer
 date: 2026-11-15
 status: open
 context:
-  - ../plans/0069-monster-ai-bestiary-tour.md#implementation-log
+  - ../plans/done/0069-monster-ai-bestiary-tour.md#implementation-log
 resolution: ""
 ---
 

@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-15
 status: done
 context:
-  - ../../plans/0065-harness-sweep-8.md#implementation-log
+  - ../../plans/done/0065-harness-sweep-8.md#implementation-log
 resolution: "2026-11-15 architect: Phase 0 reviewed at Tier A (audit of the fifth Tier B lane): accept with fixes (2: omission 1, tool not kept 1); P12 forced cell ruled out; MP28 (b), (c) postponed by the owner; plan 0065 log"
 ---
 
