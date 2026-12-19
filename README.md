@@ -159,10 +159,6 @@ each row.
 
 Open plans ([plans index](docs/plans/README.md)):
 
-- **[0059](docs/plans/0059-golden-traces.md)** (`approved`): golden traces — seeds and inputs with their expected world,
-  drops, DRLG windows and simulation events as conformance tests (`tools/golden.py`; Set v1 `world,drops,drlg` of 5 073
-  cases, Set v2 `combat,ai,frame` of 77 226 observed cases, and [`conformance`](docs/specs/conformance/README.md)
-  landed, awaiting Phase 4 review to close).
 - **[0061](docs/plans/0061-message-catalogue.md)** (`approved`): client–server message catalogue — every in-game
   message in both directions, its length, fields, handler or send condition (`net/messages`,
   [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)).

@@ -3,12 +3,12 @@
 Owned by `archivist`. A golden trace is a file of conformance cases: a seed and its inputs, with the values the
 reviewed specs say follow from them. A reimplementer runs the cases, writes its own outputs in the same field names
 and compares them with `tools/golden.py check`. This is our own format, not a game format; it has no
-game-side evidence, only the evidence of the cases it holds ([plan 0059](../plans/0059-golden-traces.md) Phases 1–4).
+game-side evidence, only the evidence of the cases it holds ([plan 0059](../plans/done/0059-golden-traces.md) Phases 1–4).
 Tool: `tools/golden.py`; tests: `tools/test_golden.py`. Sample sets:
 [golden/sample-v1.jsonl](golden/sample-v1.jsonl) (28 cases: world, drops, DRLG) and
 [golden/sample-v2.jsonl](golden/sample-v2.jsonl) (24 cases: combat, AI, server-frame slices).
 
-**Scope of sets v1 and v2:** the format version stays `1` across both sets ([plan 0059](../plans/0059-golden-traces.md) Phase 1 ruling 2: new case types and fields extend the set without bumping `version`). Set v1 covers the chain's world (game creation, act and level seeds, monster-region pools), the drops
+**Scope of sets v1 and v2:** the format version stays `1` across both sets ([plan 0059](../plans/done/0059-golden-traces.md) Phase 1 ruling 2: new case types and fields extend the set without bumping `version`). Set v1 covers the chain's world (game creation, act and level seeds, monster-region pools), the drops
 of `TC_ResolveDrops` calls and the observed DRLG windows of the outdoor and maze generators (`world,drops,drlg`). Set v2 covers observed simulation events (`combat,ai,frame`): combat outcomes and monster attack-stat rolls, monster AI decisions (first boundary and full catalogue blocks), and multi-frame server-tick slices. A set's `scope` names the case types it holds, in the fixed order `world,drops,drlg,combat,ai,frame`.
 
 ## File layout

@@ -107,7 +107,7 @@ map to a line kind one to one; their counts are not compared (plan 0055 Phase 2a
 
 ## Golden-trace set v1 (plan 0059 Phase 2)
 
-The conformance cases of [plan 0059](plans/0059-golden-traces.md) in [golden-trace.md](formats/golden-trace.md), built from
+The conformance cases of [plan 0059](plans/done/0059-golden-traces.md) in [golden-trace.md](formats/golden-trace.md), built from
 kept logs and the reviewed models by `tools/golden.py emit` and kept **local** (`workspace/golden-*.jsonl`, never in git; the
 28-case sample is `docs/formats/golden/sample-v1.jsonl`). Only counts and digests are recorded (`[C]`, by script, 2026-10-30;
 the digest is `golden.py digest`: the header's identity and every case line ordered by id, so the same logs and table set give
