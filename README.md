@@ -55,7 +55,7 @@ The specification covers six areas. The first three are built on the game's RNG 
 Across the six areas sit two cross-cutting deliverables and an independent test of the specs: the
 [quirks catalogue](docs/specs/quirks/README.md) (every trap a faithful reimplementation must keep, plus verdicts on
 community bug claims), the golden-trace [conformance](docs/specs/conformance/README.md) tests (observed and predicted
-worlds and drops tied field by field to spec steps), and the clean-room implementation test
+worlds, drops, DRLG windows and simulation events tied field by field to spec steps), and the clean-room implementation test
 ([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)), which scores fresh implementers working from the specs
 alone against those traces.
 
@@ -153,15 +153,16 @@ each row.
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
 | [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (538 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-19 |
-| [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world and drops, observed or predicted, each field tied to a spec step | reviewed | 2026-11-10 |
+| [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-19 |
 
 ### Plans
 
 Open plans ([plans index](docs/plans/README.md)):
 
 - **[0059](docs/plans/0059-golden-traces.md)** (`approved`): golden traces — seeds and inputs with their expected world,
-  drops and later events as conformance tests (`tools/golden.py`; the world-and-drops set and
-  [`conformance`](docs/specs/conformance/README.md) are reviewed, simulation events remain).
+  drops, DRLG windows and simulation events as conformance tests (`tools/golden.py`; Set v1 `world,drops,drlg` of 5 073
+  cases, Set v2 `combat,ai,frame` of 77 226 observed cases, and [`conformance`](docs/specs/conformance/README.md)
+  landed, awaiting Phase 4 review to close).
 - **[0061](docs/plans/0061-message-catalogue.md)** (`approved`): client–server message catalogue — every in-game
   message in both directions, its length, fields, handler or send condition (`net/messages`,
   [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)).
