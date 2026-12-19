@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, monsters/stats, player/creation, items/properties, data/calc]
 consumed_by: [items/tc]
 tags: {C: 75, I: 28, L: 5}
-updated: 2026-11-17
+updated: 2026-12-19
 ---
 
 # Combat formulas: the attack event, its seeds and its branches
@@ -489,7 +489,7 @@ run:2026-11-16-sweep2-s5fe: the second and third)
 | player count | crushing blow divisor | `k + MulDiv(k, PlayerHpPct(n), 100)` with the monster's creation count | [C] (fn:STATEVENT_CrushingBlow@0x005BFFC0, run:2026-10-16-combat) |
 | player count | `MonAttackStats` damage | expansion, Nightmare and Hell: + `b/128` with `b = 8(n − 1)` for `2 ≤ n < 9` (the table at 0x006E21F4), on the `El` length too | [C] (fn:sub_005A4F20_PlayerDmgBonus@0x005A4F20, data:g_PlayerDmgBonus@0x006E21F4, run:2026-10-16-combat: `b` 16 at `/players 3`, 600 of 600 separating, 56 at `/players 8`, 1 679 of 1 798, 0 in Normal, the table read with r2, [combat/experiments § S5a part 2](../../findings/combat/experiments.md#addendum-2026-11-15-plan-0066-batch-s5a-part-2-the-monattackstats-output-model-and-the-deliverys-boundary-draws-lanen66j)) |
 | hireling | P, crushing blow, leech, drains | § A2 | [C] (fn:sub_0063EE90_HirelingType@0x0063EE90, run:2026-10-16-combat, run:2026-11-16-sweep2-s5e, run:2026-11-16-sweep2-s5e2; § A2) |
-| player against player | P = 17 on every scaled field; stat events and leech with `D` = 100 | reached on physical and lightning only | [C] P = 17 at all 226 reductions of player against player, physical and lightning (run:2026-10-20-two-clients, [multiplayer/experiments MP23](../../findings/multiplayer/experiments.md#run2026-10-20-two-clients)); [I] the other fields, the stat events and leech with `D` = 100 (ADR-0008) (fn:COMBAT_DamagePercent@0x0057C060) |
+| player against player | P = 17 on every scaled field; stat events and leech with `D` = 100 | reached on physical, lightning and open wounds | [C] P = 17 at all 226 reductions of player against player, physical and lightning (run:2026-10-20-two-clients, [multiplayer/experiments MP23](../../findings/multiplayer/experiments.md#run2026-10-20-two-clients)), and open wounds on a player (24 applications, fn:STATEVENT_OpenWounds@0x005BFE60, run:2026-11-15-sweep8-two-clients); [I] the other scaled fields, crushing blow and freeze on a player, and leech with `D` = 100 (ADR-0008) (fn:COMBAT_DamagePercent@0x0057C060) |
 
 - D. "Players" means the monster's stat 100, the count frozen at its creation, not the current `/players`. [C]
   (fn:STATEVENT_CrushingBlow@0x005BFFC0, run:2026-10-16-combat)
@@ -595,6 +595,10 @@ crushing blow at `/players 8` ([delivery](delivery.md#worked-example)). [C] (run
   and [combat/experiments § run:2026-10-21-shortfalls2](../../findings/combat/experiments.md#run2026-10-21-shortfalls2)
   (plan 0047 Phase 2b: 3 logs, 2 527 events, 0 mismatches) with its review in the plan 0047 log: lightning flat
   absorb, cold flat absorb final, the leech after a defender's handler at one separating event.
+- [multiplayer/experiments § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients)
+  and [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i):
+  open wounds on a player (24 applications, 62 events), `DRB`'s logged `sh` = 0 shield query (28 lines), and
+  Conviction's `0x8000` hostile aura filter (44 lines).
 - [skills/0001](../../findings/skills/0001-dispatch.md) §§ 11 (the conversion writers), 12 (the finisher's seed peek).
 - [skills/0003](../../findings/skills/0003-handlers.md) §§ 1 (the `srvprgfunc` entries and the finisher's tail), 3 (the
   stat-event handlers and their draws), 13 (draws per event), and plan 0045's P1.3 review (its log).
@@ -661,6 +665,9 @@ crushing blow at `/players 8` ([delivery](delivery.md#worked-example)). [C] (run
   ([to-hit C2](to-hit.md#c-the-hit-test-and-the-defence-rolls)) and cold flat absorb
   ([reductions B3](reductions.md#b-the-rows-g_damageresisttable)) are emulated by plan 0066 S5e. Moved to plan 0045
   Phase 2: conversion and pierce (skill and missile effects).
-- [L] Player against player beyond run:2026-10-20-two-clients (plan 0044), which reached the 17 % on physical and
-  lightning damage ([reductions A2](reductions.md)) and a shieldless player's block chance 0 ([to-hit C2](to-hit.md)):
-  the fire, cold, magic and poison fields, a defender in town, and the hostile (offensive) auras.
+- [L] Player against player beyond run:2026-10-20-two-clients and run:2026-11-15-sweep8-two-clients, which reached the
+  17 % on physical and lightning damage ([reductions A2](reductions.md)), a shieldless player's block chance 0 with `sh`
+  logged ([to-hit C2](to-hit.md)), open wounds on a player ([delivery E2](delivery.md)) and Conviction's `0x8000`
+  hostile aura filter ([stats/states F3](../stats/states.md#f-auras)): the fire, cold, magic and poison fields, a
+  shield-holding player defender between two clients, a defender in town, and the offensive auras beyond Conviction
+  (Holy Fire, Holy Shock, Holy Freeze).

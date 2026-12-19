@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, items/properties, items/uniques-sets, player/creation, monsters/stats, data/calc, combat/overview]
 consumed_by: [combat/overview, player/creation, monsters/stats, data/calc, objects]
 tags: {C: 17, I: 3, L: 3}
-updated: 2026-11-16
+updated: 2026-12-19
 ---
 
 # Stats and states: how a unit's stats add up, and how timed states live and die
@@ -129,8 +129,10 @@ fn:sub_005CF3A0_AuraHitDo@0x005CF3A0, fn:sub_005CF2A0_AuraHitUnitCb@0x005CF2A0,
 
 - [L] Phase (3): a skill's own effect, Holy Shield and the progressive skills, the timed self-states (armours,
   shouts), a damaging aura's hit, charged and item-granted skills.
-- [L] Two clients (plan 0044): offensive auras on a hostile player and hostile states; the party aura filter is
-  [states F3](states.md)'s (run:2026-10-20-two-clients).
+- [L] Two clients (plan 0044): hostile states beyond Conviction and open wounds, and the offensive auras beyond
+  Conviction; the party aura filter (`0x10000`, Might) and Conviction's hostile aura filter (`0x8000`) are
+  [states F3](states.md#f-auras)'s, and open wounds on a player are [states E2](states.md#e-the-regeneration-tick)'s
+  (run:2026-10-20-two-clients, run:2026-11-15-sweep8-two-clients).
 - [L] The shortfalls final for plan 0047 (shrines and wells, 21 of 50; the 256 floor, 0; the curse cut's rounding
   and its refusal at 100) are listed in [states](states.md#open-questions), out of that plan. An aura state's end,
   groups 1–3, `attract` on monsters, the curse cut on the player and the 300 expiries are reached there.

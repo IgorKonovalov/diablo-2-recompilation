@@ -1,6 +1,6 @@
 ---
 based_on:
-  - docs/specs/items/sockets-runewords.md 2026-10-27
+  - docs/specs/items/sockets-runewords.md 2026-12-19
   - docs/specs/items/cube.md 2026-10-27
   - docs/specs/items/vendors.md 2026-10-27
   - docs/specs/items/quest-drops.md 2026-11-04
@@ -68,7 +68,10 @@ parent), the client first checks that the request makes sense, then the server c
 authority. A test run saw the whole chain pass hundreds of times, and saw one server refusal: an unidentified jewel,
 which the client lets through because the client does not test the child's identified flag. The other server
 refusals (child not on the cursor, parent not identified, child not a socket filler, parent not socketed, parent
-full, and so on) are read from the code and were never seen failing.
+full, and so on) are read from the code and were never seen failing. In one two-client trade session, clicking a rune
+onto a socketed cap while the trade window was open swapped and placed items on the inventory grid without sending any
+socket-insert request, whereas the control click outside trade sent the insert request and socketed the cap; that an
+unmodified client can never reach the server's open-trade skip stays read from the code.
 
 Some things are *not* tested at all. The insert does not look at the parent's quality, its item class or the game
 type. Low, magic, rare and [crafted](../glossary.md) parents all accepted children in the test run, and a rune went into a helm in a

@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, combat/overview, combat/to-hit, combat/damage, combat/reductions, monsters/stats]
 consumed_by: [combat/overview, items/tc, stats/states, items/economy]
 tags: {C: 115, I: 42, L: 4}
-updated: 2026-11-16
+updated: 2026-12-19
 ---
 
 # Combat: queue, delivery, on-hit effects and the life change
@@ -46,7 +46,7 @@ flowchart TD
 | Leech | fn:COMBAT_Leech@0x0057C420 | [C] for players, the mercenary and monsters (run:2026-10-16-combat) |
 | Crushing blow, open wounds, freeze (stat events 16, 15, 14) | fn:STATEVENT_CrushingBlow@0x005BFFC0, fn:STATEVENT_OpenWounds@0x005BFE60, fn:STATEVENT_Freeze@0x005BFC60 | [C] for the first two (run:2026-10-16-combat); [C] for freeze on a melee hit (run:2026-10-20-shortfalls); [C] for each one's branches, emulated (run:2026-11-16-sweep2-s5e2) |
 | A monster's life tick (poison, open wounds) | fn:sub_005A6920_MonRegenEvent@0x005A6920 | [C] (run:2026-10-16-combat) |
-| A player's life tick | fn:sub_00580810_RegenEvent@0x00580810 → fn:sub_00580610_LifeRegenTick@0x00580610 ([stats/states § E](../stats/states.md#e-the-regeneration-tick)) | [C] (run:2026-10-17-stats: 54 719 ticks, 1 082 under poison) |
+| A player's life tick | fn:sub_00580810_RegenEvent@0x00580810 → fn:sub_00580610_LifeRegenTick@0x00580610 ([stats/states § E](../stats/states.md#e-the-regeneration-tick)) | [C] (run:2026-10-17-stats: 54 719 ticks, 1 082 under poison; run:2026-11-15-sweep8-two-clients: 24 open-wounds applications on a player, 1 857 ticks checked) |
 | A finishing move (do 42, 46, 50, 52) hands its queued hit to the finisher | fn:COMBAT_PrgFinisher@0x005D5220 (A2) | [C] for the six call sites (run:2026-10-21-cat-emu-ass `static.txt`); [C] for the calls of do 42, 46 and 50 as boundaries, do 46's on the path where its hit helper returns for a bad skill id (ADR-0021, run:2026-10-21-cat-emu-ass) |
 | The kill | fn:COMBAT_GetHit@0x0057CEE0 → fn:sub_0057CCB0_UnitKilled@0x0057CCB0 | [C] the call on result bit `0x2` (0x0057D001–0x0057D00F, r2 beside Ghidra, run:2026-11-15-sweep2-s5b, [combat/0001 § 18](../../findings/combat/0001-formulas.md#18-plan-0066-batch-s5b-static-second-sources-run2026-11-15-sweep2-s5b)) |
 
@@ -568,9 +568,14 @@ E3. Freeze(att, def, pkt, event):                                    [C] (fn:STA
   events, Andariel, Normal, `/players` 8) and on superuniques (55), with the same draw, player-count scaling and
   physical-resistance step as `k = 4`. [C] (fn:MONSTATS_IsBoss@0x0063E9F0, run:2026-10-16-combat)
 - E2. `Band(L) + 40` equals the community's per-frame bands; at level 85 it is `1341 + 25·45 + 40` = 2506 per frame,
-  logged as stat 74 = −2506 (`solo-h3`, frame 266, a normal monster). Open wounds reproduced 246 times; in all 11 logged windows the bleed ended at the
-  application frame + 200. [C] (fn:sub_005BFDA0_OpenWoundsBand@0x005BFDA0, fn:STATE_ApplyTimed@0x0056E970,
-  run:2026-10-16-combat)
+  logged as stat 74 = −2506 (`solo-h3`, frame 266, a normal monster). Open wounds reproduced 246 times on monsters (in
+  all 11 logged windows the bleed ended at the application frame + 200) and 24 times on a player defender hit by a
+  hostile player (`wounds`, Ripsaw, open wounds 80: 3 new state-62 applies and 21 refreshes for 200 frames, 3 bleed
+  windows ending at application frame + 200, 62 attack events and 2 055 stat-74 ticks checked by `combat.py check` and
+  1 857 by `stats.py check`, 0 mismatches). [C] (fn:STATEVENT_OpenWounds@0x005BFE60,
+  fn:sub_005BFDA0_OpenWoundsBand@0x005BFDA0, fn:STATE_ApplyTimed@0x0056E970, run:2026-10-16-combat,
+  run:2026-11-15-sweep8-two-clients,
+  [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i))
 - E2. **The halving tests the type flags `0x0C`.** All 383 wounds on monsters with the special flag `0x08` were
   halved, Andariel's 63 included (her unit carries `0x08`: stat 74 = −1 275 = −(2 551 ÷ 2) at attacker level 86), and
   all 1 497 on monsters without `0x0C` took the full `Band(L) + 40`. [C] (0x005BFEEC–0x005BFF9B, run:2026-10-16-combat)
@@ -605,12 +610,13 @@ E4. MonLifeTick(game, unit):                                          [C] (fn:su
   tbl:States.txt:life, run:2026-10-16-combat)
 - E4. **A player's tick adds stat 74 whatever its sign** ([stats/states § E](../stats/states.md#e-the-regeneration-tick)):
   `sub_00580610_LifeRegenTick` writes `stat 6 + stat 74`, capped at stat 7; 1 082 ticks of a poisoned player
-  (negative stat 74) were reproduced by plan 0041's run. [C] (fn:sub_00580610_LifeRegenTick@0x00580610,
-  run:2026-10-17-stats)
+  (run:2026-10-17-stats) and the stat-74 ticks of 24 open-wounds applications on a player (1 857 checked by
+  `stats.py check`, 2 055 by `combat.py check` in run:2026-11-15-sweep8-two-clients) were reproduced with 0 mismatches.
+  [C] (fn:sub_00580610_LifeRegenTick@0x00580610, run:2026-10-17-stats, run:2026-11-15-sweep8-two-clients)
 - E4. **A player's tick never takes life below 256** (one point): a result below 256 is raised to 256, so poison and
-  open wounds cannot kill a player. No poisoned tick reached the floor (0 in 1 431 poisoned ticks of
-  run:2026-10-21-shortfalls2, final for plan 0047: [stats/states E2](../stats/states.md#e-the-regeneration-tick)) and
-  open wounds never hit the player; emulated with stat 74 driving life below 256, the tick raises it to 256 before
+  open wounds cannot kill a player. No poisoned or wounded tick reached the floor in play (0 in 1 431 poisoned ticks of
+  run:2026-10-21-shortfalls2, final for plan 0047: [stats/states E2](../stats/states.md#e-the-regeneration-tick), and
+  the 24 open-wounds applications on a player in run:2026-11-15-sweep8-two-clients stayed above 256); emulated with stat 74 driving life below 256, the tick raises it to 256 before
   the write (796 floors). [C] (fn:sub_00580610_LifeRegenTick@0x00580610, 0x0058065B–0x0058066E,
   run:2026-11-16-sweep2-s5e2, [combat/0001 § 20](../../findings/combat/0001-formulas.md#20-plan-0066-batch-s5e-part-2-stat-events-life-tick-and-the-damage-builder-run2026-11-16-sweep2-s5e2))
 
@@ -853,6 +859,9 @@ against a `fallen2` at life 74776 with physical resistance 15). Reduced packet: 
   and [combat/experiments § run:2026-10-21-shortfalls2](../../findings/combat/experiments.md#run2026-10-21-shortfalls2)
   (plan 0047 Phase 2b, 0 mismatches over 2 527 events) with its review in the plan 0047 log: the leech after a
   defender's handler, one separating event (C1).
+- [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i)
+  and [multiplayer/experiments § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  open wounds on a player (24 applications, 62 attack events, 0 mismatches).
 - [skills/0001](../../findings/skills/0001-dispatch.md) §§ 10 (item-event casts and the `ItemTarget` 2 helper's draws,
   the dated Phase 1b note), 12 (the finisher's seed save and restore; its callers, as corrected by the dated 2026-10-21 note).
 - [skills/0014](../../findings/skills/0014-assassin.md) §§ 1 (the finisher's six calls, `ItemEffect` 36), 4 (the
@@ -879,9 +888,9 @@ against a `fallen2` at life 74776 with physical resistance 15). Reduced packet: 
   less leaving life unchanged (B4, 25).~~ Reproduced by run:2026-10-20-shortfalls: crushing blow on champions 52 (E1),
   a total ≤ 0 leaving life unchanged 633 times (488 + 113 + 32, B4).
 - [L] Not reached in a run: the freezing inside the nested delivery (D3); open wounds on a monster with the champion
-  flag `0x04` alone (no stock spawn carries it, E2) and on a player (only another player's item wounds a player: plan
-  0044's case, not run), freeze from a missile (E3) and the player's 256 floor (E4), these four emulated by plan 0066
-  S5e. ~~The player's life tick~~: reproduced by run:2026-10-17-stats under poison (E4).
+  flag `0x04` alone (no stock spawn carries it, E2), freeze from a missile (E3) and the player's 256 floor (E4), these
+  three emulated by plan 0066 S5e. ~~The player's life tick~~: reproduced by run:2026-10-17-stats under poison and by
+  run:2026-11-15-sweep8-two-clients under open wounds on a player (24 applications, E2, E4).
 - [L] The leech after a defender's handler (C1): one event separates it from a leech on the entry life (30 asked).
 - ~~The state end: when a timed state's stat list is freed at its end frame.~~ At `frame + duration` by unit event 12,
   one event per apply or refresh: [stats/states § C](../stats/states.md#c-expiry-and-removal) (plan 0041).

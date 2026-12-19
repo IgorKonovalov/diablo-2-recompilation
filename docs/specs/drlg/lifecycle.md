@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, sim/frame, drlg/overview, drlg/room-tiles, monsters/spawn, monsters/special, monsters/stats, objects, save/d2s]
 consumed_by: [drlg/room-tiles, drlg/preset, drlg/collision, monsters/spawn, monsters/special, monsters/stats, objects, chain, monsters/ai/overview, monsters/ai/machinery, sim/frame]
-tags: {C: 147, I: 52, L: 8}
-updated: 2026-11-17
+tags: {C: 148, I: 52, L: 8}
+updated: 2026-12-19
 ---
 
 # Room lifecycle: activation, release, the inactive records and the restore
@@ -244,9 +244,8 @@ fn:sub_0061B6F0_DrlgRefMove@0x0061B6F0, fn:sub_0061B390_DrlgRefAddNear@0x0061B39
 reference per path, so distance-3 counts in the tens are normal (the worked example's room had refs (0, 0, 4, 39) at
 its enter-1 call). Over every logged move 253 936 of 253 936 (room, distance) deltas equal the walks counted per path; counted per room, 71 894 differ and the log differs from all of them. (fn:sub_0061B390_DrlgRefAddNear@0x0061B390, run:2026-10-17-lifecycle, run:2026-10-17-h7a-lifecycle, [drlg/0009 § 11.5](../../findings/drlg/0009-room-lifecycle.md#115-plan-0066-batch-s7d-new-checks-over-the-kept-logs-2026-11-15-lanen66m))
 - [C] On the server a client therefore activates every room of its room's near list (which holds the room itself,
-drlg/0005): after each move every room of the new room's near list is active with status ≤ 1, 9 944 of 9 944 (run:2026-10-17-lifecycle, run:2026-10-17-h7a-lifecycle, [drlg/0009 § 11.5](../../findings/drlg/0009-room-lifecycle.md#115-plan-0066-batch-s7d-new-checks-over-the-kept-logs-2026-11-15-lanen66m)). [I] It prepares the files of the
-rooms at distance 2 and 3 (`+0x28`, not checked). With several clients the counts add up, so the activation set is the union of theirs; no
-multiplayer game was logged (plan 0044). (fn:sub_0061B490_DrlgRefAdd@0x0061B490, struct:DrlgRoomLife+0x0C)
+drlg/0005): after each move every room of the new room's near list is active with status ≤ 1, 9 944 of 9 944 (run:2026-10-17-lifecycle, run:2026-10-17-h7a-lifecycle, [drlg/0009 § 11.5](../../findings/drlg/0009-room-lifecycle.md#115-plan-0066-batch-s7d-new-checks-over-the-kept-logs-2026-11-15-lanen66m)). With two clients (`rooms`, run:2026-11-15-sweep8-two-clients), 14 rooms were activated (`RoomActivateA`), 3 after client 0's `ClientRoomChange`, 3 after client 1's and 8 after neither, and shared active rooms stayed live while either client held them and were freed only after both left (§ C). (fn:sub_00537B50_ClientRoomChange@0x00537B50, fn:sub_0061A910_ActiveRoomFree@0x0061A910, run:2026-11-15-sweep8-two-clients, [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)) [I] `DrlgRefAdd` prepares the files of the
+rooms at distance 2 and 3 (`+0x28`, not checked), and with several clients its per-distance counts (`+0x0C`) add up so the status-0/1/2/3 set is the union of theirs (`+0x0C` was not logged with two clients). (fn:sub_0061B490_DrlgRefAdd@0x0061B490, struct:DrlgRoomLife+0x0C)
 - [I] `RoomActivateA` adds to the build of `DRLG_RoomActivate` ([room-tiles](room-tiles.md)) only the neighbour step
 when `+0x2C` = 0, the re-seed and type init, and two act counters (`+0x98` byte, `+0x08`); enter 1 also resets the
 act's background countdown. (fn:sub_0061B190_RoomActivateA@0x0061B190, fn:DRLG_RoomActivate@0x006422A0) [C] `DUNGEON_RoomCreate` prepends the active room to the act list (`act +0x10`), sets the act's
@@ -280,9 +279,17 @@ C1. after the reference move, ClientRoomChange compares the near sets:   [C] (fn
   `DUNGEON_GetNearRooms`' after the reference move. With one client, room `+0x78` is 1 exactly when the room is in the
   near list of the client's current room (180 132 room-passes). (run:2026-10-17-lifecycle,
   fn:sub_0053A8E0_RoomClientEnter@0x0053A8E0, fn:sub_0053A9B0_RoomClientLeave@0x0053A9B0, fn:sub_0061A660_RoomClientAdd@0x0061A660)
-- [I] In general `+0x78` is the number of clients whose current room's near list holds the room; the list `+0x48` is
-  kept sorted by pointer. (fn:sub_0061A660_RoomClientAdd@0x0061A660, fn:sub_0061A700_RoomClientRemove@0x0061A700,
-  fn:DUNGEON_GetNearRooms@0x00619790, struct:DungeonRoomLife+0x78)
+- [C] With two clients (`rooms`, run:2026-11-15-sweep8-two-clients), room `+0x78` equalled the number of clients (0, 1 or 2)
+  holding the room in their near sets across all 5 996 release-pass rows (692 at 0, 2 274 at 1, 3 030 at 2; 42 client
+  enters, 24 client leaves, 0 mismatches): 12 shared rooms stayed active while one client remained after the other left,
+  and 6 rooms held by both clients were freed (`ActiveRoomFree`, 7 frees in all) after both had left.
+  (fn:sub_0061A660_RoomClientAdd@0x0061A660, fn:sub_0061A700_RoomClientRemove@0x0061A700,
+  fn:DUNGEON_GetNearRooms@0x00619790, fn:sub_0061A910_ActiveRoomFree@0x0061A910, struct:DungeonRoomLife+0x78,
+  run:2026-11-15-sweep8-two-clients,
+  [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i))
+- [I] For three or more clients (`+0x78 > 2`), `+0x78` is likewise the number of clients whose current room's near list
+  holds the room, and the list `+0x48` is kept sorted by pointer. (fn:sub_0061A660_RoomClientAdd@0x0061A660,
+  fn:sub_0061A700_RoomClientRemove@0x0061A700, struct:DungeonRoomLife+0x48, struct:DungeonRoomLife+0x78)
 - [C] A room just activated by a client already has `+0x78` ≥ 1 at its first walk, because the same `ClientRoomChange`
   fills the list: 3 111 of 3 111 rooms activated by a client's move; after `RoomActivateB` 118 of 153 have 0.
   (fn:sub_00537B50_ClientRoomChange@0x00537B50, struct:DungeonRoomLife+0x78, run:2026-10-17-lifecycle, run:2026-10-17-h7a-lifecycle, [drlg/0009 § 11.5](../../findings/drlg/0009-room-lifecycle.md#115-plan-0066-batch-s7d-new-checks-over-the-kept-logs-2026-11-15-lanen66m))
@@ -1033,6 +1040,10 @@ restore is not specified here.
 - [findings/chain/0003-end-to-end-run.md § 2](../../findings/chain/0003-end-to-end-run.md#2-run-1s-two-mismatches-and-the-re-creations-marks)
   and [run:2026-10-21-chain2](../../findings/chain/experiments.md#run2026-10-21-chain2): the re-creation marks (H5),
   1 903 compared line for line; the call path read from the image.
+- [findings/multiplayer/0001-cases.md § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)
+  and [findings/multiplayer/experiments.md § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  session `rooms` (`tools/mp_check.py rooms`), 5 996 release-pass rows with `+0x78` in `{0, 1, 2}`, 12 shared rooms kept
+  while one client stayed, 6 shared rooms freed after both left, 14 activations across both clients, 0 mismatches.
 - [drlg/room-tiles § Release and re-activation](room-tiles.md#release-and-re-activation): what the tiles release frees.
 - [objects § B](../objects/README.md#b-the-window-in-the-room-driver-and-the-revisit): the object save (B4) and
   re-creation (B5).
@@ -1085,5 +1096,6 @@ restore is not specified here.
   drlg/0009 § 11.4 (a): the constructor's client-act argument.)
 - [L] The meanings of monster data `+0x58` and `+0x5C` bit 1, record `+0x2C`, the state list at DataTables `+0x174`,
   and the item record's `+0x08`.
-- [L] Multiplayer: the activation set as the union of the clients' (§ B) and `+0x78` above 1 were not logged
-  (plan 0044).
+- [L] Multiplayer beyond two clients: `+0x78` up to 2 and shared-room retention and release were checked in
+  run:2026-11-15-sweep8-two-clients (§§ B, C); three or more clients (`+0x78 > 2`), the pointer order of `+0x48`, and
+  `DrlgRefAdd`'s per-distance counts (`+0x0C`) adding up across clients were not logged.

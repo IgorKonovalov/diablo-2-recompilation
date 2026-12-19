@@ -1,6 +1,6 @@
 ---
 based_on:
-  - docs/specs/quirks/README.md 2026-11-17
+  - docs/specs/quirks/README.md 2026-12-19
 ---
 
 # Quirks: the traps a faithful rebuild must keep
@@ -160,8 +160,9 @@ page should keep two things apart.
   code does, and it was not seen in play. Many confirmed entries rest on a recorded run of the real game. Some
   rest on the game's own code run on its own in an emulator, or on a second code path or a game data table that agrees with the
   reading. An entry marked as "the code's map" says that no logged case separates the possibilities; it describes what the
-  code does, not something a player saw. The party-share distance rule is one such: the code's map reproduced under
-  emulation, with no logged kill separating it. Emulation shows what a function does with its inputs, not who calls it
+  code does, not something a player saw. The one-member party payout rule is one such: the code's map reproduced under
+  emulation, with no recorded kill separating it (whereas the monster-origin distance rule beside it has since been
+  separated on 11 mercenary kills in a two-client game). Emulation shows what a function does with its inputs, not who calls it
   or how often in a real game ([what emulation can confirm](how-we-know.md#emulated-reproduction-one-function-run-on-its-own)).
 - **Read from the code is the weaker statement.** About one in five of the entries (115 of 538) are only read from the
   code and not yet checked against anything independent. A trap in this group is probably real and has not been

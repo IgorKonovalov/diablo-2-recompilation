@@ -83,7 +83,7 @@ each row.
 | [`items/uniques-sets`](docs/specs/items/uniques-sets.md) | unique and set candidate selection, fallback rules | reviewed | 2026-10-30 |
 | [`items/properties`](docs/specs/items/properties.md) | stat rolls, sockets, ethereal, durability, defense | reviewed | 2026-10-27 |
 | [`monsters/pool`](docs/specs/monsters/pool.md) | which monster types a level can host ([overview](docs/specs/monsters/README.md), 2026-11-04) | reviewed | 2026-11-10 |
-| [`monsters/spawn`](docs/specs/monsters/spawn.md) | packs, density, placement, minions | reviewed | 2026-11-16 |
+| [`monsters/spawn`](docs/specs/monsters/spawn.md) | packs, density, placement, minions | reviewed | 2026-12-19 |
 | [`monsters/special`](docs/specs/monsters/special.md) | champions, uniques, superuniques, mod rolls, unique name rolls | reviewed | 2026-11-03 |
 | [`drlg/overview`](docs/specs/drlg/README.md) | act → level → room hierarchy, generator dispatch, room-type draws ([room tiles](docs/specs/drlg/room-tiles.md), 2026-10-27) | reviewed | 2026-10-21 |
 | [`drlg/preset`](docs/specs/drlg/preset.md) | DS1 preset maps, their unit lists and keep/drop rolls, `LvlPrest` columns | reviewed | 2026-11-03 |
@@ -103,7 +103,7 @@ each row.
 | [`rng/seeds`](docs/specs/rng/seeds.md) | game seed → act → level → room → unit seed derivation | reviewed | 2026-11-10 |
 | [`drlg/collision`](docs/specs/drlg/collision.md) | room collision grid, logic regions, the placement tests used by spawning and objects | reviewed | 2026-11-17 |
 | [`save/d2s`](docs/specs/save/d2s.md) | save layout, item bitstream, persisted seeds and quest state | reviewed | 2026-11-10 |
-| [`drlg/lifecycle`](docs/specs/drlg/lifecycle.md) | room activation and release, the inactive records, the restore of monsters, objects and ground items, the wanderer tick | reviewed | 2026-11-17 |
+| [`drlg/lifecycle`](docs/specs/drlg/lifecycle.md) | room activation and release, the inactive records, the restore of monsters, objects and ground items, the wanderer tick | reviewed | 2026-12-19 |
 
 **Creation paths** ([ADR-0002](docs/adrs/0002-scope-creation-paths-and-enablers.md))
 
@@ -111,22 +111,22 @@ each row.
 |---|---|---|---|
 | [`items/vendors`](docs/specs/items/vendors.md) | store stock, refresh, vendor ilvl, gambling | reviewed | 2026-10-27 |
 | [`items/cube`](docs/specs/items/cube.md) | recipe matching, input checks, output construction, rerolls | reviewed | 2026-10-27 |
-| [`items/sockets-runewords`](docs/specs/items/sockets-runewords.md) | socket filling, gems, runes and jewels, runeword activation | reviewed | 2026-10-27 |
+| [`items/sockets-runewords`](docs/specs/items/sockets-runewords.md) | socket filling, gems, runes and jewels, runeword activation | reviewed | 2026-12-19 |
 | [`items/quest-drops`](docs/specs/items/quest-drops.md) | quest-state TC switches, first-kill and special drops, quest rewards | reviewed | 2026-11-04 |
 | [`monsters/stats`](docs/specs/monsters/stats.md) | HP, damage, AC and XP per difficulty and player count, mod effects | reviewed | 2026-11-04 |
 | [`hirelings`](docs/specs/hirelings/README.md) | hireling stock, per-difficulty stats, name rolls | reviewed | 2026-11-10 |
-| [`player/creation`](docs/specs/player/creation.md) | starting stats and items, experience curve, level-up ([overview](docs/specs/player/README.md), 2026-11-03) | reviewed | 2026-11-10 |
-| [`player/party`](docs/specs/player/party.md) | party experience split for 1 to 8 players, share radius, hireling and minion credit, and every player-count effect | reviewed | 2026-11-16 |
+| [`player/creation`](docs/specs/player/creation.md) | starting stats and items, experience curve, level-up ([overview](docs/specs/player/README.md), 2026-11-03) | reviewed | 2026-12-19 |
+| [`player/party`](docs/specs/player/party.md) | party experience split for 1 to 8 players, share radius, hireling and minion credit, and every player-count effect | reviewed | 2026-12-19 |
 
 **Simulation** ([ADR-0014](docs/adrs/0014-scope-game-simulation.md), [ADR-0022](docs/adrs/0022-scope-server-frame.md), [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md))
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`combat/formulas`](docs/specs/combat/README.md) | to-hit, damage, resistances, block, avoid, damage reduction, on-hit effects: the overview and its four parts, [to-hit](docs/specs/combat/to-hit.md) (the hit test, chance to hit and the defence rolls, 2026-11-17), [damage](docs/specs/combat/damage.md) (the attacker's damage build, 2026-11-16), [reductions](docs/specs/combat/reductions.md) (the defender's reductions, 2026-11-16) and [delivery](docs/specs/combat/delivery.md) (queue, delivery, on-hit effects and the life change, 2026-11-16) | reviewed | 2026-11-17 |
-| [`stats/aggregate`](docs/specs/stats/aggregate.md) | stat lists and their cache, the stat ops, the maxima and their rescale, item requirements, set bonuses ([overview](docs/specs/stats/README.md), 2026-11-16) | reviewed | 2026-11-17 |
-| [`stats/states`](docs/specs/stats/states.md) | timed state apply, refresh, `group`, expiry, the regeneration ticks, auras, shrines and wells | reviewed | 2026-11-16 |
-| [`skills/dispatch`](docs/specs/skills/dispatch.md) | the skill request, start checks, start and do function dispatch, charges, costs, the skill packet, event handlers, summons, monster skill use ([overview](docs/specs/skills/README.md), 2026-11-16) | reviewed | 2026-11-16 |
-| [`skills/missiles`](docs/specs/skills/missiles.md) | missile creation, seed, motion, collision, hit, pierce, sub-missiles, end of life | reviewed | 2026-11-16 |
+| [`combat/formulas`](docs/specs/combat/README.md) | to-hit, damage, resistances, block, avoid, damage reduction, on-hit effects: the overview and its four parts, [to-hit](docs/specs/combat/to-hit.md) (the hit test, chance to hit and the defence rolls, 2026-12-19), [damage](docs/specs/combat/damage.md) (the attacker's damage build, 2026-11-16), [reductions](docs/specs/combat/reductions.md) (the defender's reductions, 2026-11-16) and [delivery](docs/specs/combat/delivery.md) (queue, delivery, on-hit effects and the life change, 2026-12-19) | reviewed | 2026-12-19 |
+| [`stats/aggregate`](docs/specs/stats/aggregate.md) | stat lists and their cache, the stat ops, the maxima and their rescale, item requirements, set bonuses ([overview](docs/specs/stats/README.md), 2026-12-19) | reviewed | 2026-11-17 |
+| [`stats/states`](docs/specs/stats/states.md) | timed state apply, refresh, `group`, expiry, the regeneration ticks, auras, shrines and wells | reviewed | 2026-12-19 |
+| [`skills/dispatch`](docs/specs/skills/dispatch.md) | the skill request, start checks, start and do function dispatch, charges, costs, the skill packet, event handlers, summons, monster skill use ([overview](docs/specs/skills/README.md), 2026-12-19) | reviewed | 2026-11-16 |
+| [`skills/missiles`](docs/specs/skills/missiles.md) | missile creation, seed, motion, collision, hit, pierce, sub-missiles, end of life | reviewed | 2026-12-19 |
 | [`skills/catalogue`](docs/specs/skills/catalogue.md) | every numbered skill and missile function a stock row uses: what each tests, writes and creates, and the draws it makes in order, by seed | reviewed | 2026-11-16 |
 | [`anim/timing`](docs/specs/anim/timing.md) | unit modes and frame counts, event frames, attack, cast, hit-recovery and block rates and their breakpoints ([overview](docs/specs/anim/README.md), 2026-11-16) | reviewed | 2026-11-19 |
 | [`anim/movement`](docs/specs/anim/movement.md) | walk and run speed, the slowing states, the per-frame step along a path | reviewed | 2026-11-17 |
@@ -142,17 +142,17 @@ each row.
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quests/progression`](docs/specs/quests/progression.md) | the quest registry and event dispatch, each quest's record bits per event and difficulty, quest timers, the quest seed's non-item draws ([overview](docs/specs/quests/README.md), 2026-11-16) | reviewed | 2026-11-16 |
+| [`quests/progression`](docs/specs/quests/progression.md) | the quest registry and event dispatch, each quest's record bits per event and difficulty, quest timers, the quest seed's non-item draws ([overview](docs/specs/quests/README.md), 2026-11-16) | reviewed | 2026-12-19 |
 | [`quests/travel`](docs/specs/quests/travel.md) | waypoints, act change, town portals, warps and their quest gates, death and join placement | reviewed | 2026-11-16 |
 | [`items/economy`](docs/specs/items/economy.md) | buy, sell, gamble and repair prices; hire, resurrect and identify costs; gold; durability, quantity and charge wear | reviewed | 2026-11-16 |
-| [`items/use`](docs/specs/items/use.md) | item use by type (potions, scrolls, tomes, identify), the request gate, and the inventory, belt and stash grids, stacking, pickup, ground drop and lifetime ([inventory](docs/specs/items/inventory.md), 2026-11-17) | reviewed | 2026-11-16 |
+| [`items/use`](docs/specs/items/use.md) | item use by type (potions, scrolls, tomes, identify), the request gate, and the inventory, belt and stash grids, stacking, pickup, ground drop and lifetime ([inventory](docs/specs/items/inventory.md), 2026-12-19) | reviewed | 2026-12-19 |
 | [`items/trade`](docs/specs/items/trade.md) | player-to-player trade: request and gates, offer pages and change lock, gold offer, commit and room test, cancels, mid-trade save | reviewed | 2026-11-10 |
 
 **Cross-cutting**
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (538 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-11-17 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (538 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-19 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world and drops, observed or predicted, each field tied to a spec step | reviewed | 2026-11-10 |
 
 ### Plans
@@ -166,8 +166,8 @@ Open plans ([plans index](docs/plans/README.md)):
   message in both directions, its length, fields, handler or send condition (`net/messages`,
   [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)).
 - **[0065](docs/plans/0065-harness-sweep-8.md)** (`in progress`): harness sweep 8 — the backlog's remaining live cases
-  on one and two clients (staging and the single- and two-client batches are done; the spec re-tag and optional
-  owner-play cases remain).
+  on one and two clients (staging, the single- and two-client batches, and the spec re-tag are done; close review and
+  optional owner-play cases remain).
 - **[0069](docs/plans/0069-monster-ai-bestiary-tour.md)** (`approved`): monster AI bestiary tour — act-by-act live AI
   catalogue decisions checked against the block models (automated tour and rev 8 logger done; optional owner-play cases
   remain).

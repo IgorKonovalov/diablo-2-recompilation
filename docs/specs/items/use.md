@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, data/calc, stats/aggregate, stats/states, items/inventory, quests/travel]
 consumed_by: [items/inventory, stats/states, quests/travel, items/quest-drops, skills/catalogue]
-tags: {C: 80, I: 45, L: 9}
-updated: 2026-11-16
+tags: {C: 86, I: 47, L: 7}
+updated: 2026-12-19
 ---
 
 # Item use: the requests, the dispatch by use kind, potions and their draws
@@ -36,7 +36,7 @@ flowchart LR
 | Client packet `0x20`, use an inventory item (13 bytes: guid, x, y) | fn:sub_0054B1E0_Pkt20UseInvItem@0x0054B1E0 → fn:sub_0055E170_PlayerUseInvItem@0x0055E170 | [C] the handler and its call: 12 `PKT` `0x20` each run one `UP0` before their `PKR`, the handler is the packet table's row `0x20`, objdump reads its call (run:2026-11-04-inventory-2, [items/experiments § S4a/S4b](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batches-s4a-and-s4b-new-checks-over-the-kept-economy-and-inventory-logs-and-static-second-sources-lanen66h)); the length and fields as § B |
 | Client packet `0x26`, use a belt item (13 bytes: guid, the mercenary flag) | fn:sub_0054B560_Pkt26UseBeltItem@0x0054B560 → fn:sub_00562390_PlayerUseBeltItem@0x00562390 | [C] the handler and its call: 6 `PKT` `0x26`, five with a `UP0` before their `PKR` (one refused), row `0x26` of the table, objdump reads the call (run:2026-11-04-inventory-2, [items/experiments § S4a/S4b](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batches-s4a-and-s4b-new-checks-over-the-kept-economy-and-inventory-logs-and-static-second-sources-lanen66h)); the length and fields as § B |
 | Client packet `0x27`, an item on an item (9 bytes: target guid, used guid) | fn:sub_0054B280_Pkt27ItemOnItem@0x0054B280 → fn:sub_00561ED0_PlayerUseItemOnItem@0x00561ED0 | [I] |
-| Client packet `0x61`, the mercenary button (3 bytes) | fn:sub_0054D430_Pkt61MercItem@0x0054D430 → fn:sub_0054D230_MercGiveCursorItem@0x0054D230 | [I] |
+| Client packet `0x61`, the mercenary button (3 bytes) | fn:sub_0054D430_Pkt61MercItem@0x0054D430 → fn:sub_0054D230_MercGiveCursorItem@0x0054D230 | [C] `Pkt61MercItem` to `MercGiveCursorItem` (122 cases, § B; run:2026-11-16-sweep2-s4e-emu) and `MercGiveCursorItem`'s type tests on 4 live requests (run:2026-11-15-sweep8-single, D5); [I] the identified and `0x100` checks and `CursorItemConsume` regardless of `ItemUse`'s return (0x0054D3FD–0x0054D406) |
 | Skill do 113 reaches the first two as well ([skills/catalogue N3](../skills/catalogue.md)) | fn:sub_005BF3D0_SkillDo113UseBookScroll@0x005BF3D0 | [C] direct calls of both, read by objdump beside the first reading ([items/experiments § S4a/S4b](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batches-s4a-and-s4b-new-checks-over-the-kept-economy-and-inventory-logs-and-static-second-sources-lanen66h)) |
 
 ## Inputs
@@ -86,11 +86,15 @@ The evidence for one statement can be of four kinds, and each is named at the st
   entry's first callee, so 0 mismatches holds that far. [C] (fn:sub_005BF240_ItemUse@0x005BF240, run:2026-11-03-use-emu)
 - **`[C]` (ADR-0021, ADR-0029 § c)**, the lock scan (run:2026-11-04-lock-scan): the gate's passes stop at the call instruction of an import,
   and nothing after that call is covered. [C] (0x0054D7DC, run:2026-11-04-lock-scan)
-- **`[C]` live**, the second inventory run (run:2026-11-04-inventory-2): 17 stock potion uses by one Sorceress in one process, one seed chain, no forced
-  state. It rests on two different grounds: the **stored rate** of the 16 fresh-list uses
+- **`[C]` live**, the second inventory run (run:2026-11-04-inventory-2) and the sweep-8 single-client run
+  (run:2026-11-15-sweep8-single): 17 stock potion uses by one Sorceress in one process (one seed chain, no forced
+  state), plus `h2` (4 separating blends across pairs of different tiers below the maximum, 6 fresh-list uses and 2
+  maximum-mana frees) and `h3` (6 flagged `0x26` and 4 `0x61` hireling potion requests). In run:2026-11-04-inventory-2
+  it rests on two different grounds: the **stored rate** of the 16 fresh-list uses
   on the **a-priori table** committed before the kept sessions; the **two draws, their seeds and the doubled amount** on the
   model evaluated **per case on the log's inputs**, so that check is of the code against its reading on inputs the log
-  gives, not blind to them, and it says nothing of which inputs occur. [C] (run:2026-11-04-inventory-2, 0x005BE525, 0x005BE6CF)
+  gives, not blind to them, and it says nothing of which inputs occur. [C] (run:2026-11-04-inventory-2,
+  run:2026-11-15-sweep8-single, 0x005BE525, 0x005BE6CF)
 - **`[I]`**: a code reading no case reaches, with the addresses read. (fn:sub_0055E170_PlayerUseInvItem@0x0055E170)
 
 ### A. The drain and the gate
@@ -212,8 +216,9 @@ C2. After either boundary:                                           [C] (ADR-00
 
 ### D. Consumption, in the callers
 
-A use entry does not remove the item. The caller does, by `ItemUse`'s return. All of this section is a code reading:
-no emulated family enters these functions, and the runs logged the outcomes only for the cases named in § F.
+A use entry does not remove the item. The caller does, by `ItemUse`'s return. No emulated family enters these four
+caller functions; live runs logged § F's potion outcomes and D3's and D5's hireling potion tests, and the rest is a
+code reading.
 
 ```mermaid
 flowchart TD
@@ -249,13 +254,13 @@ D2. Quest codes, with r = 0 (not through pSpell):                    [I] (0x0055
       toa  the stat reset
       each removes the item when it applies
 
-D3. PlayerUseBeltItem (packet 0x26), in order:                       [I] (all of D3; fn:sub_00562390_PlayerUseBeltItem@0x00562390, 0x0056245B–0x0056249D, fn:sub_0055EDC0_BeltColumnShift@0x0055EDC0)
+D3. PlayerUseBeltItem (packet 0x26), in order:                       [I] (all of D3 except as tagged; fn:sub_00562390_PlayerUseBeltItem@0x00562390, 0x0056245B–0x0056249D, fn:sub_0055EDC0_BeltColumnShift@0x0055EDC0)
       clear marks;  find;  a cursor item refuses
       mode 2 and useable, else the flag
       InteractIsPlayer non-zero: return 0
       if the packet's flag, a player user and an expansion game:
-        the item must be of type 76, 81 or 80, else 0                ; hpot (rpot by Equiv1), wpot, apot; not mpot, 77
-        the pet of type 7, when there is one, becomes the user
+        the item must be of type 76, 81 or 80, else 0                [C] (fn:sub_00562390_PlayerUseBeltItem@0x00562390, 0x00562453, 0x00562464–0x00562486, fn:ITEMS_UnitIsType@0x00629BB0, run:2026-11-15-sweep8-single) ; hpot (rpot by Equiv1), wpot, apot; not mpot, 77
+        the pet of type 7, when there is one, becomes the user       [C] with a live hireling (run:2026-11-15-sweep8-single); [I] no pet (0x00562499)
       r ← ItemUse
       if r ≠ 0: the skill's quantity as in D1;  BeltItemConsume;  BeltColumnShift(x & 3)
       ; the shift moves each remaining item of that column down; the column's items stay at rows in their order
@@ -275,11 +280,27 @@ D4. PlayerUseItemOnItem (packet 0x27):                               [I] (all of
         an inventory scroll: the removal
       the marks are cleared after the consumption and on the refusals
 
-D5. MercGiveCursorItem (packet 0x61):                                [I] (fn:sub_0054D230_MercGiveCursorItem@0x0054D230, 0x0054D3FD–0x0054D406, fn:sub_0055EEA0_CursorItemConsume@0x0055EEA0)
-      with a cursor item identified, without flag 0x100, of type 76, 81 or 80:
+D5. MercGiveCursorItem (packet 0x61):                                [I] (all of D5 except as tagged; fn:sub_0054D230_MercGiveCursorItem@0x0054D230, 0x0054D3FD–0x0054D406, fn:sub_0055EEA0_CursorItemConsume@0x0055EEA0)
+      with a cursor item identified, without flag 0x100, of type 76, 81 or 80:   [C] the type tests 76, 81, 80 in order on passing items (fn:sub_0054D230_MercGiveCursorItem@0x0054D230, fn:ITEMS_UnitIsType@0x00629BB0, run:2026-11-15-sweep8-single)
         ItemUse(item, item, 0, 0) with the mercenary as the user     ; EDX from the function's ECX
         CursorItemConsume(item)                                      ; whatever ItemUse returned
 ```
+
+- D3, D5. [C] **Hireling potion types in play (H3).** In session `h3` (expansion game, hireling alive;
+  run:2026-11-15-sweep8-single), flagged `0x26` requests tested types 76 (`hpot`), 81 (`wpot`) and 80 (`apot`) in that
+  order, stopping at the first pass: `hp1` and `rvs` (`rpot`, `Equiv1` `hpot`) passed at 76, `wms` (shifted into box 1
+  after `hp1`) passed at 81, `yps` passed at 80, each reaching `ItemUse` with the hireling (unit type 1) as user, and
+  `mp1` (`mpot`, 77) failed all three twice and returned 0 without reaching `ItemUse` (6 flagged requests, 2 separating,
+  0 mismatches, contradicting `src:arreat-summit-potions`). On `0x61` (each page-0 potion on the cursor, clicked on the
+  hireling's portrait), `hp1` and `rvs` passed at 76, `wms` at `[76 F, 81 T]` and `yps` at `[76 F, 81 F, 80 T]`; the
+  `mp1` click logged no `0x61` request and dropped the potion on the ground (`0x17`).
+  (fn:sub_00562390_PlayerUseBeltItem@0x00562390, 0x00562453, fn:sub_0054D230_MercGiveCursorItem@0x0054D230,
+  fn:ITEMS_UnitIsType@0x00629BB0, run:2026-11-15-sweep8-single,
+  [items/0015](../../findings/items/0015-harness-inventory.md#plan-0065-phase-1-h2-and-h3-run2026-11-15-sweep8-single-lanen65h))
+- D5. [I] **Why the `mp1` portrait click sent no `0x61`:** the client's own three-type test at 0x0049356E refusing
+  `mpot` before any `0x61` request reaches the server ([items/0017 H3](../../findings/items/0017-community-cross-check.md#the-doubling)),
+  so `MercGiveCursorItem`'s server refusal of `mpot` is behind the stock client. (0x0049356E,
+  fn:sub_0054D230_MercGiveCursorItem@0x0054D230, run:2026-11-15-sweep8-single)
 
 - D. [C] **What clears the marks.** `InvClearUseMarks` has 36 direct calls, 35 of them in 24 other functions (the raw scan; no abs32 reference): `PlayerUseInvItem` and `PlayerUseBeltItem` before `ItemUse` (D1, D3), `PlayerUseItemOnItem` only after it (D4), and the moves: `PickupToInv`, `PickupToCursor`, `CursorDrop`, `InvPlaceItem`, `InvItemToCursor`, `ItemEquip`, `BodyToCursor`, both body swaps, `EquipCursorAtSlot`, `PageSwapCursor`, `StackRequest`, `ScrollIntoTome`, `ItemToBelt`, `BeltToCursor`, `BeltSwapCursor`, `BeltOverflow`, `CubeDropEmptied`, `KeyConsume`, `PlayerSwapWeapons`, `ITEMS_InsertSocket`. So a first identify's mark stands only until the next of these, and a `0x27` after one of them finds flag 4 clear and takes the test again (C1e). [I] Which side of `ItemUse` each use request clears on and which request reaches each move: the calls were listed by target, and which request reaches each was not traced past those functions. (fn:sub_0055BF50_InvClearUseMarks@0x0055BF50, 0x0055E1C1, 0x00563627, 0x00563C47, 0x00560231, [items/experiments § S4a/S4b](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batches-s4a-and-s4b-new-checks-over-the-kept-economy-and-inventory-logs-and-static-second-sources-lanen66h))
 
@@ -386,17 +407,29 @@ Step notes:
   `r1`, `r2`, the seed after draw 2 and at the return all equal the replay, and the amount after the test is the scaled total, doubled when
   `r2 < r1 >> 1`. The user's seed chains from each use's return to the next use's entry, so no other draw on it lies between the 17. Control `onedraw` fails the
   check. Ground: per-case replay on the log's inputs (see *How to read the tags*). Uses at frames 111 to 5 034, no golem. (run:2026-11-04-inventory-2, fn:sub_005BE3F0_ItemUsePotion@0x005BE3F0, 0x005BE525, 0x005BE53B, 0x005BE544)
-- F1c. [C] **Doubling by rows, as run:** `hp1` shows both outcomes, 6 doubled and 6 not, and the replay's test agrees with the logged amount in all 12. `mp1` shows
-  the not-doubled outcome only, 5 of 5, all predicted not doubled by the same replay. (run:2026-11-04-inventory-2, 0x005BE544)
-- F1c. [I] **The `mp1` doubled branch is not observed in a game.** It is the code's map, `[C]` (ADR-0021) in F1, not a run. The draw's chance at `n` = 150 is about 37 %, and 0 in 5 has a chance of about 10 %, so this batch does not say the
-  mana potion never doubles. (fn:sub_005BE3F0_ItemUsePotion@0x005BE3F0, 0x005BE544)
+- F1c. [C] **Doubling by rows, as run:** in run:2026-11-04-inventory-2 `hp1` shows both outcomes, 6 doubled and 6 not, and the replay's test agrees with the logged amount in all 12, while `mp1` shows the not-doubled outcome only, 5 of 5; in session `h2` (run:2026-11-15-sweep8-single, 10 kind-3 uses across `hp1`, `hp2`, `hp4`, `hp5`, `mp1`, `mp2`, `mp3` ×2, `mp4`, `mp5`) `hp2` and `mp4` each took the doubled branch once and the other eight were not doubled (`mp1` 6 of 6 not doubled in all), all matching the replay (`inventory_check.py`, 0 mismatches). (run:2026-11-04-inventory-2, run:2026-11-15-sweep8-single, 0x005BE544)
+- F1c. [I] **The `mp1` doubled branch is not observed in a game** (a mana potion's doubled branch is observed on `mp4` in `h2`). For `mp1` itself it stays the code's map, `[C]` (ADR-0021) in F1: at `n` = 150 the draw's chance is about 37 %, and 0 in 6 has a chance of about 6 %. (fn:sub_005BE3F0_ItemUsePotion@0x005BE3F0, 0x005BE544)
 - F1c. [C] (ADR-0021) **The chance** for `n`: the amount is doubled exactly when `r2 < r1 >> 1`, at each chosen `(r1, r2)` over 146 `n`, for players and non-players (family `double`, 3 000 cases; controls `le`, `half`, `swap`, `nodraw_nonplayer` separate). Counted over the pairs, that is `Σ min(100, r >> 1) ÷ (100 n)` over `r < n`: 2.0 % at 10, 5.76 % at 25, 12.0 % at 50, 24.5 % at 100, 37.0 % at 150, 40.75 % at 165, 49.5 % at 200, 79.8 % at 500. Each pair weighs as the generator's `low mod n` and `low mod 100` make it, so the formula is the uniform-pair count.
   A user whose stat (vitality for life, energy for mana) is 0 or below makes no draw and keeps its seed; on a non-player the stat is whatever its list holds. (tools/item_inventory.py `double_chance`, 0x005BE514–0x005BE53B, run:2026-11-16-sweep2-s4e-emu, [items/0013 § 15](../../findings/items/0013-grids-belts-stacks.md#15-plan-0066-batch-s4e-part-5b-the-blood-golems-heal-the-doubling-draw-kind-3s-return-and-stackrequest-run2026-11-16-sweep2-s4e-emu))
 - F1f. [C] **Live: slot 0's stored rate, 16 fresh-list uses of 16**: `rate = total ÷ len`, truncated, with `total` 7 680 (`hp1`, not doubled) or 15 360 (doubled) and `len` 192: 40 or 80; `mp1`
   10 240 ÷ 128 = 80. The rate at the `SetStat` call was in the a-priori pair in all 16. The list's end was `frame + len`, and event 12 was queued with it. Scope: `hp1` and `mp1` of a Sorceress. (run:2026-11-04-inventory-2, 0x005BE6CF, 0x005BE602, 0x005BE6AE)
 - F1f. [C] (ADR-0021) The division's truncation (`floordiv`) and `(old × rem + v) ÷ (len + rem)` are the map on a slot after the first, reached by a slot 0 whose amount is 0; the stock path's slot 0 reaches the same instructions past the queue call. (0x005BE6D4, run:2026-11-03-use-emu)
-- F1f. [I] **A second potion within the first's duration:** the reading is that it uses the same list, end `now + rem + len`, rate `(old × rem + v) ÷ (len + rem)`, so the undelivered part of the first is carried and spread over the longer window. In the game **the second use found the first list in 1 of 4 pairs**
-  (42, 43, 42 and 33 frames apart: `hp1` at 111/153 and 1272/1315, `mp1` at 2434/2476, `hp1` at 5001/5034). Only 111/153 reached `STATLIST_SetStat` on the same list, with event end 495 = 153 + 150 + 192, so `rem` = 150; the other three allocated a new list. **What decides it is the meter, on the reading:** [stats/states E2, E4](../stats/states.md) free the `healthpot` list when `stat 6 + stat 74` passes the maximum and the `manapot` list when mana is at its maximum with an amount above 0. All four pairs fit: at 153 life was below its maximum and stat 74 read 48 at entry; the other three first uses came at the maximum, and at the second entry stat 74 read its base 8 or stat 26 read 0, so no potion list was contributing and two lists did not run together (after the new list, stat 74 is 88 at 1315 and 5034, not 128 or 168). The free itself was not logged. *Corrected 2026-11-04, `lane/r60d` review: this said "not known".* **The blend's arithmetic is not separated:** the one blended use has `old` = `total ÷ len` of the same potion, so the blend and `v ÷ len` both give 40. (0x005BE678–0x005BE6CF, 0x005BE602, 0x0058063E, fn:sub_00580610_LifeRegenTick@0x00580610, fn:PLAYER_ManaRegenTick@0x005806F0, run:2026-11-04-inventory-2)
+- F1f. [C] **Live: a second potion within the first's duration blends at `trunc((old × rem + v) ÷ (len + rem))`**, and
+  **reaching full mana frees the `manapot` list (H2).** In session `h2` (`SweepPot`, Sorceress, life 300 of 6 000, mana
+  100 of 3 000; run:2026-11-15-sweep8-single), four pairs of different tiers 1.2 s apart (`hp1 → hp4`, `hp5 → hp2`,
+  `mp1 → mp4`, `mp5 → mp2`) each found the first potion's list alive (`rem > 0`), extended end to `frame + rem + len`
+  and stored `trunc((old × rem + v) ÷ (len + rem))`, all 4 separating from `trunc(v ÷ len)` (0 mismatches), alongside 6
+  fresh-list uses at `v ÷ len`; after mana regenerated to its maximum, `PLAYER_ManaRegenTick` freed the `manapot` list
+  twice (`0x005807B7`) and the next mana potion found no list and allocated a fresh one. In run:2026-11-04-inventory-2,
+  1 of 4 pairs (`hp1` at 111/153, life below maximum, `rem` 150) reused the same list with end 495 = 153 + 150 + 192
+  (rate 40 either way), while the other three (`hp1` at 1272/1315 and 5001/5034, `mp1` at 2434/2476) had the meter at
+  its maximum at the first use and allocated a new list at the second (stat 74 read its base 8 or stat 26 read 0 at
+  entry). (fn:sub_005BE3F0_ItemUsePotion@0x005BE3F0, 0x005BE480, 0x005BE602, 0x005BE678–0x005BE6CF,
+  fn:PLAYER_ManaRegenTick@0x005806F0, 0x005807B7, run:2026-11-15-sweep8-single, run:2026-11-04-inventory-2,
+  [items/0015](../../findings/items/0015-harness-inventory.md#plan-0065-phase-1-h2-and-h3-run2026-11-15-sweep8-single-lanen65h))
+  [I] For those two full-life pairs of run:2026-11-04-inventory-2, `LifeRegenTick` freeing the `healthpot` list at the
+  cap ([stats/states E2](../stats/states.md), 0x00580650) was not logged directly in that run.
+  (fn:sub_00580610_LifeRegenTick@0x00580610, 0x0058063E, 0x00580650)
 - F1. [C] **Live: a potion is used at full life**: the list is allocated and the rate set, return 1; the amount is not refused. Scope: `hp1`, 1 case, stat 6 equal to stat 7 at the call. (run:2026-11-04-inventory-2, 0x005BE602)
 - F1. [C] **Live: seeds across the request.** The 12 requests `0x20` and 5 of the 6 `0x26` that used a potion moved the player's seed; the game seed did not move across any request. The sixth `0x26` is the `rvs` of § G. Scope: the player's and the game's seeds around the handler, not other units' seeds. (run:2026-11-04-inventory-2, 0x0054B560)
 - F3, F4. [C] 800 cases: all 7 classes, other classes and types, odd and negative amounts, a null unit. In a game only the Sorceress's factors ran (`v` life, `2v` mana). (fn:sub_0062A5D0_PotionLifeMul@0x0062A5D0, fn:sub_0062A620_PotionManaMul@0x0062A620, run:2026-11-03-use-emu)
@@ -541,19 +574,27 @@ Two stock `hp1` uses of a Sorceress at vitality 165, frames 111 and 909 of the s
 - How the statements above were read, by statement: the two grounds of the live uses, the `lane/p60b` check ([items/0016 § Mismatches](../../findings/items/0016-harness-inventory-run2.md#mismatches-and-what-failed-at-the-first-check)); A1: objdump and the raw scan; the queue drain of the pseudocode's A1: objdump and the raw scan; F2's fresh list after STATE_Set: read by objdump; A2: objdump reads the pushes 0, 0, 1 and the test at 0x0057EEFB jumping to 0x0057EFF2; F: objdump.
 - [items/0012](../../findings/items/0012-use-inventory.md): requests, dispatch, kinds, columns, draws.
 - [items/0014](../../findings/items/0014-ground-items.md) §§ Answer, 4: the gate and the drain; head: the imports of ADR-0029.
+- [items/0015](../../findings/items/0015-harness-inventory.md#plan-0065-phase-1-h2-and-h3-run2026-11-15-sweep8-single-lanen65h)
+  and [items/0017](../../findings/items/0017-community-cross-check.md): H2 (the blend of different tiers and the
+  maximum-mana free) and H3 (hireling potion types on `0x26` and `0x61`).
 - [items/0016](../../findings/items/0016-harness-inventory-run2.md): the live potion uses, and the ground of each live claim.
 - [Misc § Item-use columns](../../tables/Misc.md#item-use-columns-plan-0060-phase-0), [Books](../../tables/Books.md).
 - [ADR-0025](../../adrs/0025-scope-item-use-inventory.md), [ADR-0021](../../adrs/0021-observed-boundaries-in-emulation.md), [ADR-0029](../../adrs/0029-import-slots-and-import-boundaries-in-emulation.md).
-- run:2026-11-03-use-emu, run:2026-11-04-ground-emu, run:2026-11-04-lock-scan, run:2026-11-04-inventory-2.
-- `tools/item_inventory.py`: the model the runs compare with.
+- run:2026-11-03-use-emu, run:2026-11-04-ground-emu, run:2026-11-04-lock-scan, run:2026-11-04-inventory-2, run:2026-11-15-sweep8-single, run:2026-11-16-sweep2-s4e-emu.
+- `tools/item_inventory.py`, `tools/sweep8_check.py`: the models the runs compare with.
 
 ## Open questions
 
-- [L] **The blend** (F1f): the formula for different amounts, live: a pair of different tiers with the meter below its maximum for both uses, logging the list `UNIT_FindStatListByState` returns and the rates set; and the free at the maximum itself. src:pd-potions-guide, src:maxroll-life-mana: a second potion is averaged over the summed time, which is F1f's reading while the list lives ([items/0017 H2](../../findings/items/0017-community-cross-check.md#the-doubling)). ([items/0016 § Open questions](../../findings/items/0016-harness-inventory-run2.md#open-questions))
-- [L] **A mana potion to the mercenary.** src:arreat-summit-potions: Health, Mana and Rejuvenation potions in the belt go to the hireling. `mpot` (77) is not of types 76, 81 or 80, the test of D3, of D5 and of the client's two sites (0x00498B77, 0x0049356E), so on the reading it is refused. Unrun: `mp1` by `0x26`'s flag and by `0x61`, a hireling alive. ([items/0017 H3](../../findings/items/0017-community-cross-check.md#the-doubling))
+- ~~**The blend** (F1f).~~ Answered by run:2026-11-15-sweep8-single (`h2`, F1f): 4 pairs of different tiers below the
+  maximum each stored `trunc((old × rem + v) ÷ (len + rem))` (4 of 4 separating from `v ÷ len`), and 2 `manapot` frees
+  at full mana were followed by a fresh list ([items/0015](../../findings/items/0015-harness-inventory.md#plan-0065-phase-1-h2-and-h3-run2026-11-15-sweep8-single-lanen65h)).
+- ~~**A mana potion to the mercenary.**~~ Answered by run:2026-11-15-sweep8-single (`h3`, D3, D5): flagged `0x26` gave
+  `hp1`, `rvs`, `yps` and `wms` to the hireling and refused `mp1` twice, contradicting `src:arreat-summit-potions`; on
+  `0x61`, those four passed types 76, 81, 80 in order while clicking `mp1` on the portrait sent no `0x61` (dropped as
+  `0x17`, behind the client check at 0x0049356E; a forged `0x61` for `mpot` was not sent).
 - [L] src:d2dfg-blizzard: the columns `HealthPotionPercent` and `ManaPotionPercent` scale the amount by class. 1.14d's `charstats.txt` has no such column; the scale is the code of F3 and F4, so do not look for it in the table. ([items/0017 P3](../../findings/items/0017-community-cross-check.md#potions))
-- [L] **Unrun potion cases** (items/0012 § 10 cases 2, 3, 5, 7): an Amazon's and a Barbarian's factors in a game, mana for a Barbarian, `mp1`'s doubled branch, `hp5`, `rvl` on a maximum above 4 096 (`MulDiv`'s large branch).
-- [L] **Unrun use cases** (items/0012 § 10 cases 8 to 20): the group clear on `yps`, `wms`, `vps`, `hrb`; the Blood Golem split; `isc` and `ibk` through both requests; a belt `isc` and `tsc`'s column shift; `box`; a `useable` row with no kind; a key on a chest and a door, an Assassin with none; a potion to the mercenary by `0x26`'s flag and by `0x61`; a use while trading; `elx`; the four quest codes.
+- [L] **Unrun potion cases** (items/0012 § 10 cases 2, 3, 7; case 5's `hp5` and `mp4`'s doubled branch ran in `h2`, F1c): an Amazon's and a Barbarian's factors in a game, mana for a Barbarian, `mp1`'s doubled branch, `rvl` on a maximum above 4 096 (`MulDiv`'s large branch).
+- [L] **Unrun use cases** (items/0012 § 10 cases 8 to 20): the group clear on `yps`, `wms`, `vps`, `hrb`; the Blood Golem split; `isc` and `ibk` through both requests; a belt `isc` and `tsc`'s column shift; `box`; a `useable` row with no kind; a key on a chest and a door, an Assassin with none; a forged `0x61` refusal on the server and `CursorItemConsume` when `ItemUse` returns 0; a use while trading; `elx`; the four quest codes.
 - [L] **A whole use's draws past the boundaries** (§ J), other than the 17 uses' seed chain: a seed comparison over each kind.
 - [L] The case of the object mode switch at `0x00581DBC`: what it is for and whether a class test precedes it. The Assassin's skip is read at `0x00585FB1` for the chest only.
 - [L] How `elx` reaches a player; its file index and stat 71 have no writer named.
