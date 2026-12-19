@@ -910,6 +910,7 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-19 | `lane/s65p3` | 0065 P3 | spec-writer | 0 | 0 | 35 | — | — | — |
 | 2026-12-19 | `lane/s65p3` review | 0065 P3 | architect-review | 0 | 0 | 8 | — | accept with fixes | misread 1, stale cross-reference 3 |
 | 2026-12-19 | `lane/close70` | 0065, 0069, 0070 close | architect | 0 | 0 | 10 | — | accept | — |
+| 2026-12-19 | `lane/p73` | 0073 draft | architect-plan | 0 | 0 | 8 | — | approved (owner) | — |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
