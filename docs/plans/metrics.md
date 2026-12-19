@@ -913,6 +913,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-19 | `lane/p73` | 0073 draft | architect-plan | 0 | 0 | 8 | — | approved (owner) | — |
 | 2026-12-19 | `lane/a73p1` | 0073 P1 | archivist | 326 379 | 64 | 25 | — | — | — |
 | 2026-12-19 | `lane/a73p1` review | 0073 P1 | architect-review | 0 | 9 | 4 | — | accept with fixes (Tier A) | other 1 (cleanroom.py audit tool_calls support; reader lane per ADR-0027, outside Tier B audit count) |
+| 2026-12-19 | `lane/r61p1a` | 0061 P1.1 | reverser-static | 1 075 114 | 125 | 35 | — | — | — |
+| 2026-12-19 | `lane/r61p1a` check | 0061 P1.1 | architect-check | 0 | 8 | 7 | — | accept with fixes (Tier B) | 5: overclaim 5 (2nd Tier B after the n66sb audit) |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
