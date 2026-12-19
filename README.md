@@ -165,6 +165,8 @@ Open plans ([plans index](docs/plans/README.md)):
 - **[0061](docs/plans/0061-message-catalogue.md)** (`approved`): client–server message catalogue — every in-game
   message in both directions, its length, fields, handler or send condition (`net/messages`,
   [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)).
+- **[0073](docs/plans/0073-cleanroom-and-static-sweep.md)** (`approved`): clean-room DRLG zero-gap sweep, static doc
+  backlog items, and the final public export cut.
 
 Closed plans are in `docs/plans/done/`, listed in the [plans index](docs/plans/README.md).
 
