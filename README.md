@@ -56,8 +56,8 @@ Across the six areas sit two cross-cutting deliverables and an independent test 
 [quirks catalogue](docs/specs/quirks/README.md) (every trap a faithful reimplementation must keep, plus verdicts on
 community bug claims), the golden-trace [conformance](docs/specs/conformance/README.md) tests (observed and predicted
 worlds, drops, DRLG windows and simulation events tied field by field to spec steps), and the clean-room implementation test
-([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)), which scores fresh implementers working from the specs
-alone against those traces.
+([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)), where fresh implementers working from the specs alone
+score 0 different on the first pass across all four chain slices (seeds, drops, monster pools and DRLG).
 
 Out of scope: the network protocol below the in-game message layer (transport, compression, encryption, Battle.net,
 realm and the pre-game handshake; the in-game message layer itself is in scope under
