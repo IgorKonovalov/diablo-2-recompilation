@@ -165,17 +165,6 @@ Open plans ([plans index](docs/plans/README.md)):
 - **[0061](docs/plans/0061-message-catalogue.md)** (`approved`): client–server message catalogue — every in-game
   message in both directions, its length, fields, handler or send condition (`net/messages`,
   [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)).
-- **[0065](docs/plans/0065-harness-sweep-8.md)** (`in progress`): harness sweep 8 — the backlog's remaining live cases
-  on one and two clients (staging, the single- and two-client batches, and the spec re-tag are done; close review and
-  optional owner-play cases remain).
-- **[0069](docs/plans/0069-monster-ai-bestiary-tour.md)** (`approved`): monster AI bestiary tour — act-by-act live AI
-  catalogue decisions checked against the block models (automated tour and rev 8 logger done; optional owner-play cases
-  remain).
-- **[0070](docs/plans/0070-redacted-public-export.md)** (`in progress`): the redacted public export — allowlist,
-  redaction, schematic illustrations and scripted widgets, guarded by `tools/export_check.py`
-  ([ADR-0035](docs/adrs/0035-public-export-hosting.md),
-  [ADR-0036](docs/adrs/0036-schematic-illustrations-in-the-export.md),
-  [ADR-0037](docs/adrs/0037-scripted-widgets-in-the-export.md)).
 
 Closed plans are in `docs/plans/done/`, listed in the [plans index](docs/plans/README.md).
 

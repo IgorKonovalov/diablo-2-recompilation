@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
 resolution: "Tier A review: accept with fixes 2 (sparkle flag name; skill rule cites ADR-0035 and the dropped See link). Plan 0070 log 2026-11-17."
 ---
 

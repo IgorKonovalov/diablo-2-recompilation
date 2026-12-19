@@ -1,8 +1,6 @@
 # 0070 — The redacted public export: what leaves the machine, how it is redacted, and the check that guards it (ADR-0009, ADR-0035)
 
-> **Status:** in progress: Phase 1 done 2026-11-16; Phases 2 to 7 done 2026-11-17 (the first cut served at https://igorkonovalov.github.io/arpg-1-14d-notes/); Phase 9 done 2026-11-17 (the second cut: 46 reviewed specs; served 2026-11-17, Phase 10 done; Phase 11 in progress); re-cut 2026-11-16 for three later owner decisions (simplification,
-> schematic illustrations per ADR-0036, the cheapest residue option); approved (owner, 2026-11-16: "1 b / 2 keep / 3 github pages, similar to @../Ritmolux/ documentation /
-> 4 yes / 5 go as recommended"; the account: "My account, like Ritmolux"; hosting recorded in ADR-0035)
+> **Status:** done: closed 2026-12-19 by the owner; Cut 1 (Phases 1–7, 24 pages), Cut 2 (Phases 9–10, 46 reviewed specs) and Phase 11 batches 1–4 (rows 0 to 40: schematic kit, 26 schematic illustrations and 14 scripted widgets, plus the Nov 19 form-alignment fix) reviewed and served; later re-cuts run on owner request per maintenance cadence
 > **Created:** 2026-11-16
 > **Owner skill(s):** architect, archivist, spec-writer, human
 > **Related ADRs:** 0009-public-documentation-site, 0035-public-export-hosting, 0036-schematic-illustrations-in-the-export, 0034-local-documentation-site, 0012-human-wiki, 0031-constants-of-the-code-image, 0005-presentation-formats-tools-only, 0006-docs-gate
@@ -11,10 +9,10 @@
 
 **Question:** what can be put online, how is it redacted, and what stops a mistake from leaving the machine? On
 2026-11-16 the owner asked why we can't publish when fan sites publish similar material, and asked for this plan.
-[ADR-0009](../adrs/0009-public-documentation-site.md) already gives the answer's shape: a separate, heavily redacted
+[ADR-0009](../../adrs/0009-public-documentation-site.md) already gives the answer's shape: a separate, heavily redacted
 export, behind a mechanical publish check, published by the owner. ADR-0009 leaves three things to "the plan that
 builds the export": the redaction depth, the check, and the footer. This plan sets them. The owner approved it on
-2026-11-16. [ADR-0035](../adrs/0035-public-export-hosting.md) records the host: a separate repository under the
+2026-11-16. [ADR-0035](../../adrs/0035-public-export-hosting.md) records the host: a separate repository under the
 owner's GitHub account, an Astro Starlight site on GitHub Pages. When it is done:
 
 - an allowlist names every page the export holds;
@@ -23,7 +21,7 @@ owner's GitHub account, an Astro Starlight site on GitHub Pages. When it is done
 - the export repository's files (the Starlight project, the workflow, README, LICENSE) are prepared under
   `workspace/export-repo/`;
 - the cut carries the pages' Mermaid diagrams and their animations, drawn in a schematic mode with our own graphics
-  only ([ADR-0036](../adrs/0036-schematic-illustrations-in-the-export.md));
+  only ([ADR-0036](../../adrs/0036-schematic-illustrations-in-the-export.md));
 - the redactor may simplify: it drops a sentence, bullet, row or section it can't clean, and logs each drop;
 - `tools/export_check.py` is green on the cut and on those files, and its self-tests are a gate rule;
 - the architect has reviewed the cut at Tier A, and the owner has read it;
@@ -44,8 +42,8 @@ No agent publishes, uploads or pushes anything under this plan.
 - **The working repository stays public.** The owner decided on 2026-11-16: "working repo should stay public, I
   think risk is rather small". This plan takes that as settled. It does not reopen it. ADR-0009 § Negative recorded the
   same state. Its rule that the export carries **no tie to the repository** stands, relaxed by
-  [ADR-0035](../adrs/0035-public-export-hosting.md) for the owner's account and name only.
-- **The local site exists.** [ADR-0034](../adrs/0034-local-documentation-site.md) added `tools/site_build.py` (stdlib,
+  [ADR-0035](../../adrs/0035-public-export-hosting.md) for the owner's account and name only.
+- **The local site exists.** [ADR-0034](../../adrs/0034-local-documentation-site.md) added `tools/site_build.py` (stdlib,
   `python3 -I`, writes `workspace/site/`, no network request, Mermaid drawn at build time to inline SVG). It builds
   about 1 012 pages: the wiki, the specs, the glossary and every page they link. Its illustrations are game art. ADR-0034
   says ADR-0009's export carries none. Its footer ("Built locally from your own game files; not to be shared.") is for
@@ -89,7 +87,7 @@ redaction, the check and the phases.
 | # | Question | Answer |
 |---|---|---|
 | 6 | May the export simplify? | Yes. Owner, verbatim: "for public export simplifications are fine btw, but diagrams and animations are needed". The redactor may drop whole sentences, bullets, table rows or sections that fail the check. It logs every drop in its report. The spec residue batches (old Phase 8) are gone; the second cut's review reads what was dropped. |
-| 7 | How are the animations drawn? | "Schematic" (owner's choice). Our own graphics only: maze rooms as labelled boxes with doors and entry and exit marks, drops as item name cards coloured by quality. No tiles, no icons, no game palette. [ADR-0036](../adrs/0036-schematic-illustrations-in-the-export.md) records it. |
+| 7 | How are the animations drawn? | "Schematic" (owner's choice). Our own graphics only: maze rooms as labelled boxes with doors and entry and exit marks, drops as item name cards coloured by quality. No tiles, no icons, no game palette. [ADR-0036](../../adrs/0036-schematic-illustrations-in-the-export.md) records it. |
 | 8 | Phase 1's residue decision | Owner, verbatim: "yes go with cheapest option". No residue batch. X9 is narrowed to tool names; *emulation* and *emulated* pass as plain words, and *breakpoint* passes as a game term. X2 matches `run:` only in its id form. The simplifier drops what is left: the glossary's offsets, `sub_` names and ADR, plan and finding references, and the Battle.net lines of the characters page. |
 
 ## The design (approved 2026-11-16)
@@ -103,7 +101,7 @@ architect-owned). A page reaches the export only by being named. Three scopes we
 |---|---|---|
 | (a) | `docs/wiki/` (except `how-we-know.md`), `docs/glossary.md`, the export-only pages | Smallest. The wiki is already free of tags, anchors and addresses. The wiki's links into specs become plain text. |
 | (b) **chosen** | (a), then the reviewed specs under `docs/specs/<subsystem>/` | The deliverable itself. It needs the redactor and its simplifier. Cut (a) first; add (b) as a second cut once its check is green. |
-| (c) | (b), plus `docs/formats/` and the column-schema pages of `docs/tables/` | File formats are the strongest interoperability case. Table pages listing constants of the code image ([ADR-0031](../adrs/0031-constants-of-the-code-image.md): `PathDirTables`, `ActClockTables`) stay out. |
+| (c) | (b), plus `docs/formats/` and the column-schema pages of `docs/tables/` | File formats are the strongest interoperability case. Table pages listing constants of the code image ([ADR-0031](../../adrs/0031-constants-of-the-code-image.md): `PathDirTables`, `ActClockTables`) stay out. |
 
 **Excluded outright, in every scope:** `docs/findings/` (decompile-shaped listings), `re/` (the binary's symbol and
 struct map), `docs/plans/`, `docs/adrs/`, `docs/backlog/` and `docs/backlog.md`, `docs/sources.md` (other people's
@@ -587,7 +585,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   simplifications are fine btw, but diagrams and animations are needed". The redactor gains a simplifier that drops
   whole sentences, bullets, rows, blocks or sections failing the text rules and logs each drop; old Phase 8 (spec
   residue batches) is replaced, and Phase 9 reads the drops. (7) Animations: the owner chose "Schematic";
-  [ADR-0036](../adrs/0036-schematic-illustrations-in-the-export.md) (accepted) lets schematic illustrations, our own
+  [ADR-0036](../../adrs/0036-schematic-illustrations-in-the-export.md) (accepted) lets schematic illustrations, our own
   graphics only, enter the export, and amends ADR-0034 and ADR-0035. New Phase 2b (archivist) adds `--schematic` to
   `maze_anim.py` and `tc_anim.py`; the builder runs illustration blocks in that mode only; X8 and X11 allow exactly
   the marked, hash-listed files. (8) Phase 1's residue decision: "yes go with cheapest option". No residue batch. X9
@@ -620,7 +618,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   wiki's game-data title "Game data: tables, …" matches X2's `data:` as the rule is written; the front page's link
   text avoids it, but the wiki page's title will hit it in the cut (Phase 2 or 3 to decide: narrow X2's `data:` to the
   id form, or let the simplifier handle the title). Gate full green. Review request
-  [filed](../backlog/archive/2026-11-17-spec-writer-architect-review-0070-phase5-export-pages.md) (Tier A).
+  [filed](../../backlog/archive/2026-11-17-spec-writer-architect-review-0070-phase5-export-pages.md) (Tier A).
 - 2026-11-17 — **Phase 5 reviewed: accept with fixes (3)** (architect, Tier A, lane/x70p). All three pages read in
   full. Owner decisions, ADR-0035 (no owner name, no repository name, no path or id), ADR-0036 (schematic drawings,
   our colours, model-computed values, illustrative seeds) and the footer's statements hold; the six groups and 22 links
@@ -902,7 +900,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   multiplier is the rule itself, a reimplementation can't do without it, it holds no table content, and the specs and
   the randomness page already state it. *`0x6D6D80`*: the drop was the conservative reading; it is a computed checksum,
   now pinned. (a) *Anchors inside a unit*: rewrite, don't drop; written as a Phase 9 prerequisite above. (b) *GIF linked
-  vs embedded*: embed, with a rehype step in Phase 4's config; before Phase 6 ([entry](../backlog/archive/2026-11-17-architect-archivist-plan-0070-before-phase-6-neutral-marker-inline.md)).
+  vs embedded*: embed, with a rehype step in Phase 4's config; before Phase 6 ([entry](../../backlog/archive/2026-11-17-architect-archivist-plan-0070-before-phase-6-neutral-marker-inline.md)).
   (c) *`XL`*: accepted, and now also a check rule (fix 4). (d) *The 11 X6 tables*: second-cut matter; at Phase 9 each is
   named in the manifest with a reason (our own step or decision tables) or left out (a list of game-table rows). The
   link layout (`../../illustrations/…`, routes as directories) and the caption's added sentence are accepted. **First
@@ -911,18 +909,18 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   greps of the cut for tool names, method words, the working repository's name, the owner's paths, anchors and
   addresses: none, except below. **Readability (Phase 6 reads these):** the front page and randomness read whole. The
   glossary keeps every entry's sense but loses the core seed vocabulary the wiki links to (Map seed, Game seed, Item
-  seed and five more) and keeps a repository note in its preamble and five method-only entries; [entry](../backlog/archive/2026-11-17-architect-spec-writer-glossary-export-readiness-plan-0070.md)
+  seed and five more) and keeps a repository note in its preamble and five method-only entries; [entry](../../backlog/archive/2026-11-17-architect-spec-writer-glossary-export-readiness-plan-0070.md)
   to the spec-writer. monster-ai's *The first call* and *Past the first call* are about our method and no longer read
   whole after the drops ("So the 12 614 …" points at a dropped row; "They are exactly the decisions …" at a dropped
   sentence); Phase 6 decides between a spec-writer rewrite and a manifest directive that drops a named section. The two
   illustration pages read whole; their calc text names spec sections (`tc.md D`), acceptable. **A tie missed at the
   Phase 2 review:** the schematic marker `d2recon-schematic/1` is the working repository's project name, in every
   published illustration file, and `schematic.json` names our tools; renamed before Phase 6 (the archivist entry
-  above). Request [closed](../backlog/archive/2026-11-17-archivist-architect-review-plan-0070-phase-3-builder-redactor-simplifi.md).
+  above). Request [closed](../../backlog/archive/2026-11-17-archivist-architect-review-plan-0070-phase-3-builder-redactor-simplifi.md).
   Ledger: verdict accept with fixes, 6 fixes: misread 1 (the image range), overclaim 1 (the draw-shape claim),
   omission 3 (pins for the true range, `[L]` in the check, working-docs paths), other 1 (the offset parenthetical).
 - 2026-11-17 — **Glossary and monster-ai ready for the cut** (spec-writer, lane/x70g; Tier A review
-  [requested](../backlog/archive/2026-11-17-spec-writer-architect-review-x70g-glossary-monster-ai-export-readiness.md)). The
+  [requested](../../backlog/archive/2026-11-17-spec-writer-architect-review-x70g-glossary-monster-ai-export-readiness.md)). The
   glossary's 29 dropped entries (27 X1, 2 X3) now carry their offsets and addresses in trailing evidence-only
   parentheticals, so each definition stands alone and the working text keeps every offset; the preamble note left the
   body (its rule is in the spec-writer skill, step 6); the five method-only entries stay, since wiki pages in the cut
@@ -930,7 +928,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   dropped for the same word) reworded, and six link-only parentheticals on a line of their own joined to their
   sentence (each left a stray full stop). Cut into `workspace/export-x70g`: glossary 29 of 161 units dropped before, 0
   of 159 after; monster-ai 20 of 354 before, 0 after; `export_check` 0 failures. Entry
-  [closed](../backlog/archive/2026-11-17-architect-spec-writer-glossary-export-readiness-plan-0070.md).
+  [closed](../../backlog/archive/2026-11-17-architect-spec-writer-glossary-export-readiness-plan-0070.md).
 - 2026-11-17 — **Review of lane/x70g (architect, Tier A, Opus): accept with fixes 2.** The 29 reshaped glossary
   entries keep their sense and every offset (word diff read entry by entry; `NpcStoreCtl+0x08` and
   `QuestControl+0x18` match the vendors and quest-drops specs, `Unit+0xC4` bit 6 the dispatch spec); the monster-ai
@@ -943,7 +941,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   skill (that lane adds the glossary's terms), with a pointer to the export decision. Fixes: the Sparkle chest's flag
   named as the objects spec names it (sparkle flag, not super-chest flag); the skill's rule cites ADR-0035 and the
   manifest and says the *See* link drops too. Request
-  [closed](../backlog/archive/2026-11-17-spec-writer-architect-review-x70g-glossary-monster-ai-export-readiness.md).
+  [closed](../../backlog/archive/2026-11-17-spec-writer-architect-review-x70g-glossary-monster-ai-export-readiness.md).
   Ledger: verdict accept with fixes, 2 fixes: misread 1 (the flag's name), omission 1 (the skill rule's source and
   the *See* link).
 - **2026-11-17, archivist, lane/x70m (neutral marker, inline GIF; entry from the Phase 3 review).** (1) *Marker:*
@@ -967,7 +965,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   runs them. Result: first cut rebuilt (25 pages, 0 dropped), `export_check` 0 failures (326 X12 warnings), `--repo`
   0 failures, `grep -r d2recon workspace/export/site` empty, the three test files green.
 - **2026-11-17, architect, Tier B check of lane/x70m (Opus).** Verdict **accept with fixes (1)**. Every item of the
-  [entry](../backlog/archive/2026-11-17-architect-archivist-plan-0070-before-phase-6-neutral-marker-inline.md) is done:
+  [entry](../../backlog/archive/2026-11-17-architect-archivist-plan-0070-before-phase-6-neutral-marker-inline.md) is done:
   the marker `schematic-only/1` (keyword `schematic-only`) names no project, repository or person; `schematic.json` is
   `{"marker", "args", "files"}` and a `tool` key fails X11; the TC calc text no longer names `--mlvl`; the builder writes
   `![Animation: <id>](/illustrations/<id>/<gif>)` plus the relative step-through link. X8 passes an image only when its
@@ -984,7 +982,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   export_build 38/0, anim_schematic OK. **For the Phase 6 review:** the illustration calc text cites working spec
   files: `tc.md B1` style (ruled acceptable at the Phase 3 review) but also `spec drlg/maze.md G1` and
   `drlg/README.md`, which carry a directory and read as the repository paths ADR-0035 bars; rule there. Request
-  [closed](../backlog/archive/2026-11-17-archivist-architect-review-plan-0070-neutral-marker-and-inline-gif.md).
+  [closed](../../backlog/archive/2026-11-17-archivist-architect-review-plan-0070-neutral-marker-and-inline-gif.md).
   Ledger: verdict accept with fixes, 1 fix: omission 1 (the X4 skip's shape).
 - **2026-11-17, architect, Phase 6: the first cut's redaction review (Opus, Tier A, lane/x70r6).** Verdict **accept
   with fixes (8)**; Phase 6 done. **Cut:** 2026-11-17, `python3 -I tools/export_build.py` from `main` at 6519f8d3 plus
@@ -1387,7 +1385,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
     plan NNNN, `.py`/`.log`/`.claude`, `/home`, the repository name, `lane/`, Ghidra, harness, objdump, debugger,
     logger(s): 0; `r2` as a tool 0 (one "by r2:" found and fixed above); "emulator" 31 and "logged" 1007 (method words
     the plan keeps; not tool names).
-  - **Backlog:** [entry](../backlog/archive/2026-11-17-architect-spec-writer-plan-0070-cut-2-export-readiness.md) to the
+  - **Backlog:** [entry](../../backlog/archive/2026-11-17-architect-spec-writer-plan-0070-cut-2-export-readiness.md) to the
     spec-writer: the 19 left-out specs' export-facing wording, the residue sentences, monsters/special § D's two copied
     columns, the four wiki units (before Phase 10), collision's example.
   - **For the owner (Phase 10):** read the cut at `workspace/export/site/src/content/docs/` and `report.txt`; copy
@@ -1426,7 +1424,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   pre-rendered animations, 2 static pictures and 14 scripted widgets, in four batches; batch 1 is the kit, six new
   generators (the RNG steps, the seed tree, the quality ladder, the special-monster roll, the frame timeline, the
   server tick) and two new blocks on `tc_anim.py` and `maze_anim.py`, all under ADR-0036 with no new rule.
-  [ADR-0037](../adrs/0037-scripted-widgets-in-the-export.md) (proposed): a widget is a hand-written, self-contained
+  [ADR-0037](../../adrs/0037-scripted-widgets-in-the-export.md) (proposed): a widget is a hand-written, self-contained
   JavaScript module kept and tested in `tools/widgets/`, reading only a hand-written JSON of rules and at most 20
   `toy` or `page` rows, copied into the cut beside a fallback picture and loaded by one generic host step and a CSP
   `<meta>` in the export repository; a new check rule X13 and gate rule E21 (parity with the Python twin under node).
@@ -1523,7 +1521,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
     `fallback`) writes `site/public/widgets/<id>/` (`widget.js`, `widget.json`, `widget.list.json` with marker `widget-only/1` and the
     sha256 of each file, and `fallback.gif|png` copied from an illustration folder built earlier in the same cut), verifies
     the folder with X13 and removes it on failure, and puts in the page the fallback (picture, or table for `fallback: text`),
-    the caption plus the sentence "Computed by our model...", and one link line `[Try it ...](../../../../../../widgets/<id>/widget.js)`.
+    the caption plus the sentence "Computed by our model...", and one link line `[Try it ...](../../../../../widgets/<id>/widget.js)`.
     A block whose widget is missing, whose id repeats, whose fallback illustration is absent or whose folder fails X13 is a
     report line. The caption loop of `illustration_block` is now `caption_sentences` (shared). `export_publish.py`: `CUT_DIRS`
     gains `site/public/widgets` (test added).
@@ -1741,7 +1739,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   flowchart now say one call at the mode start on frame `T` walks the steps ahead and queues step k's events due on
   `T + k`, and the end due one frame after the last step (timing § E1), in place of "step k, on game frame T + k".
   **Local site:** `site_build.py` renders a `widget` fence as a plain code block (no break);
-  [backlog](../backlog/archive/2026-11-17-spec-writer-archivist-local-site-widget-block-fallback.md) to the archivist. **Cut:**
+  [backlog](../../backlog/archive/2026-11-17-spec-writer-archivist-local-site-widget-block-fallback.md) to the archivist. **Cut:**
   `export_build.py --out workspace/export-x11s`: 71 pages, 0 dropped, eleven illustration folders, the widget folder
   `site/public/widgets/rng-stepper/` (`widget.js`, `widget.json`, `widget.list.json`, `fallback.png`); no caption
   sentence of the new blocks dropped (the report's only wiki drops on these pages are two older X9 text sentences);
@@ -1774,7 +1772,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   review's browser run used a text fallback, so no picture fallback had been built under the base); the link check
   on `dist/` reported it. The base step now prefixes `/(illustrations|widgets)/` (in `workspace/export-repo/`, which
   the publish script copies), and `check_repo` fails X13 when the config lacks that step (`WIDGET_BASE_STEP`, a test
-  in `test_export_widgets.py`). **Filed:** [backlog](../backlog/archive/2026-11-17-architect-archivist-export-publish-astro-cache.md)
+  in `test_export_widgets.py`). **Filed:** [backlog](../../backlog/archive/2026-11-17-architect-archivist-export-publish-astro-cache.md)
   to the archivist: the Astro content cache (`node_modules/.astro/data-store.json`) kept the old HTML of an unchanged
   page after the config change until removed; `export_publish.py` should clear it (not blocking: the randomness page's
   text changed in this cut, so it re-renders).
@@ -2348,7 +2346,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   `.claude`, Ghidra, harness, objdump, debugger, the repository name, `/home`: 0; `run:` ids 0; image addresses 2,
   both the pinned flag values of save/d2s; `fn:`/`src:` 4, all code text (`src: boss`, `hitfn:`). Manifest and
   `reviewed-pages.txt` updated (2026-11-17). *Found for the builder* (backlog
-  [2026-11-17-architect-archivist-export-builder-code-span-and-anchor-column](../backlog/archive/2026-11-17-architect-archivist-export-builder-code-span-and-anchor-column.md)):
+  [2026-11-17-architect-archivist-export-builder-code-span-and-anchor-column](../../backlog/archive/2026-11-17-architect-archivist-export-builder-code-span-and-anchor-column.md)):
   an image-range value removed from inside a code span leaves a changed formula or seed in units the builder keeps,
   on published pages too (drlg/README and maze seed words, drlg/outdoor's four `[ + …]` reads, items/affixes and
   economy seed words, items/properties, monsters/stats `hp ≥` …); and an Inputs table whose cells are all `tbl:`
@@ -2414,12 +2412,12 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   16.7 % (60 828 of 364 886), fenced blocks kept 808 of 895 (the lane's 838). The highest page is unchanged
   (combat/to-hit 24.3 %). Against main 87b7df0f, 65 units of published spec pages newly drop: 27 prose units and rows
   and 38 pseudocode blocks. They are listed for the spec-writer, sorted into pin, reword and source fix, in backlog
-  [2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules](../backlog/archive/2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules.md);
+  [2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules](../../backlog/archive/2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules.md);
   the seed constant `0x53454953` of skills/missiles B1, which the parenthetical rule had removed, now fails X1 and
   needs a value entry there. Tests: export_build 194, export_check 191, widgets 274, publish 44, all green.
   `export_check … --repo workspace/export-repo/`: 0 failures, 1018 warnings. Gate green.
 - 2026-11-17, spec-writer, lane/x13r (65 units dropped by the code-span rules, backlog
-  [2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules](../backlog/archive/2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules.md)).
+  [2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules](../../backlog/archive/2026-11-17-architect-spec-writer-export-cut-units-dropped-by-code-span-rules.md)).
   Reword only: no claim, tag or anchor changed (the `[C]`/`[I]`/`[L]` counts of the 29 touched specs are unchanged, and
   no line count changed above a manifest `table` line). The review's list holds 70 DROP lines (the 68 the entry's text
   names, its count says 65, plus anim/timing N1 and data/calc G); measured on a cut of this branch against a cut
@@ -2512,7 +2510,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   lines"). Three source shapes the builder reads as broken, fixed where met: a parenthetical holding words beside its
   anchors ("3102 room creations", "row 44", "Phase 1": the words moved out, or "row N" and "Phase 1" into the link
   label), a table cell that opens with a `fn:sub_…` chain (its subject vanishes: names written before the anchors),
-  and a `[README.md](README.md)` label (now "the DRLG overview"). Domain masks the allowlist keeps out (its 2026-11-17
+  and a `[README.md](../README.md)` label (now "the DRLG overview"). Domain masks the allowlist keeps out (its 2026-11-17
   owner note) are written as shifts, exact and checked by hand: `0x3F0FF80` → `0x3F << 20 | 0x1FF << 7`, `0x3F0FF00`,
   `0x1E0FF00`, `0x1E00000`, `0x01E00100` (in a table cell `(0xF << 21) + 0x100`, no `|`), the theme fill values
   `0x12 << 16`, `0xA << 20`, `0x16 << 20` and `0x6 << 20` (the last, `0x600000`, lay in the image range and was cut
@@ -2544,7 +2542,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   covers the `0x`/hex-letter spellings only, not an all-digit bare value ("bare address of the code image" is not in
   `HEX_WHATS`): for the archivist, or the example writes that seed `0x`-prefixed. (5) monsters/special § D: the
   Weights and `xfer` columns are gone from the 32-row table; the paragraph above it points to
-  [MonUMod § Pick weights per difficulty](../tables/MonUMod.md#pick-weights-per-difficulty) and the table doc's
+  [MonUMod § Pick weights per difficulty](../../tables/MonUMod.md#pick-weights-per-difficulty) and the table doc's
   *Columns*, which hold every weight, `xfer`, `fPick`, `exclude1` and `enabled` the columns copied; the table now holds
   only our handler and draw readings and can be named. (7) drlg/collision's worked example: the active room is "the one at
   tiles (1032, 1024)", its near rooms and right neighbour are named by tile position, the `CB` line 8034 and the `SN`
@@ -2625,9 +2623,9 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   `.log`, `.claude`, Ghidra, harness, objdump, debugger, the repository name, `/home`, `workspace/`, `lane/`: 0; `run:`
   ids 1, items/inventory K1's sentence-initial `Run:` (published since x13a); image addresses 2, the pins of spawn and
   save/d2s; "architect" 2 (monsters/stats, combat/README, both published before). `reviewed-pages.txt`: the eight
-  added. *Backlog:* [archivist: export builder sub_ anchor cells and the run-id case](../backlog/archive/2026-11-17-architect-archivist-export-builder-sub-anchor-cells-and-run-case.md)
+  added. *Backlog:* [archivist: export builder sub_ anchor cells and the run-id case](../../backlog/archive/2026-11-17-architect-archivist-export-builder-sub-anchor-cells-and-run-case.md)
   (179 *Entry points* rows on published pages read `—` or bare arrows; X2's `run:` rule is case-sensitive);
-  [spec-writer: export cut residue after x13b](../backlog/archive/2026-11-17-architect-spec-writer-export-cut-residue-after-x13b.md)
+  [spec-writer: export cut residue after x13b](../../backlog/archive/2026-11-17-architect-spec-writer-export-cut-residue-after-x13b.md)
   (special's plan sentence, collision's log-line names, the published residue above, skills/missiles B1's constant).
   Gate green.
 - 2026-11-17, spec-writer, lane/x14s (export residue after x13b). Reword only: no claim, tag, anchor or count changed;
@@ -2747,7 +2745,7 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   the other's size is dropped, the step with the signs left, (0, 0) gives the `octant.zero` parameter 6), recomputed
   25 of 25 against `path_anim.DIR_OCTANT` by a new test check; no spec states that rule yet, so **row 31's block is held
   out of the cut** until spec-path/search § A2 does
-  ([backlog](../backlog/archive/2026-11-19-architect-spec-writer-path-dir-octant-rule.md)). (2) The wall parser now takes an
+  ([backlog](../../backlog/archive/2026-11-19-architect-spec-writer-path-dir-octant-rule.md)). (2) The wall parser now takes an
   optional sign and ASCII digits only, in the widget and the twin alike, with a fixture case of nine odd wall texts
   (`3.0`, `1e0`, `0x7`, `1_0`, three parts, spaces, signs). (3) Per-pass final state is acceptable: neither the caption
   nor the intro claims a step per expansion, and the candidate row's "watch the search" is met by the pass slider.
@@ -3232,3 +3230,4 @@ All five were answered on 2026-11-16; see *The owner's decisions*.
   page). Scratch builds and copies deleted. Gate green. Ledger: verdict accept with fixes, 2 (omission 2).
 - 2026-11-19 — **Phase 11 batch 4 served.** The owner pushed the export repository's `main` (cut commit 75c49ad: rows 32 to 40, four widgets and five illustrations); the Pages run passed and the calc and regen widget files are served. Every Phase 11 candidate row is now built.
 - 2026-11-19 — **Widget form alignment fixed** (owner's report from the live site): Starlight's content rule gives every element after a sibling a 1rem top margin, which pushed each widget's later fields and every `select` below its row. The site style now sets `margin-top: 0` on the form's fields and their children (export cut commit 2718a7a, style only). The browser runs of batches 3 and 4 checked mounting, overflow and output, not the alignment of controls in a row; a later browser run compares the tops of the controls in each row.
+- 2026-12-19 — **Plan closed** (architect, owner direction). Cuts 1 and 2 and all four Phase 11 batches (rows 0 to 40) are built, reviewed and served, meeting every phase's done-criteria; future re-cuts run on owner request under the maintenance cadence above. Plan status `done`.

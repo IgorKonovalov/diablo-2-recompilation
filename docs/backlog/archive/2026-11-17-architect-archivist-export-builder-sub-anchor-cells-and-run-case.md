@@ -4,7 +4,7 @@ to: archivist
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
   - ../../export/manifest.txt
 resolution: "Done in lane/x14a: a fn:sub_XXXXXXXX_Name anchor reads as its backticked Name when Name passes X1-X5, else removed whole; X2 and the builder's run: removal are case-insensitive; tests both ways. See plan 0070 log."
 ---

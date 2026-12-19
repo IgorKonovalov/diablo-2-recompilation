@@ -1,6 +1,6 @@
 # 0065 — Harness sweep 8: the backlog's live cases in one batch per slot plan
 
-> **Status:** in progress: Phase 0 (staging) accepted with fixes 2026-11-15 (`lane/n65p`, Tier A as the audit); Phase 1 (single-client batch and P12) accepted with fixes 2026-11-15 (`lane/n65h`, Tier A as the audit; P12 not separated, owner ruling (a)); Phase 2 next, when the owner starts it; MP28 (b), (c) postponed by the owner 2026-11-15 (owner play, not dropped); approved 2026-11-10 by the owner, as recommended: Phase 2 runs (the pairing with plan 0067 Phase 2 lapsed: 0067 closed first, see the log)
+> **Status:** done: closed 2026-12-19 by the owner; Phase 0 (`lane/n65p`), Phase 1 (`lane/n65h`, P12 not separated under owner ruling (a)), Phase 2 (`lane/n65i`, parts 1 and 2) and Phase 3 (`lane/s65p3`, Tier A review) accepted with fixes; pilot-blocked two-client cases (MP27, MP32, 0058b partied) and postponed MP28 (b), (c) routed to optional owner play
 > **Created:** 2026-11-10
 > **Owner skill(s):** reverser, spec-writer
 > **Related ADRs:** 0003-runtime-experiments, 0008-two-client-harness, 0010-forced-path-runs, 0013-forced-path-runs-cell-level, 0014-scope-game-simulation, 0023-review-tiers-and-gate-first-fixes, 0028-case-and-process-in-experiment-records, 0030-verdict-lanes-and-wiki-tier-a
@@ -27,14 +27,14 @@ why.
   | `2026-10-20-architect-reverser-plan-0044-p2-review-agent-stageable-shortfalls.md` | MP16, MP18, MP20, MP21, MP25's offensive auras, MP27, MP28 (b) and (c), MP30, MP31, MP32, the open-wounds pair; the shield flag for `combat.py --no-shield` | 2 |
 
 - **Staged already** (plan 0051 Phase 1a/1b): MP18, MP25 offensive, MP30, the open-wounds pair (recipes, pairs,
-  loggers, checks); MP31 and MP32 have predictions ([multiplayer/0002](../findings/multiplayer/0002-trade-and-party-gold.md) § 3)
+  loggers, checks); MP31 and MP32 have predictions ([multiplayer/0002](../../findings/multiplayer/0002-trade-and-party-gold.md) § 3)
   but no logger lines.
 - **Not taken:** the owner-play entries (0044 MP12–MP14 and MP17; the 0052 Uber forced cases). They stay the owner's.
   The scol corpse entry's parts 5 and 6 have no case to run.
 - **Runner:** sessions go through `tools/harness_runner.py`. If plan 0063 Phase 2b has landed, its stage gate applies.
   Several cases per process follow ADR-0028 (sharing opt-in, with a stated reason).
 - **Slots:** Phase 1 holds one slot, Phase 2 both. Phase 2 needs the port-4000 precondition re-read before its first
-  session ([multiplayer/0001 § 5](../findings/multiplayer/0001-cases.md)) and `tools/ufwcheck.sh` around each session.
+  session ([multiplayer/0001 § 5](../../findings/multiplayer/0001-cases.md)) and `tools/ufwcheck.sh` around each session.
 
 ## Phases
 
@@ -137,7 +137,7 @@ depend on the map seed; no sharing opt-in). Two-client cases run in Phase 2 from
 | 13 | MP27 (a), (b) | pairs MP27a, MP27b (plan 0044) | H takes waypoint 26 to level 101, opens a town portal, goes to town; the partied J clicks it | `two-quests.gdb` (`two-players.py` r6: new `PQF` 0x00584A19, `PQR` 0x00584A1E, the quest gate) | new `mp_check.py portalquest --expect refuse / pass` | quests/0002 § 2: the gate reads `QuestFlagEx` 21 of level 101; (a) J's word 21 bit 0 clear: result 0, refused; (b) set: passes |
 | 14 | MP28 (b), (c) | pair MP28 | — | — | — | **Shortfall** (below) |
 | 15 | MP30 | plan 0051 P1a: pair MP30 | unchanged | `two-quests.gdb` | `mp_check.py leave` | multiplayer/0001 § 2 |
-| 16 | MP31 | — | **met**: run:2026-11-10-trade case T1, 0 mismatches ([multiplayer/0003 § 13](../findings/multiplayer/0003-trade.md#13-phase-2-run-run2026-11-10-trade-lanen67h)); its counter cases are T3 and T5 there | `two-trade.gdb` | `trade_check.py` | no new session; Phase 2 cites the run when it annotates the 0044 entry |
+| 16 | MP31 | — | **met**: run:2026-11-10-trade case T1, 0 mismatches ([multiplayer/0003 § 13](../../findings/multiplayer/0003-trade.md#13-phase-2-run-run2026-11-10-trade-lanen67h)); its counter cases are T3 and T5 there | `two-trade.gdb` | `trade_check.py` | no new session; Phase 2 cites the run when it annotates the 0044 entry |
 | 17 | MP32 | new pairs "MP32" (new `mp-gold-join`: level 9, gold 0) and "MP32 full" (new `mp-gold-full`: gold 89 995 of 90 000) | H, partied with J alive in the level, picks up monster gold; counter cases J in town, J dead, not partied | new `two-gold.gdb` (`pilot.py`, `two-players.py`, new `two-gold.py`: `GP0`, `GPO`, `GS0`, `GSN`, `GC`, `GSF`, `GA`, `GPR`, `GPE`) | new `mp_check.py gold` | multiplayer/0002 § 3: J `+min(⌊A/2⌋, 10 000·L(J) − gold(J))`, H the rest plus J's overflow, clipped at H's cap; the counter cases: H alone. Separating: an odd `A` at n = 2, and an overflow (any pile of 12 or more on MP32 full) |
 | 18 | Open wounds on a player | plan 0051 P1a: pair "open wounds" | unchanged | `two-wounds.gdb` (now with `sh`) | `combat.py check`, `stats.py check`, `mp_check.py gates` | stats/0002 § 2, § 6 |
 | 19 | The shield flag for `combat.py --no-shield` | any two-client combat pair | rides rows 12 and 18 | `combat.py` gdb rev 10: `DRB` carries `sh`, `sub_0063C8F0_InvItemQuery(inventory, 0)` inside `UnitBlockChance` (0x0062279C) | `combat.py check` reads `sh` in place of `--no-shield` (a `--no-shield` on a defender with `sh` set is a mismatch) | MpPvpHost, MpPvpJoin, MpWoundJoin hold no shield: `sh` 0, block chance 0, as `--no-shield 1,2` gave on pvp-1; a defender with a shield takes the formula |
@@ -172,7 +172,7 @@ grid at every `MMC` point and counts, as the lead's case, a word with `c & 5 = 0
 word has `c & 5 = 1`; the verdict line names that count beside `separating`. Then `c2`, `p12`, `h2`, `h3`, `b8room`, `b8full`, `xs` as kept sessions; P12's verdict is
 its own record (Tier A).
 
-**Review request:** [Tier B](../backlog/archive/2026-11-15-reverser-architect-review-plan-0065-p0-staging.md).
+**Review request:** [Tier B](../../backlog/archive/2026-11-15-reverser-architect-review-plan-0065-p0-staging.md).
 
 ### 2026-11-15 — Phase 0 review (architect, Tier A as the audit of the fifth Tier B lane since `lane/n66d`, `lane/n65p`)
 
@@ -286,7 +286,7 @@ be 0 and so take the fresh branch; that is `[I]` until a run, and needs another 
 Resumed from the checkpoint above. Dev reruns (kept as `dev-2026-11-15-sweep8-smoke8` b8room and xs, `smoke9` b8full):
 b8room 12 boxes to page 0, b8full 12 to the ground, xs 5 separating, all 0 mismatches. Kept batch
 `run:2026-11-15-sweep8-single` (`c2 h2 h3 b8room b8full xs`, one fresh process each, 731 s, 6 kept at the first try, no
-death), record in [items/experiments](../findings/items/experiments.md#run2026-11-15-sweep8-single); kept logs
+death), record in [items/experiments](../../findings/items/experiments.md#run2026-11-15-sweep8-single); kept logs
 `workspace/logs/sweep8/2026-11-15-sweep8-single-s1-*`, checks and `manifest.sha256` (24 lines, passes) in
 `workspace/logs/n65h/`.
 
@@ -415,7 +415,7 @@ now checks both levels first.
 
 ### 2026-11-16 — Phase 2 (two-client batch), `lane/n65i` (reverser, slots 1 and 2), partial: checkpoint with a resume note
 
-Record [run:2026-11-15-sweep8-two-clients](../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients); checks and manifest
+Record [run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients); checks and manifest
 (77 lines) in `workspace/logs/n65i/`. Port-4000: the owner's 2026-11-10 listing plus the no-root baseline, `UFW-OK` before every launch.
 Both slots clean (saves restored, harness idle).
 
@@ -445,7 +445,7 @@ kept Act III log or add it to `--wp-at`). (5) MP32: a pile pickup, for example a
 by the host. The `pk` case wants a control (any monster kill in the same session). The Phase 3 re-tag may take what Phase 2
 raised now (MP25, MP21, open wounds); the owner decides whether the rest runs.
 
-**Review request:** [Tier B](../backlog/archive/2026-11-16-reverser-architect-review-plan-0065-p2-two-clients.md).
+**Review request:** [Tier B](../../backlog/archive/2026-11-16-reverser-architect-review-plan-0065-p2-two-clients.md).
 
 ### 2026-11-16 — Phase 2 part 2 (`lane/n65i`, slots 1 and 2): driver fixes and the new case's prediction, written before its first kept log
 
@@ -465,7 +465,7 @@ for both: the part-1 absence was the logger not armed. Separating by the line co
 
 ### 2026-11-16 — Phase 2 part 2 (`lane/n65i`, slots 1 and 2): results and resume note
 
-Record: [run:2026-11-15-sweep8-two-clients](../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients), *Part 2* block; manifest 137 lines. `UFW-OK`
+Record: [run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients), *Part 2* block; manifest 137 lines. `UFW-OK`
 before every launch and at the end; both slots idle, saves restored, no game, gdb or wait loop left. Mismatches in every check that had data: 0.
 
 | Row | Case | Result |
@@ -483,38 +483,38 @@ route as a list of clicks) and then `portal.sh` as written. MP32 needs gold drop
 monster the Rogue cannot reach first (a unique with a ranged attack, for example in the Burial Grounds) or a way back into the party
 after a hostile kill. The Phase 3 re-tag may take MP18, 0058a and the `pk` control now.
 
-**Review request:** the existing [Tier B](../backlog/archive/2026-11-16-reverser-architect-review-plan-0065-p2-two-clients.md), extended to part 2.
+**Review request:** the existing [Tier B](../../backlog/archive/2026-11-16-reverser-architect-review-plan-0065-p2-two-clients.md), extended to part 2.
 
 ### 2026-12-19 — Phase 3: spec re-tag (`lane/s65p3`, spec-writer)
 
-Carried the reviewed Phase 1 ([run:2026-11-15-sweep8-single](../findings/items/experiments.md#run2026-11-15-sweep8-single),
-[run:2026-11-15-sweep8-p12](../findings/items/experiments.md#run2026-11-15-sweep8-p12)) and Phase 2
-([run:2026-11-15-sweep8-two-clients](../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients)) raises,
-splits, observations and Open-question updates into 16 spec files, [docs/specs/README.md](../specs/README.md), 13 wiki
-pages and [README.md](../../README.md):
+Carried the reviewed Phase 1 ([run:2026-11-15-sweep8-single](../../findings/items/experiments.md#run2026-11-15-sweep8-single),
+[run:2026-11-15-sweep8-p12](../../findings/items/experiments.md#run2026-11-15-sweep8-p12)) and Phase 2
+([run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients)) raises,
+splits, observations and Open-question updates into 16 spec files, [docs/specs/README.md](../../specs/README.md), 13 wiki
+pages and [README.md](../../../README.md):
 
 | Spec | Front-matter `tags:` (`before → after`) | Changes |
 |---|---|---|
-| [skills/missiles](../specs/skills/missiles.md) | `{C: 125, I: 60, L: 6} → {C: 126, I: 62, L: 6}` | B1 `VelLev` separated live at level 1 on 3 `spike1` creations (2 112 vs 1 920) `[C]`, levels `> 1` `[I]` in play (`[C]` emulated); D3 & Open questions record `p12` (11 546 `MMC`, 156 over grid bit-0-only points `[C]`, not separating because `+0x7C ≠ 0` cached `PathMoveWithMark`'s `+0x54` `[I]`). |
-| [skills/README](../specs/skills/README.md) | `{C: 36, I: 22, L: 1} → {C: 37, I: 22, L: 1}` | § C splits Might's `0x10000` and Conviction's `0x8000` `SkillUnitFilter` raises `[C]` from `AURA_ApplyToTarget` `[I]`; Open questions scopes C2's `VelLev` to levels above 1 in play. |
-| [items/use](../specs/items/use.md) | `{C: 80, I: 45, L: 9} → {C: 86, I: 47, L: 7}` | Entry points (`0x61`), D3 flagged `0x26` hireling potion tests (`76, 81, 80` in order, `mp1` refused twice against `src:arreat-summit-potions`), D5 `0x61` passing tests, and F1f `h2` 4 separating potion blends plus 2 `manapot` frees at full mana `[C]`; no-pet `0x26`, client `0x0049356E` refusing `mp1` before `0x61`, and `CursorItemConsume` on `ItemUse = 0` `[I]`; H2 and H3 Open questions closed. |
-| [items/inventory](../specs/items/inventory.md) | `{C: 145, I: 58, L: 13} → {C: 147, I: 58, L: 12}` | F6 `BeltOverflow(null)` on death moving boxes `4..15` in box order to page 0 `(9,3)..(7,0)` when empty and to ground when full `[C]`; non-null body moves and `CorpseOverflowDrop` `[I]`; B8 Open question closed. |
-| [items/sockets-runewords](../specs/items/sockets-runewords.md) | `{C: 129, I: 85, L: 7} → {C: 130, I: 86, L: 7}` | B1 & Open questions record `mp18` open-trade rune-on-cap click (`0x19, 0x1F, 0x18`, no `0x28`) against `mp18c` control (`0x19, 0x28`, 1 insert) `[C]`; that a stock client never reaches `0x0054B6DB–0x0054B6F4` stays `[I]`. |
-| [player/creation](../specs/player/creation.md) | `{C: 140, I: 54, L: 1} → {C: 140, I: 55, L: 1}` | Constants, G0 and J4: 142 partied mercenary kills, 3 monster kills of a converted victim crediting the Paladin's `0x800` list, and 11 of 54 mercenary kills separating monster distance from credited-player distance `[C]`; converted killer, states 57 and 59, and `pk2` hostile player kill not reaching `0x0057E990` (with 2 monster-kill controls; stopping test untraced) `[I]`; `n = 1` far/dead credited-player payout stays `[C]` as the code's map. |
-| [player/party](../specs/player/party.md) | `{C: 51, I: 25, L: 3} → {C: 51, I: 25, L: 3}` | Constants, §§ A, C, D, Reimplementation note `n1` and Open questions mirror `player/creation` G0 and J4. |
-| [quirks/README](../specs/quirks/README.md) | `{C: 428, I: 119, L: 3} → {C: 428, I: 119, L: 3}` | `Q450` updated for the 11 of 54 live mercenary kills separating monster distance from credited-player distance (`quirks.py check`: 538 entries, 0 errors). |
-| [stats/states](../specs/stats/states.md) | `{C: 72, I: 48, L: 6} → {C: 73, I: 49, L: 6}` | E2 open wounds on a player (24 applications of state 62 for 200 frames, 1 857 ticks checked) and F3 Conviction's `0x8000` hostile aura filter (44 checks: 15 hostile pass, 16 neither and 13 partied refused) `[C]`; 256 floor and Holy Fire/Shock/Freeze player filter bits `[I]`; open-wounds Open question closed. |
-| [stats/README](../specs/stats/README.md) | `{C: 17, I: 3, L: 3} → {C: 17, I: 3, L: 3}` | Open questions narrowed for Conviction `0x8000` and open wounds on a player. |
-| [combat/delivery](../specs/combat/delivery.md) | `{C: 115, I: 42, L: 4} → {C: 115, I: 42, L: 4}` | Entry points, E2, E4 and Open questions updated for 24 open-wounds applications on a player (2 055 `combat.py` / 1 857 `stats.py` ticks) `[C]`. |
-| [combat/to-hit](../specs/combat/to-hit.md) | `{C: 67, I: 19, L: 3} → {C: 68, I: 20, L: 3}` | C2 records 28 `DRB` lines logging `sh = 0` from `InvItemQuery` on shieldless two-player defenders `[C]`; `sh ≠ 0` on a shield-holding two-player defender `[I]`. |
-| [combat/README](../specs/combat/README.md) | `{C: 75, I: 28, L: 5} → {C: 75, I: 28, L: 5}` | § D `player against player` row and Open questions updated for open wounds on a player `[C]` and shield-holding two-player defender `[I]` (5-file `combat` sum `C 371 / I 102 / L 20 → C 372 / I 103 / L 20`). |
-| [drlg/lifecycle](../specs/drlg/lifecycle.md) | `{C: 147, I: 52, L: 8} → {C: 148, I: 52, L: 8}` | §§ B, C and Open questions: two-client room `+0x78` in `{0, 1, 2}` across 5 996 `RP` rows, 12 shared rooms kept while one client stayed, 6 shared rooms freed after both left, and 14 activations across both clients `[C]`; `> 2` clients, `+0x48` pointer order and `DrlgRefAdd` per-distance counts across clients `[I]`. |
-| [monsters/spawn](../specs/monsters/spawn.md) | `{C: 138, I: 46, L: 5} → {C: 138, I: 46, L: 4}` | § I adds two-client TCP/IP room population (`rooms`, 1 047 `monspawn.py check` checks, 197 collision checks, 0 mismatches, no player term) `[C]`; multiplayer Open question closed. |
-| [quests/progression](../specs/quests/progression.md) | `{C: 231, I: 272, L: 6} → {C: 231, I: 273, L: 6}` | Entry points and § B1 `e9`/`e10`: two-client leave holding `bks` ran e9 (`0x00592C80` on quest object 4) before e10 (`QL0 → QE9 → QE10 → QL1`, leaver only) `[C]`; multiple quest items in one leave, the block's `+0x0C`, and quest 4's `0x00592C80` count drop past early returns `[I]`. |
+| [skills/missiles](../../specs/skills/missiles.md) | `{C: 125, I: 60, L: 6} → {C: 126, I: 62, L: 6}` | B1 `VelLev` separated live at level 1 on 3 `spike1` creations (2 112 vs 1 920) `[C]`, levels `> 1` `[I]` in play (`[C]` emulated); D3 & Open questions record `p12` (11 546 `MMC`, 156 over grid bit-0-only points `[C]`, not separating because `+0x7C ≠ 0` cached `PathMoveWithMark`'s `+0x54` `[I]`). |
+| [skills/README](../../specs/skills/README.md) | `{C: 36, I: 22, L: 1} → {C: 37, I: 22, L: 1}` | § C splits Might's `0x10000` and Conviction's `0x8000` `SkillUnitFilter` raises `[C]` from `AURA_ApplyToTarget` `[I]`; Open questions scopes C2's `VelLev` to levels above 1 in play. |
+| [items/use](../../specs/items/use.md) | `{C: 80, I: 45, L: 9} → {C: 86, I: 47, L: 7}` | Entry points (`0x61`), D3 flagged `0x26` hireling potion tests (`76, 81, 80` in order, `mp1` refused twice against `src:arreat-summit-potions`), D5 `0x61` passing tests, and F1f `h2` 4 separating potion blends plus 2 `manapot` frees at full mana `[C]`; no-pet `0x26`, client `0x0049356E` refusing `mp1` before `0x61`, and `CursorItemConsume` on `ItemUse = 0` `[I]`; H2 and H3 Open questions closed. |
+| [items/inventory](../../specs/items/inventory.md) | `{C: 145, I: 58, L: 13} → {C: 147, I: 58, L: 12}` | F6 `BeltOverflow(null)` on death moving boxes `4..15` in box order to page 0 `(9,3)..(7,0)` when empty and to ground when full `[C]`; non-null body moves and `CorpseOverflowDrop` `[I]`; B8 Open question closed. |
+| [items/sockets-runewords](../../specs/items/sockets-runewords.md) | `{C: 129, I: 85, L: 7} → {C: 130, I: 86, L: 7}` | B1 & Open questions record `mp18` open-trade rune-on-cap click (`0x19, 0x1F, 0x18`, no `0x28`) against `mp18c` control (`0x19, 0x28`, 1 insert) `[C]`; that a stock client never reaches `0x0054B6DB–0x0054B6F4` stays `[I]`. |
+| [player/creation](../../specs/player/creation.md) | `{C: 140, I: 54, L: 1} → {C: 140, I: 55, L: 1}` | Constants, G0 and J4: 142 partied mercenary kills, 3 monster kills of a converted victim crediting the Paladin's `0x800` list, and 11 of 54 mercenary kills separating monster distance from credited-player distance `[C]`; converted killer, states 57 and 59, and `pk2` hostile player kill not reaching `0x0057E990` (with 2 monster-kill controls; stopping test untraced) `[I]`; `n = 1` far/dead credited-player payout stays `[C]` as the code's map. |
+| [player/party](../../specs/player/party.md) | `{C: 51, I: 25, L: 3} → {C: 51, I: 25, L: 3}` | Constants, §§ A, C, D, Reimplementation note `n1` and Open questions mirror `player/creation` G0 and J4. |
+| [quirks/README](../../specs/quirks/README.md) | `{C: 428, I: 119, L: 3} → {C: 428, I: 119, L: 3}` | `Q450` updated for the 11 of 54 live mercenary kills separating monster distance from credited-player distance (`quirks.py check`: 538 entries, 0 errors). |
+| [stats/states](../../specs/stats/states.md) | `{C: 72, I: 48, L: 6} → {C: 73, I: 49, L: 6}` | E2 open wounds on a player (24 applications of state 62 for 200 frames, 1 857 ticks checked) and F3 Conviction's `0x8000` hostile aura filter (44 checks: 15 hostile pass, 16 neither and 13 partied refused) `[C]`; 256 floor and Holy Fire/Shock/Freeze player filter bits `[I]`; open-wounds Open question closed. |
+| [stats/README](../../specs/stats/README.md) | `{C: 17, I: 3, L: 3} → {C: 17, I: 3, L: 3}` | Open questions narrowed for Conviction `0x8000` and open wounds on a player. |
+| [combat/delivery](../../specs/combat/delivery.md) | `{C: 115, I: 42, L: 4} → {C: 115, I: 42, L: 4}` | Entry points, E2, E4 and Open questions updated for 24 open-wounds applications on a player (2 055 `combat.py` / 1 857 `stats.py` ticks) `[C]`. |
+| [combat/to-hit](../../specs/combat/to-hit.md) | `{C: 67, I: 19, L: 3} → {C: 68, I: 20, L: 3}` | C2 records 28 `DRB` lines logging `sh = 0` from `InvItemQuery` on shieldless two-player defenders `[C]`; `sh ≠ 0` on a shield-holding two-player defender `[I]`. |
+| [combat/README](../../specs/combat/README.md) | `{C: 75, I: 28, L: 5} → {C: 75, I: 28, L: 5}` | § D `player against player` row and Open questions updated for open wounds on a player `[C]` and shield-holding two-player defender `[I]` (5-file `combat` sum `C 371 / I 102 / L 20 → C 372 / I 103 / L 20`). |
+| [drlg/lifecycle](../../specs/drlg/lifecycle.md) | `{C: 147, I: 52, L: 8} → {C: 148, I: 52, L: 8}` | §§ B, C and Open questions: two-client room `+0x78` in `{0, 1, 2}` across 5 996 `RP` rows, 12 shared rooms kept while one client stayed, 6 shared rooms freed after both left, and 14 activations across both clients `[C]`; `> 2` clients, `+0x48` pointer order and `DrlgRefAdd` per-distance counts across clients `[I]`. |
+| [monsters/spawn](../../specs/monsters/spawn.md) | `{C: 138, I: 46, L: 5} → {C: 138, I: 46, L: 4}` | § I adds two-client TCP/IP room population (`rooms`, 1 047 `monspawn.py check` checks, 197 collision checks, 0 mismatches, no player term) `[C]`; multiplayer Open question closed. |
+| [quests/progression](../../specs/quests/progression.md) | `{C: 231, I: 272, L: 6} → {C: 231, I: 273, L: 6}` | Entry points and § B1 `e9`/`e10`: two-client leave holding `bks` ran e9 (`0x00592C80` on quest object 4) before e10 (`QL0 → QE9 → QE10 → QL1`, leaver only) `[C]`; multiple quest items in one leave, the block's `+0x0C`, and quest 4's `0x00592C80` count drop past early returns `[I]`. |
 
-Unreached and postponed cases (`MP27`, `MP32`, `0058b` partied dead killer, `MP28 (b)/(c)` hostility withdrawal) stay `[I]`; `MP31` was already covered in [items/trade](../specs/items/trade.md) (`run:2026-11-10-trade`) and no other spec listed it as unrun.
+Unreached and postponed cases (`MP27`, `MP32`, `0058b` partied dead killer, `MP28 (b)/(c)` hostility withdrawal) stay `[I]`; `MP31` was already covered in [items/trade](../../specs/items/trade.md) (`run:2026-11-10-trade`) and no other spec listed it as unrun.
 
-**Wiki & index updates (`based_on:` bumped to `2026-12-19`, W4 0 warnings, `export_check.check_text` clean):** prose and `based_on:` updated in [quirks](../wiki/quirks.md) (replaced the party-share distance example with the one-member party payout rule), [characters](../wiki/characters.md), [inventory](../wiki/inventory.md), [skills](../wiki/skills.md), [stats-and-states](../wiki/stats-and-states.md), [combat](../wiki/combat.md), [levels](../wiki/levels.md), [monsters](../wiki/monsters.md), [quests](../wiki/quests.md) and [items-other-paths](../wiki/items-other-paths.md); `based_on:` bumped on [objects](../wiki/objects.md), [saves](../wiki/saves.md) and [seed-to-world](../wiki/seed-to-world.md); `Date` cells updated in [README.md](../../README.md).
+**Wiki & index updates (`based_on:` bumped to `2026-12-19`, W4 0 warnings, `export_check.check_text` clean):** prose and `based_on:` updated in [quirks](../../wiki/quirks.md) (replaced the party-share distance example with the one-member party payout rule), [characters](../../wiki/characters.md), [inventory](../../wiki/inventory.md), [skills](../../wiki/skills.md), [stats-and-states](../../wiki/stats-and-states.md), [combat](../../wiki/combat.md), [levels](../../wiki/levels.md), [monsters](../../wiki/monsters.md), [quests](../../wiki/quests.md) and [items-other-paths](../../wiki/items-other-paths.md); `based_on:` bumped on [objects](../../wiki/objects.md), [saves](../../wiki/saves.md) and [seed-to-world](../../wiki/seed-to-world.md); `Date` cells updated in [README.md](../../../README.md).
 
 **Verification:** `python3 -I tools/quirks.py check` (`0 errors`) and `python3 -I tools/gate.py --full` (fast and full tiers **GREEN**, `0 errors`, `W4` 0 warnings, `W1` unchanged at 70 warnings).
 
@@ -527,3 +527,4 @@ Unreached and postponed cases (`MP27`, `MP32`, `0058b` partied dead killer, `MP2
   2. *Stale cross-reference:* `docs/specs/items/use.md` F1c and Open questions still listed `hp5` as unrun and did not record `h2`'s 10 kind-3 uses (`workspace/logs/n65h/checks/inv.txt`: `hp5` fresh-list use, `hp2` and `mp4` each hitting the doubled branch once, `mp1` 6 of 6 undoubled across both runs); updated F1c and Open questions.
   3. *Stale cross-reference:* `docs/wiki/inventory.md` ("The doubling by potion" and "What is not known yet") still said no mana potion's doubled branch had been seen in a game and listed the super/greater health potion as unrun; updated for `h2`'s `mp4` doubling and `hp4`/`hp5` uses.
   4. *Stale cross-reference:* `docs/specs/README.md` `items/use` row updated to note `h2`'s 10 uses (`mp4` doubled, `mp1`'s own doubled branch unobserved across 6 uses).
+- **Close (2026-12-19, owner direction).** Phases 0 to 3 accepted; the remaining pilot-blocked two-client cases (`MP27`, `MP32`, `0058b` partied) and postponed `MP28 (b), (c)` are consolidated in the optional owner-play entry (`2026-12-19-architect-human-plans-0065-0069-optional-owner-play-sessions.md`), and the 0044 and 0058 reverser entries are closed as moved there. Plan status `done`.

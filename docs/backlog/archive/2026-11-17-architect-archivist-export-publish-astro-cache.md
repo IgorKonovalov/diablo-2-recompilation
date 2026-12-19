@@ -4,7 +4,7 @@ to: archivist
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md#implementation-log
+  - ../../plans/done/0070-redacted-public-export.md#implementation-log
 resolution: "tools/export_publish.py now removes site/node_modules/.astro and site/.astro before the site build (step 7 says what it removed; a run with --skip-site-build leaves them), tested in tools/test_export_publish.py (both directories gone when npm run build starts, the rest of node_modules kept) [tools/export_publish.py](../../../tools/export_publish.py)"
 ---
 

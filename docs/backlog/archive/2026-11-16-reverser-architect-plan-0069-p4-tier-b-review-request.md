@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-16
 status: done
 context:
-  - ../../plans/0069-monster-ai-bestiary-tour.md
+  - ../../plans/done/0069-monster-ai-bestiary-tour.md
   - ../../findings/ai/experiments.md
   - ../../plans/0066-inventory/monsters-ai-catalogue.md
 resolution: "Tier A audit 2026-11-16: accept with fixes (8); no reject-grade miss; 7 rows a-run -> b in new deferred batch H1r; merged into main."

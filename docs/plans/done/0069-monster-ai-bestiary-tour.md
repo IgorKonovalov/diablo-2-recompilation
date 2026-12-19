@@ -1,6 +1,6 @@
 # 0069 — Monster AI bestiary tour: the catalogue's harness rows of plan 0066
 
-> **Status:** approved (2026-11-10, by the owner, as recommended: question 1 (a), question 2 (a)); Phase 1a done (`lane/n69a`, Tier B check: accept with fixes, 3; merged); Phase 1b done (`lane/n69b`, 29 of 29 entries modelled; Tier B check: accept, 0 fixes; merged); Phase 1c done pending merge (`lane/n69c`, 2026-11-15; 31 of 31 entries and the notes row modelled; Tier B check: accept with fixes, 3); Phase 2 done (`lane/n69d`, 2026-11-15; 12 Act I cases kept, 0 mismatches; Tier B check: accept with fixes, 1; merged); Phase 3a done (`lane/n69e`, 2026-11-16; 17 Act II and III cases kept, 0 mismatches; Tier B check: accept with fixes, 1; merged); Phase 3b done (`lane/n69f`, 2026-11-16; 17 Act IV, Act V and Nightmare cases kept, 1 contradiction candidate: R118; Tier B check: accept with fixes, 3; merged); Phase 4 done (`lane/n69g`, 2026-11-16; 211 rows settled: 22 raised, 41 raised in part, 148 kept `[I]`; Tier A review, the audit sample: accept with fixes, 8; 7 kept rows moved to H1r at the review)
+> **Status:** done: closed 2026-12-19 by the owner where it stands; Phases 1a–1c, 2, 3a, 3b and 4 accepted (211 rows settled and re-tagged into `monsters/ai/catalogue` by plan 0066 Phase 3), logger rev 8 (`lane/n69h`) and two-client dry run (`lane/n69dry`) merged, optional staged owner-play sessions (`C1`–`A2`, `M1`–`M3`) tracked in the backlog
 > **Created:** 2026-11-10
 > **Owner skill(s):** reverser (every phase; the re-tag is plan 0066 Phase 3's, spec-writer)
 > **Related ADRs:** 0003-runtime-experiments, 0004-boundary-oracles-in-reproduction, 0021-observed-boundaries-in-emulation, 0023-review-tiers-and-gate-first-fixes, 0028-case-and-process-in-experiment-records
@@ -13,7 +13,7 @@ monster classes, act by act, and checks them with the S1b block-model checker. W
 The owner chose this route (plan 0066, question 3 (c)). When the plan is done:
 
 - every one of the batches' 237 statements is raised, raised in part, or kept `[I]` with its reason in
-  [`0066-inventory/monsters-ai-catalogue.md`](0066-inventory/monsters-ai-catalogue.md);
+  [`0066-inventory/monsters-ai-catalogue.md`](../0066-inventory/monsters-ai-catalogue.md);
 - the AI run records hold the tour's cases;
 - plan 0066 Phase 3 has a ready list of line numbers to re-tag.
 
@@ -44,7 +44,7 @@ The owner chose this route (plan 0066, question 3 (c)). When the plan is done:
   - **H1h:** rows whose decisions fork on a word the rev 6 logger does not log, which is class (b). They need a
     logger rev 7.
 - **The checker.** S1b built `tools/ai_model_check.py` (`f2373e64`; addendum *plan 0066 batch S1b* under
-  run:2026-11-04-ai-r5 in [findings/ai/experiments.md](../findings/ai/experiments.md)):
+  run:2026-11-04-ai-r5 in [findings/ai/experiments.md](../../findings/ai/experiments.md)):
   - one model per catalogue entry, transcribed from the spec block;
   - the logged boundary returns as ADR-0004 oracles;
   - a call-by-call comparison, then the flip, `le`, `lecmp` and `d0` controls;
@@ -286,7 +286,7 @@ both 1b and 1c. Phase 3 needs 2 and the models of its acts.
 - **Outputs:**
   - `tools/gdb/ai.py` rev 7, with `tools/ai.py` and `tools/test_ai.py`;
   - `ai_model_check.py` reading the rev 7 words, with a synthetic test per word in `tools/test_ai_model_check.py`;
-  - **run:<date>-ai-tour-1** in [findings/ai/experiments.md](../findings/ai/experiments.md). It records the
+  - **run:<date>-ai-tour-1** in [findings/ai/experiments.md](../../findings/ai/experiments.md). It records the
     predictions, committed before the first kept log (decisions expected per entry from the chosen pools), the case
     list with process and position (ADR-0028 item 1), the separation lines, and `manifest.sha256`;
   - the checker's outputs over the new logs.
@@ -323,7 +323,7 @@ both 1b and 1c. Phase 3 needs 2 and the models of its acts.
   - an addendum to run:<date>-ai-tour-3 with the check over all tour logs (`--logs`) and its manifest;
   - the inventory rows of H1a to H1d, H1g and H1h, each one raised, raised in part (with the half that stays), or kept
     `[I]` with its reason;
-  - § 1, § 3 and § 4 of [the inventory README](0066-inventory/README.md), with the batch statuses;
+  - § 1, § 3 and § 4 of [the inventory README](../0066-inventory/README.md), with the batch statuses;
   - a **ready list** for plan 0066 Phase 3 (catalogue line numbers at a pinned commit), in this plan's log and in
     plan 0066's.
 - **Done when:**
@@ -1018,7 +1018,7 @@ all seed 7159, fresh), `words-ckpt.txt` (`tools/ai_tour_words.py`), `model-check
 
 Resumed from the checkpoint 1 note at its case boundary; slot 2 only, `--fresh`, `MemoryMax=4G` per launch, saves restored
 (`saves.py --slot 2 restore n69d`), slot 2 holds no process. Record: `run:2026-11-15-ai-tour-1` and its Results section in
-[experiments.md](../findings/ai/experiments.md); kept outputs `workspace/logs/n69d/manifest.sha256` (63 lines).
+[experiments.md](../../findings/ai/experiments.md); kept outputs `workspace/logs/n69d/manifest.sha256` (63 lines).
 
 - **Done:** the 8 remaining Act I cases (`t-a1-darkwood`, `t-a1-marsh`, `t-a1-barracks`, `t-a1-catacombs`, `t-h1h-a1-stony`,
   `t-h1h-a3-flayer-p8`, `t-h1h-s-barb-flayer`, `t-h1h-s-necro-curse`) and the regression case `a2-oasis` (seed 5201) are kept,
@@ -1041,7 +1041,7 @@ Resumed from the checkpoint 1 note at its case boundary; slot 2 only, `--fresh`,
 
 Branched from `main` `34271870`; slot 2 only, `--fresh`, launches under `MemoryMax=4G`, saves restored
 (`saves.py --slot 2 restore n69e`), slot 2 holds no process and no aside. Record: `run:2026-11-16-ai-tour-2` and its Results section in
-[experiments.md](../findings/ai/experiments.md); kept outputs `workspace/logs/n69e/manifest.sha256` (86 lines, passes from that
+[experiments.md](../../findings/ai/experiments.md); kept outputs `workspace/logs/n69e/manifest.sha256` (86 lines, passes from that
 directory). Predictions committed at `c29d96cc` before the first kept log.
 
 - **Model prerequisites:** R68 needs no model change: `ai_resume.top_level` already drops the calls logged between a pending
@@ -1076,7 +1076,7 @@ directory). Predictions committed at `c29d96cc` before the first kept log.
 
 Branched from `main` `0f81e160`; slot 2 only, `--fresh`, launches under `MemoryMax=4G`, saves restored (`saves.py --slot 2 restore n69f`
 done by the runner after each batch), slot 2 holds no process and no aside. Record: `run:2026-11-16-ai-tour-3` and its Results section in
-[experiments.md](../findings/ai/experiments.md); kept outputs `workspace/logs/n69f/manifest.sha256` (84 lines, passes from that directory).
+[experiments.md](../../findings/ai/experiments.md); kept outputs `workspace/logs/n69f/manifest.sha256` (84 lines, passes from that directory).
 Predictions committed at `13c02e50` before the first kept log. Three batches by seed: Act IV `2026-11-16-ai-tour-3` (7055, 5 cases), Act V
 `-3b` (6908, 10), Nightmare `-3c` (6927, 2).
 
@@ -1107,7 +1107,7 @@ Predictions committed at `13c02e50` before the first kept log. Three batches by 
 ### 2026-11-16 — Phase 4: the 211 rows settled (reverser, `lane/n69g`)
 
 Static; no slot, no game, no Ghidra. Branched from `main` `21905e83` (Phase 3b and its Tier B check merged). Record: the addendum
-*plan 0069 Phase 4, the settle* under run:2026-11-16-ai-tour-3 in [experiments.md](../findings/ai/experiments.md); kept outputs in
+*plan 0069 Phase 4, the settle* under run:2026-11-16-ai-tour-3 in [experiments.md](../../findings/ai/experiments.md); kept outputs in
 `workspace/logs/n69g/` (`manifest.sha256`, 105 lines: 21 outputs and the 84 logs as `../ai/…`, passes from that directory). Tools:
 `tools/ai_tour_settle.py` (new: `entries`, `runs`, `h1`, `inits`, `tally`, `ready`) and `tools/test_ai_tour_settle.py` (5 tests OK);
 `ai_model_check.py` revision 6, `ai_resume_flip.py` and `ai_resume.py` unchanged.
@@ -1277,3 +1277,7 @@ Branched from `main` `0df309d6`; slot 2 only for the dev smokes (slot 1 was anot
 ### 2026-11-16 — Review of logger rev 8 (architect, Tier A audit of `lane/n69h`)
 
 Verdict: **accept with fixes (5)**. Merged `main` first (clean). The R118 reading holds (ruling on the backlog entry `…p3b-r118-step-1-draw-contradiction`, which stays open for a kept rev 8 run). The eight rev 8 sites match the image (r2 on the pinned `game.exe`: `call 0x00625760` at 0x005E1E2F and 0x005E2157, the compares `cmp [ebp-0xC], eax` 0x005E1E45 and `cmp [ebp-8], eax` 0x005E216D after `movsx eax, word [reg+edx*2+0x68]`, `call 0x005DD2D0` at 0x005E2816, 0x005E29AF, 0x005E2A50, `mov eax,[eax+0x10]` then `mov [ebp-0x10], eax` at 0x005F8FD3 (the slot R56's tests 12 and 14 both read, 0x005F90EA), `call DRLG_ActFromLevelId` then `cmp al, 2` at 0x005F6F21, `call QUESTRECORD_GetState` (push 0x15) then `test eax, eax` at 0x005F6F40); the checker reads each with its rev 7 fork. Re-run: the AI test suite OK (test_ai 25, test_ai_model_check 100, test_ai_resume 26, test_ai_tour 9, h1, sessions 21, survey 8, tour_settle), `regress` byte-identical (32 entries, 38 logs), the 84-log check byte-identical to n69g's `model-check-all84.txt`; the manifest passes. The smokes are cited as dev only. Fixes: (1, 2) findings: experiments.md's tour-3 R118 bullet and its `LOGERR` lead, and ai/0010 § 2.3's open line, annotated with the rev 7 word fault (reverser review-fixes rule 20: the lane annotated only the backlog entry and the plan); (3) inventory rows 347 to 349 annotated; (4) `tools/ai_model_check.py` `m_r118`/`m_r119` docstrings said the rev 7 word was EAX; (5) owner plan (`workspace/logs/n69h/owner-sessions.md`, manifest line updated): the M stop line's tool paths, the slot 0 aside note, the unverified routes listed, and a seven-step dry-run checklist for M1 to M3.
+
+### 2026-12-19 — Plan closed where it stands (architect, owner direction)
+
+Phases 1a–1c, 2, 3a, 3b and 4 are merged and were re-tagged into `monsters/ai/catalogue` at plan 0066 Phase 3 (`lane/n66ai2`); AI logger rev 8 (`lane/n69h`) and the two-client late-attach dry run (`lane/n69dry`) are merged. The staged owner-play sessions (`workspace/logs/n69h/owner-sessions.md`: `C1`–`A2` solo under rev 8 and `M1`–`M3` two-client) stay available as optional owner play in `docs/backlog/2026-12-19-architect-human-plans-0065-0069-optional-owner-play-sessions.md`; rows 347 and 348 (`R118`) and unreached `R119`/`R128` stay `[I]`. Plan status `done`.

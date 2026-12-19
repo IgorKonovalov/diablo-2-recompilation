@@ -5,7 +5,7 @@
 > the gate rule that needs node; with [ADR-0038](0038-one-command-publish-of-the-export.md) the publish script copies
 > the export repository's files, so the owner applies nothing by hand)
 > **Date:** 2026-11-17
-> **Related plan(s):** [0070-redacted-public-export](../plans/0070-redacted-public-export.md) (Phase 11)
+> **Related plan(s):** [0070-redacted-public-export](../plans/done/0070-redacted-public-export.md) (Phase 11)
 
 ## Context
 

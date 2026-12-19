@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-15
 status: done
 context:
-  - ../../plans/0069-monster-ai-bestiary-tour.md#implementation-log
+  - ../../plans/done/0069-monster-ai-bestiary-tour.md#implementation-log
 resolution: "Tier B check 2026-11-15: accept with fixes (3, e2a4dd86); merged into main."
 ---
 

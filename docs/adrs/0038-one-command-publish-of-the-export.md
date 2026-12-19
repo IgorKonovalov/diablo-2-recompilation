@@ -4,7 +4,7 @@
 > as done in" the owner's other project; offered a local command, CI in this repository, or a git hook, the owner
 > chose "One local command")
 > **Date:** 2026-11-17
-> **Related plan(s):** [0070-redacted-public-export](../plans/0070-redacted-public-export.md)
+> **Related plan(s):** [0070-redacted-public-export](../plans/done/0070-redacted-public-export.md)
 
 ## Context
 

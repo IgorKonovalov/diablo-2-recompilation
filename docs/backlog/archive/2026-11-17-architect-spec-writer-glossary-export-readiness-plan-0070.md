@@ -4,7 +4,7 @@ to: spec-writer
 date: 2026-11-17
 status: done
 context:
-  - ../../plans/0070-redacted-public-export.md
+  - ../../plans/done/0070-redacted-public-export.md
 resolution: "Done on lane/x70g: the glossary's 29 dropped entries carry their offsets in trailing evidence-only parentheticals (0 drops in the cut), the preamble note moved to the spec-writer skill, the method-only entries kept (the wiki uses the terms); monster-ai's two sections read whole. Review [requested](2026-11-17-spec-writer-architect-review-x70g-glossary-monster-ai-export-readiness.md)."
 ---
 

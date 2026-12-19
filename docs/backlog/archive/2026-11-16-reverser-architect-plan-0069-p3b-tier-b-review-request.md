@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-16
 status: done
 context:
-  - ../../plans/0069-monster-ai-bestiary-tour.md
+  - ../../plans/done/0069-monster-ai-bestiary-tour.md
   - ../../findings/ai/experiments.md
 resolution: "Tier B check 2026-11-16: accept with fixes (3); R118 stays [I], no spec change yet (rev 8 word at 0x005E1E45 + perturbation control is an owner call); merged into main."
 ---

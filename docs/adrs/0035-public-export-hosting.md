@@ -3,14 +3,14 @@
 > **Status:** accepted (owner, 2026-11-16, with plan 0070's answers: "1 b / 2 keep / 3 github pages, similar to
 > @../Ritmolux/ documentation / 4 yes / 5 go as recommended"; on the account: "My account, like Ritmolux"); amended by [ADR-0036](0036-schematic-illustrations-in-the-export.md) (the cut may hold marked schematic illustrations, served as static files)
 > **Date:** 2026-11-16
-> **Related plan(s):** [0070-redacted-public-export](../plans/0070-redacted-public-export.md)
+> **Related plan(s):** [0070-redacted-public-export](../plans/done/0070-redacted-public-export.md)
 
 ## Context
 
 [ADR-0009](0009-public-documentation-site.md) deferred publication to a separate, heavily redacted export. It ruled
 that the export carries no reference to the working repository: "no repository URL or owner name, no paths into
 `docs/` or `re/`, no finding ids, and no links to unpublished files". It left the host open.
-[Plan 0070](../plans/0070-redacted-public-export.md) proposed the redaction and the publish check, and asked the
+[Plan 0070](../plans/done/0070-redacted-public-export.md) proposed the redaction and the publish check, and asked the
 owner five questions. One of them was the host, another whether to keep the no-tie rule.
 
 The owner answered on 2026-11-16. Scope (b): the wiki and the glossary first, then the redacted specs. Keep the

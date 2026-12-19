@@ -4,7 +4,7 @@ to: architect
 date: 2026-11-15
 status: done
 context:
-  - ../../plans/0065-harness-sweep-8.md#implementation-log
+  - ../../plans/done/0065-harness-sweep-8.md#implementation-log
 resolution: "2026-11-15: reviewed (Tier A for the lane, the audit sample): accept with fixes, plan 0065 log."
 ---
 
