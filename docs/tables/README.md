@@ -96,7 +96,7 @@ match (`=` exact, `= (−n marker)` once the `n` `Expansion` marker rows are dro
 | itemratio | `itemratio.txt` (patch_d2) | `.bin` (patch_d2) | 6 | 6 | 68 | = | [ItemRatio](ItemRatio.md) |
 | itemscode | — | `.bin` (patch_d2) ⚠ no count header | — | — | — | — | [ItemsCode](ItemsCode.md) (bytecode pool, [calc.md](../formats/calc.md)) |
 | itemstatcost | `itemstatcost.txt` (patch_d2) | `.bin` (patch_d2) | 359 | 359 | 324 | = | [ItemStatCost](ItemStatCost.md) (save, combat, aggregation, price, timing columns) |
-| itemtypes | `itemtypes.txt` (patch_d2) | `.bin` (patch_d2) | 103 | 104 | 228 | = (−1 marker) | [ItemTypes](ItemTypes.md) (repair and throwing) |
+| itemtypes | `itemtypes.txt` (patch_d2) | `.bin` (patch_d2) | 103 | 104 | 228 | = (−1 marker) | [ItemTypes](ItemTypes.md) (Equiv matrix, quality, TC, base stats, repair and throwing) |
 | leveldefs | — | `.bin` (patch_d2) | 137 | — | 156 | — | [Levels](Levels.md#leveldefsbin-156-b) |
 | levels | `levels.txt` (patch_d2) | `.bin` (patch_d2) | 137 | 138 | 544 | = (−1 marker) | [Levels](Levels.md) |
 | lowqualityitems | `lowqualityitems.txt` (d2exp) | `.bin` (d2exp) | 4 | 4 | 34 | = | [LowQualityItems](LowQualityItems.md) |

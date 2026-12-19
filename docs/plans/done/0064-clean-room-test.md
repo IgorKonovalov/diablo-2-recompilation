@@ -475,7 +475,7 @@ entry, items 1–4, and [drlg-warps-border-adj](../../backlog/archive/2026-11-10
 (both annotated: the reverser side is done). No spec-writer entry existed for data/excel G4 and items/tc § A or for
 items/tc § K1, so one new entry carries both:
 [plan-0064-item-cell-words-and-equiv-matrix](../../backlog/archive/2026-11-10-reverser-spec-writer-plan-0064-item-cell-words-and-equiv-matrix.md).
-Archivist: [itemtypes-equiv-walk-lead-answered](../../backlog/2026-11-10-reverser-archivist-itemtypes-equiv-walk-lead-answered.md)
+Archivist: [itemtypes-equiv-walk-lead-answered](../../backlog/archive/2026-11-10-reverser-archivist-itemtypes-equiv-walk-lead-answered.md)
 (tables/ItemTypes' open `[L]`). The S4 re-run of Phase 5 now waits only on the spec-writer and archivist entries.
 `backlog.py close` rewrote one link in `docs/specs/items/tc.md` to the archived entry (mechanical; no spec text changed).
 Review: Tier B.
@@ -720,7 +720,7 @@ read § L5 as the worked example gives it, prompted by the diff (row 1 says so).
 - The clean-room tool issues are filed: `score.sh` and the audit's heredoc words (closed,
   [cleanroom-score-path-and-audit-heredocs](../../backlog/archive/2026-11-10-architect-archivist-cleanroom-score-path-and-audit-heredocs.md)),
   and `make --force` keeping the old code plus `--out` missing from `score.sh` (open,
-  [cleanroom-rerun-sandboxes](../../backlog/2026-11-10-architect-archivist-cleanroom-rerun-sandboxes.md)). Every audit
+  [cleanroom-rerun-sandboxes](../../backlog/archive/2026-11-10-architect-archivist-cleanroom-rerun-sandboxes.md)). Every audit
   was ruled clean by hand after its false flags were read.
 
 **Phase 5's *Done when* is met**: the fixed fields reach 0 mismatches on the first pass in S1, S2 and S3, and S4's 47
@@ -738,9 +738,9 @@ entries). This review filed 1 and annotated 1. Left open, each with its reason:
   stock class reaches the "none" exit; low priority.
 - [plan-0064-maze-cave-specials](../../backlog/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
   (spec-writer): wording, filed here.
-- [cleanroom-rerun-sandboxes](../../backlog/2026-11-10-architect-archivist-cleanroom-rerun-sandboxes.md) (archivist):
+- [cleanroom-rerun-sandboxes](../../backlog/archive/2026-11-10-architect-archivist-cleanroom-rerun-sandboxes.md) (archivist):
   needed before any further clean-room run, not before this close.
-- [itemtypes-equiv-walk-lead-answered](../../backlog/2026-11-10-reverser-archivist-itemtypes-equiv-walk-lead-answered.md)
+- [itemtypes-equiv-walk-lead-answered](../../backlog/archive/2026-11-10-reverser-archivist-itemtypes-equiv-walk-lead-answered.md)
   (archivist): tables/ItemTypes still carries the answered `[L]`.
 
 **Bookkeeping.** Status `done`; the plan moved to `docs/plans/done/` and its links rewritten. **`docs/plans/0064-cleanroom/`

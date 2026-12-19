@@ -1,13 +1,16 @@
 """No-game tests for tools/cleanroom.py (plan 0064 Phase 1): python3 -I tools/test_cleanroom.py
 
 A synthetic git repo stands in for the project, a synthetic set and excel folder for the game's data. Checks:
-  - make: the tree holds docs/specs, tables, formats, glossary and no findings, re, tools, .claude, Game.exe, no .git,
-    no docs/formats/golden; cases.jsonl has no `expected`, `source` or `quirks`; S4 adds the DS1/DT1 files;
+  - make: the tree holds docs/specs, tables, formats, glossary and no findings, re, tools, .claude, Game.exe,
+    its own empty .git, no docs/formats/golden; cases.jsonl has no `expected`, `source` or `quirks`; S4 adds the DS1/DT1
+    files; `--force` succeeds on a pristine sandbox, refuses dirty non-sandbox files (code, candidates, score logs, git
+    state) unless `--keep-code` is given; `--out DIR` writes `--out DIR` into `score.sh`;
   - score: a correct candidate passes, a changed field fails, a missing case fails, only the slice's fields count,
     a malformed candidate is refused and not logged, the first run is logged as the first pass;
   - audit: a planted Read of docs/findings, a Bash cat of re/, a Grep with no path from a project cwd, a Glob under
     tools, a relative `docs/findings` word are flagged; sandbox reads, system paths and `python3 -I .../golden.py check`
-    are not; both transcript shapes (nested message content and bare tool_use) are read; no tool calls is exit 2.
+    are not; `tool_use` (nested and bare) and `tool_calls` (plain and JSON-quoted compact args) transcript shapes are
+    read; no tool calls is exit 2.
 """
 import json
 import os
@@ -84,7 +87,9 @@ class Base(unittest.TestCase):
         cleanroom.ROOT = os.path.dirname(HERE)
 
     def make(self, s, **kw):
-        cleanroom.cmd_make(NS(slice=s, out=self.sb, set=self.set, game=self.data, force=kw.get("force", False)))
+        out = self.sb if "out" not in kw else kw["out"]
+        cleanroom.cmd_make(NS(slice=s, out=out, set=self.set, game=self.data,
+                              force=kw.get("force", False), keep_code=kw.get("keep_code", False)))
 
 
 class Make(Base):
@@ -123,11 +128,77 @@ class Make(Base):
         with self.assertRaises(SystemExit):
             self.make("S4")
 
-    def test_force_keeps_code(self):
+    def test_force_refuses_dirty_unless_keep_code(self):
         self.make("S1")
-        open(os.path.join(self.sb, "mine.py"), "w").write("1\n")
-        self.make("S1", force=True)
-        self.assertTrue(os.path.exists(os.path.join(self.sb, "mine.py")))
+        self.make("S1", force=True)                   # pristine sandbox: --force rebuilds cleanly
+        for dirty in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            p = os.path.join(self.sb, dirty)
+            open(p, "w").write("1\n")
+            with self.assertRaises(SystemExit):       # dirty non-sandbox file refused without --keep-code
+                self.make("S1", force=True)
+            self.assertEqual(open(p).read(), "1\n")   # refused before touching existing files
+            os.remove(p)
+        os.makedirs(os.path.join(self.sb, "src"))
+        open(os.path.join(self.sb, "src", "sol.py"), "w").write("2\n")
+        with self.assertRaises(SystemExit):           # non-sandbox directory also refused
+            self.make("S1", force=True)
+        shutil_rm = os.path.join(self.sb, "src")
+        import shutil
+        shutil.rmtree(shutil_rm)
+        # a previous commit inside the sandbox's own .git is also refused even after working-tree cleanup
+        p = os.path.join(self.sb, "old.py")
+        open(p, "w").write("secret\n")
+        sh("git", "-C", self.sb, "add", "old.py")
+        sh("git", "-C", self.sb, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "wip")
+        os.remove(p)
+        with self.assertRaises(SystemExit):
+            self.make("S1", force=True)
+        # --force --keep-code explicitly preserves non-sandbox files (and --keep-code alone without --force still fails)
+        for kept in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            open(os.path.join(self.sb, kept), "w").write(kept + "\n")
+        with self.assertRaises(SystemExit):
+            self.make("S1", keep_code=True)
+        ns = cleanroom.build_parser().parse_args(
+            ["make", "S1", "--out", self.sb, "--set", self.set, "--game", self.data, "--force", "--keep-code"])
+        cleanroom.cmd_make(ns)
+        for kept in ("mine.py", "cand.jsonl", "score-log.jsonl"):
+            self.assertEqual(open(os.path.join(self.sb, kept)).read(), kept + "\n")
+        # a fresh --out pointing at an unbuilt directory that already contains files is also refused
+        pre = os.path.join(self.t, "prepopulated")
+        os.makedirs(pre)
+        open(os.path.join(pre, "stray.py"), "w").write("x\n")
+        with self.assertRaises(SystemExit):
+            self.make("S1", out=pre)
+
+    def test_score_sh_out_propagation(self):
+        # default sandbox path: score.sh omits --out
+        self.make("S1", out=None)
+        def_sb = os.path.join(self.repo, "workspace", "cleanroom", "S1")
+        def_sh = open(os.path.join(def_sb, "score.sh")).read()
+        self.assertNotIn("--out", def_sh)
+        # explicit --out naming the default path also omits --out
+        self.make("S1", out=def_sb, force=True)
+        self.assertNotIn("--out", open(os.path.join(def_sb, "score.sh")).read())
+        # custom --out DIR: score.sh carries --out DIR and logs runs into DIR, never into the default sandbox
+        alt = os.path.join(self.t, "S1r")
+        orig_stable = cleanroom.stable_tool_path
+        cleanroom.stable_tool_path = lambda: os.path.join(HERE, "cleanroom.py")
+        try:
+            self.make("S1", out=alt)
+        finally:
+            cleanroom.stable_tool_path = orig_stable
+        alt_sh = open(os.path.join(alt, "score.sh")).read()
+        self.assertIn("--out", alt_sh)
+        self.assertIn(alt, alt_sh)
+        cand = os.path.join(alt, "cand.jsonl")
+        jl(cand, [{"id": "w1", "outputs": {"chain.A1.map_seed": 5, "chain.B2.level_seed.1": "00000001:00000002"}},
+                  {"id": "w2", "outputs": {"chain.A1.map_seed": 6}}])
+        r = subprocess.run(["sh", os.path.join(alt, "score.sh"), cand, "--set", self.set],
+                           cwd=alt, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("run 1 (first pass)", r.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(alt, "score-log.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(def_sb, "score-log.jsonl")))
 
     def test_own_empty_git_repo(self):
         # without a repository of its own, git run in the sandbox finds the project's (and its history) above it
@@ -207,6 +278,13 @@ class Score(Base):
 def tu(name, **inp):
     return {"type": "assistant", "cwd": "/w", "message": {"role": "assistant", "content": [
         {"type": "text", "text": "hi"}, {"type": "tool_use", "id": "x", "name": name, "input": inp}]}}
+
+
+def tc(name, quoted=False, **args):
+    if quoted:
+        args = {k: json.dumps(v) if isinstance(v, str) else v for k, v in args.items()}
+    return {"role": "model", "thought": "ignore /w/docs/findings/in_thought.md",
+            "tool_calls": [{"id": "c", "name": name, "args": args}]}
 
 
 class ScoreSh(unittest.TestCase):
@@ -326,6 +404,47 @@ class Audit(unittest.TestCase):
         # a quoted literal is not a path
         self.assertEqual(self.flagged([tu("Bash", command="echo 'see docs/findings/x.md and re/y'")]), [])
 
+    def test_tool_calls_shapes(self):
+        for quoted in (False, True):
+            clean = [
+                tc("read_file", quoted=quoted, Path=self.SB + "/docs/specs/rng.md"),
+                tc("write_file", quoted=quoted, Path=self.SB + "/s1.py", Content="x"),
+                tc("edit_file", quoted=quoted, Path=self.SB + "/s1.py", Target="x", Replacement="y"),
+                tc("run_command", quoted=quoted,
+                   CommandLine="cd %s && ls data/global/excel | head; sh %s/score.sh cand.jsonl" % (self.SB, self.SB)),
+                tc("run_command", quoted=quoted, Cwd=self.SB, CommandLine="python3 -I s1.py > cand.jsonl"),
+                tc("grep_search", quoted=quoted, Query="Init", SearchPath=self.SB + "/docs"),
+                tc("find_by_name", quoted=quoted, Pattern="*.md", SearchDirectory=self.SB),
+                tc("list_dir", quoted=quoted, DirectoryPath=self.SB + "/data"),
+                tc("update_steps", quoted=quoted, Steps=[]),
+                {"role": "tool", "tool_results": [{"id": "c", "name": "read_file", "output": "/w/docs/findings/x.md"}]},
+            ]
+            a = self.run_audit(clean, cwd="/w")
+            self.assertEqual(a.hits, [], quoted)
+            self.assertEqual(a.n_calls, 9, quoted)
+            self.assertEqual(self.flagged([tc("read_file", quoted=quoted, Path="/w/docs/findings/chain/0001.md")], cwd="/w"),
+                             ["/w/docs/findings/chain/0001.md"])
+            self.assertEqual(self.flagged([tc("write_file", quoted=quoted, Path="/w/leak.py", Content="x")], cwd="/w"),
+                             ["/w/leak.py"])
+            self.assertEqual(self.flagged([tc("edit_file", quoted=quoted, Path="/w/docs/specs/rng.md",
+                                              Target="a", Replacement="b")], cwd="/w"),
+                             ["/w/docs/specs/rng.md"])
+            self.assertEqual(self.flagged([tc("run_command", quoted=quoted, CommandLine="cat /w/re/symbols.csv | head")],
+                                          cwd="/w"), ["/w/re/symbols.csv"])
+            self.assertEqual(self.flagged([tc("run_command", quoted=quoted, Cwd="/w/re", CommandLine="ls")], cwd="/w"),
+                             ["/w/re"])
+            self.assertEqual(self.flagged([tc("grep_search", quoted=quoted, Query="x", SearchPath="/w/docs/findings")],
+                                          cwd="/w"), ["/w/docs/findings"])
+            self.assertEqual(self.flagged([tc("grep_search", quoted=quoted, Query="x")], cwd="/w"), ["/w"])
+            self.assertEqual(self.flagged([tc("find_by_name", quoted=quoted, Pattern="*.py", SearchDirectory="/w/tools")],
+                                          cwd="/w"), ["/w/tools"])
+            self.assertEqual(self.flagged([tc("list_dir", quoted=quoted, DirectoryPath="/w/re")], cwd="/w"), ["/w/re"])
+        # bare tool_calls item and invalid JSON-quote fallback
+        self.assertEqual(self.flagged([{"name": "read_file", "args": {"Path": json.dumps("/w/docs/findings/x.md")}}]),
+                         ["/w/docs/findings/x.md"])
+        self.assertEqual(self.flagged([{"name": "read_file", "args": {"Path": '"/w/docs/findings/x.md" "extra"'}}],
+                                      cwd="/w"), ['"/w/docs/findings/x.md"'])
+
     def test_harness_tool_results_read(self):
         home = os.path.expanduser("~")
         ok = home + "/.claude/projects/-p/abc-123/tool-results/b9k.txt"
@@ -335,6 +454,25 @@ class Audit(unittest.TestCase):
         self.assertEqual(self.flagged([tu("Read", file_path=home + "/.claude/projects/-p/abc-123/tool-results/../x/f.txt")]),
                          [home + "/.claude/projects/-p/abc-123/tool-results/../x/f.txt"])
         self.assertEqual(self.flagged([tu("Read", file_path=home + "/.claude/settings.json")]), [home + "/.claude/settings.json"])
+        # scoped step output leaf under ~/.gemini/antigravity-cli/brain/<session>/.system_generated/steps/<digits>/output.(txt|json)
+        step_txt = home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/output.txt"
+        step_json = home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/0/output.json"
+        for q in (False, True):
+            self.assertEqual(self.flagged([tc("read_file", quoted=q, Path=step_txt)]), [])
+            self.assertEqual(self.flagged([tc("read_file", quoted=q, Path=step_json)]), [])
+        self.assertEqual(self.flagged([tu("Read", file_path=step_txt)]), [])
+        # sibling files in brain/<session>/ and traversal or non-leaf names must STILL be flagged (rule 12)
+        for bad in (
+            home + "/.gemini/antigravity-cli/brain/abc-123/transcript.jsonl",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/logs/transcript.jsonl",
+            home + "/.gemini/antigravity-cli/brain/abc-123/scratch/x.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/other.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/step71/output.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/../../logs/output.txt",
+        ):
+            self.assertEqual(self.flagged([tc("read_file", quoted=True, Path=bad)]), [bad], bad)
+        # writing to a step output path is never exempted
+        self.assertEqual(self.flagged([tc("write_file", quoted=True, Path=step_txt, Content="x")]), [step_txt])
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as td:
