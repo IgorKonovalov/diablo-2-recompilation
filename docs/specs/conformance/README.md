@@ -19,7 +19,7 @@ It is a reading guide to the cases, **not a spec of game behaviour**: it states 
 below names the spec section that defines the value, and the spec wins on any disagreement. The format (version `1`
 across both sets), the tool and the two sets — Set v1 (`world,drops,drlg`, world seeds, monster-region pools, DRLG
 windows and treasure-class drops) and Set v2 (`combat,ai,frame`, single-frame combat events, monster AI decisions and
-multi-frame server-tick slices) — are plan 0059's ([plan](../../plans/0059-golden-traces.md), Phases 1 to 4); the
+multi-frame server-tick slices) — are plan 0059's ([plan](../../plans/done/0059-golden-traces.md), Phases 1 to 4); the
 cases hold derived values only (seeds, ids, counts, stat snapshots, symbolic pointers and digests), never table rows,
 file bytes or `Game.exe` image addresses.
 

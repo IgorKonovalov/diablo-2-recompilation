@@ -5,7 +5,7 @@ date: 2026-10-30
 status: done
 context:
   - ../../specs/conformance/README.md
-  - ../../plans/0059-golden-traces.md
+  - ../../plans/done/0059-golden-traces.md
 resolution: "Tier A accept with fixes (15), lane/s59 review in plan 0059 log; page reviewed, C 22 / I 35 / L 2"
 ---
 

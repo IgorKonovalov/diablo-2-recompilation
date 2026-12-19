@@ -4,7 +4,7 @@ to: architect
 date: 2026-10-30
 status: done
 context:
-  - ../../plans/0059-golden-traces.md
+  - ../../plans/done/0059-golden-traces.md
   - ../../formats/golden-trace.md
 resolution: "Accepted with fixes (Tier B check, lane/a59): rulings in plan 0059 log"
 ---
