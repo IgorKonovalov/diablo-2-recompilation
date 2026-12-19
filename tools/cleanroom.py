@@ -53,8 +53,8 @@ DEFAULT_DATA = os.path.join(ROOT, "workspace", "merged", "data")
 
 ALLOWED_DOCS = ("docs/specs", "docs/tables", "docs/formats", "docs/glossary.md")
 EXCLUDED_DOCS = ("docs/formats/golden/",)       # the committed sample holds expected values
-FORBIDDEN = ("docs/findings", "re", "tools", ".claude", "game.exe")     # names that must be absent from a sandbox
-PROJECT_DIRS = {"docs", "re", "tools", ".claude", "workspace", "findings", "game.exe", "specs", "tables", "formats"}
+FORBIDDEN = ("docs/findings", "re", "tools", ".claude", ".agents", "game.exe")     # names that must be absent from a sandbox
+PROJECT_DIRS = {"docs", "re", "tools", ".claude", ".agents", "workspace", "findings", "game.exe", "specs", "tables", "formats"}
 
 # slice -> (case types, field prefixes, ds1/dt1 wanted, what it is)
 SLICES = collections.OrderedDict([
@@ -154,11 +154,11 @@ def check_clean(sb):
             for n in dn + fn:
                 full = os.path.join(dp, n)
                 rel = os.path.relpath(full, sb).replace(os.sep, "/")
-                if n.lower() == "game.exe" or rel in ("docs/findings",) or n == ".claude":
+                if n.lower() == "game.exe" or rel in ("docs/findings",) or n in (".claude", ".agents"):
                     bad.append(rel)
                 elif os.path.islink(full):          # a link can point at findings, re or the golden set
                     bad.append(rel + " (symlink)")
-    for top in ("re", "tools", ".claude", "Game.exe", "game.exe"):
+    for top in ("re", "tools", ".claude", ".agents", "Game.exe", "game.exe"):
         if os.path.lexists(os.path.join(sb, top)):
             bad.append(top)
     # git walks up to the project's own repository (and its whole history) when the sandbox has none: the sandbox

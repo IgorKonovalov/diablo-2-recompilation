@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         self.repo = os.path.join(t, "repo")
         for f in ("docs/specs/chain/README.md", "docs/specs/rng.md", "docs/tables/Levels.md", "docs/formats/ds1.md",
                   "docs/formats/golden/sample-v1.jsonl", "docs/glossary.md", "docs/findings/f.md", "docs/plans/p.md",
-                  "re/symbols.csv", "tools/golden.py", ".claude/skills/x.md", "README.md"):
+                  "re/symbols.csv", "tools/golden.py", ".claude/skills/x.md", ".agents/plugins/p/plugin.json", "README.md"):
             p = os.path.join(self.repo, f)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             open(p, "w").write("x\n")
@@ -92,7 +92,7 @@ class Make(Base):
         self.make("S1")
         top = set(os.listdir(self.sb))
         self.assertTrue({"docs", "data", "cases.jsonl", "score.sh", "MANIFEST.json"} <= top)
-        self.assertFalse({"re", "tools", ".claude"} & top)
+        self.assertFalse({"re", "tools", ".claude", ".agents"} & top)
         self.assertEqual(sorted(os.listdir(os.path.join(self.sb, "docs"))), ["formats", "glossary.md", "specs", "tables"])
         self.assertFalse(os.path.exists(os.path.join(self.sb, "docs", "formats", "golden")))
         self.assertTrue(os.path.exists(os.path.join(self.sb, "docs", "specs", "chain", "README.md")))

@@ -142,7 +142,7 @@ RE_X3 = [
     # `../docs/` fails; only the export repository's own `content/docs/` passes (architect review 2026-11-17)
     (re.compile(r"(?<![A-Za-z0-9])(?<!content/)(?:docs|re|tools|workspace)/"), "repository path"),
     (re.compile(r"(?<![\w-])(?!console\.log\b)[\w-]+\.(?:py|csv|log)\b"), ".py/.csv/.log name"),   # JS `console.log` is no file name
-    (re.compile(r"(?<![\w])\.claude\b"), ".claude path"),
+    (re.compile(r"(?<![\w])\.(?:claude|agents)\b"), "private harness path"),
     # the working docs' trees, written as a path (`specs/items/tc`); architect review 2026-11-17
     (re.compile(r"(?<![\w/.-])(?:specs|tables|formats|findings|plans|adrs|backlog)/[\w-]"), "working-docs path"),
     (re.compile(r"(?<![\w.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w.])"), "commit hash"),

@@ -85,8 +85,9 @@ def main():
     ok(t("0x1xxxxx and 0x0xx and 0xFFxx") == set(), "X1: a partial value outside the image's prefixes passes")
     ok("X1" in t("0x00401B24") and "X1" in t("00401B24") and "X1" in t("at 5E9F10 here") and "X1" in t("@0x00556F60"),
        "X1: a code-image value fails in every spelling (offsets admitted notwithstanding)")
-    ok("X3" in t("see run.log") and "X3" in t("the file tc.log here") and "X3" in t("under .claude/skills") and "X3" in t("`.claude`"),
-       "X3: a .log name and a .claude path fail")
+    ok("X3" in t("see run.log") and "X3" in t("the file tc.log here") and "X3" in t("under .claude/skills")
+       and "X3" in t("`.claude`") and "X3" in t("under .agents/plugins") and "X3" in t("`.agents`"),
+       "X3: a .log name and private harness paths fail")
     ok(t("console.log(x) in the site script") == set() and "X3" in t("console.log(x) and run.log"), "X3: JS console.log is no file name, the .log beside it fails")
     ok(t("the blog or a log of it, catalog.") == set(), "X3: ordinary words with log in them pass")
     ok("X3" in t("ADR-0031") and "X3" in t("findings/rng/0001") and "X3" in t("tools/gate.py"), "X3 shapes")

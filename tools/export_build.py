@@ -333,13 +333,13 @@ RE_SPAN = re.compile(r"`[^`]*`")
 RE_PLAN = re.compile(_OPEN + r"(?:(?:\u00a7\s*)?\b(?i:plans?)\s+\d{4}(?:\s*(?:,|and|/)\s*\d{4})*(?:\s+(?:Phase|phase|P)\s*\d+[a-z]?(?:\.\d+)?)?"
                      r"(?:\s+batch\s+\w+(?:\s+rows?\s+\d+)?)?"
                      r"|\bADR-\d+(?:\s*\u00a7\s*[\w.]+)?|(?<![A-Za-z0-9])lane/[\w-]+)(?(1)`)")
-_PATH = (r"(?:(?:\.\./|\./)*(?<![\w/])(?:docs|re|tools|workspace|\.claude)/[\w./~-]*[\w/]|(?<![\w/.-])[\w-]+\.(?:py|csv|log)\b"
-         r"|(?<![\w])\.claude\b)")
+_PATH = (r"(?:(?:\.\./|\./)*(?<![\w/])(?:docs|re|tools|workspace|\.claude|\.agents)/[\w./~-]*[\w/]|(?<![\w/.-])[\w-]+\.(?:py|csv|log)\b"
+         r"|(?<![\w])\.(?:claude|agents)\b)")
 RE_PATH = re.compile(_PATH)
 # an address the page pins (a computed value, never an address of the image) stays: set by the builder per page
 PAGE_PINS = {}
 # working-tree folders: a citation into them is never reduced to its file name (review of lane/x70a)
-RE_WORK_SEG = re.compile(r"(?:^|[/`\s])(?:findings|plans|done|adrs|backlog|archive|re|tools|workspace|\.claude|skills"
+RE_WORK_SEG = re.compile(r"(?:^|[/`\s])(?:findings|plans|done|adrs|backlog|archive|re|tools|workspace|\.claude|\.agents|skills"
                          r"|references|export)/")
 RE_EMPTY_PAREN = re.compile(r"(?i)\((?=[^()]*\x00)(?:\b(?:at|see|per|and|or)\b|[\s,;:\x00])*\)")
 

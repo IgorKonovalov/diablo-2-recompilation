@@ -15,7 +15,7 @@ Implements the fast tier of `docs/method/evidence-rules.md`
            E6 spec front-matter `tags:` counts vs the body
            E7 re/symbols.csv well-formed
            E8 relative markdown links (file and #fragment) resolve, in every tracked .md
-              except tools/gate/fixtures/; a link into .claude/ or to CLAUDE.md is an error
+              except tools/gate/fixtures/; a link into .agents/, .claude/ or to CLAUDE.md is an error
               even where the file exists (the private harness, ADR-0039)
            E9 every ```mermaid block under docs/ parses (Mermaid's own parser, see below)
            E10 a docs/wiki/ page holds a confidence tag, an fn:/data:/tbl:/struct: anchor or an
@@ -671,7 +671,7 @@ def link_error(rel, t, ctx):
                                   else os.path.join(base, path)).replace(os.sep, "/")
         if target.startswith("../") or target == "..":
             return f"link {t}: points outside the repository"
-        if target == "CLAUDE.md" or target == ".claude" or target.startswith(".claude/"):
+        if target in ("CLAUDE.md", ".claude", ".agents") or target.startswith((".claude/", ".agents/")):
             return (f"link {t}: targets the private agent harness (ADR-0039); link the public file in "
                     "docs/method/ or re/method/, or write a code span")
         if target not in ctx["tracked"]:

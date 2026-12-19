@@ -304,7 +304,9 @@ def main():
     ok(rt("Run `tools/tc.py check` to see.") == eb.BROKEN, "a run-the-tool clause is broken")
     ok(rt("The check (tc.py, cube.csv, run.log) is ours.") == "The check is ours." and rt("The files are tc.py and run.log.") == eb.BROKEN,
        "file names go")
-    ok(rt("It is ours (re/symbols.csv, .claude/skills/x).") == "It is ours." and ".claude" not in rt("Ours, .claude/skills/x too."),
+    ok(rt("It is ours (re/symbols.csv, .claude/skills/x, .agents/plugins/x).") == "It is ours."
+       and ".claude" not in rt("Ours, .claude/skills/x too.")
+       and ".agents" not in rt("Ours, .agents/plugins/x too."),
        "repository paths go")
     ok(rt("The model, in `tools/x.py`, does it.") == "The model, does it.", "a backticked repository path goes whole")
     ok(eb.rewrite_row("| a | 0x00555DDF | 2 |") == "| a | \u2014 | 2 |" and
