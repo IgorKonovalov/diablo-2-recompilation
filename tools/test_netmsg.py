@@ -1,4 +1,4 @@
-"""Unit tests for tools/netmsg.py (Plan 0061 Phase 1.1: C2S packet table & decoder)."""
+"""Unit tests for tools/netmsg.py (Plan 0061 Phases 1.1 & 1.2: C2S and S2C packet tables & decoders)."""
 
 from __future__ import annotations
 
@@ -193,14 +193,294 @@ class TestNetMsgC2S(unittest.TestCase):
         with self.assertRaises(netmsg.IncompletePacketError):
             netmsg.c2s_packet_length(b"\x66\x04\x00\x01\x02")
 
-    def test_short_fixed_buffers_and_s2c_placeholder(self) -> None:
+    def test_short_fixed_buffers(self) -> None:
         with self.assertRaises(netmsg.IncompletePacketError):
             netmsg.c2s_packet_length(b"")
         with self.assertRaises(netmsg.IncompletePacketError):
             netmsg.c2s_packet_length(b"\x18\x01\x02\x03")
-        self.assertEqual(netmsg.S2C_OPCODES, {})
-        with self.assertRaises(NotImplementedError):
-            netmsg.decode_s2c(b"\x01")
+
+
+def _pack_lsb_bits(fields: list[tuple[int, int]], total_bytes: int) -> bytes:
+    acc = 0
+    bit_pos = 0
+    for val, nbits in fields:
+        mask = (1 << nbits) - 1
+        acc |= (val & mask) << bit_pos
+        bit_pos += nbits
+    if bit_pos > total_bytes * 8:
+        raise ValueError("bit overflow")
+    return acc.to_bytes(total_bytes, "little")
+
+
+class TestNetMsgS2C(unittest.TestCase):
+    def test_schema_invariants_and_counts(self) -> None:
+        netmsg.validate_s2c_schema()
+        counts = netmsg.s2c_summary_counts()
+        self.assertEqual(counts["total_slots"], 175)
+        self.assertEqual(
+            counts["by_kind"],
+            {"live": 121, "client_stub": 13, "disabled": 37, "uncalled_builder": 4},
+        )
+        self.assertEqual(
+            counts["by_dispatch_stage"],
+            {"noop": 9, "immediate": 110, "deferred_unit": 19, "disabled": 37},
+        )
+        self.assertEqual(counts["distinct_f0_handlers"], 107)
+        self.assertEqual(counts["distinct_f2_handlers"], 20)
+        self.assertEqual(counts["distinct_client_handlers"], 127)
+        self.assertEqual(counts["opcodes_with_server_builders"], 128)
+        self.assertEqual(counts["disabled_with_uncalled_builders"], 3)
+        self.assertEqual(counts["distinct_server_builders"], 120)
+        self.assertEqual(counts["handler_size_discrepancies"], 2)
+        self.assertEqual(
+            counts["by_size_rule"],
+            {
+                -1: 12, 0: 37, 1: 12, 2: 5, 3: 4, 4: 1, 5: 4, 6: 13, 7: 14, 8: 9,
+                9: 2, 10: 7, 11: 5, 12: 6, 13: 8, 14: 3, 15: 3, 16: 7, 17: 2, 18: 2,
+                20: 1, 21: 3, 24: 1, 26: 3, 29: 1, 32: 1, 33: 1, 38: 1, 40: 2, 42: 1,
+                90: 2, 97: 1, 103: 1,
+            },
+        )
+
+    def test_symbols_csv_matches_all_s2c_handlers_and_builders(self) -> None:
+        errs = netmsg.verify_s2c_against_symbols(ROOT / "re" / "symbols.csv")
+        self.assertEqual(errs, [])
+
+    def test_binary_tables_and_xrefs_match_game_exe(self) -> None:
+        exe_path = ROOT / "workspace" / "install" / "app" / "game.exe"
+        if not exe_path.is_file():
+            self.skipTest("workspace/install/app/game.exe not present")
+        errs = netmsg.verify_s2c_against_exe(exe_path)
+        self.assertEqual(errs, [])
+
+    def test_disabled_discrepancy_and_pregame_opcodes(self) -> None:
+        self.assertEqual(netmsg.clt_packet_get_size(b""), (0, 0))
+        # 0x17 ({0x0045C900, -1, 0x0045D260}) and 0x80 ({NULL, 4, NULL}) are 0 in g_CltPacketSizes
+        self.assertEqual(netmsg.S2C_OPCODES[0x17].handler_size, -1)
+        self.assertEqual(netmsg.S2C_OPCODES[0x17].f2_addr, 0x0045D260)
+        self.assertEqual(netmsg.S2C_OPCODES[0x80].handler_size, 4)
+        self.assertEqual(netmsg.S2C_OPCODES[0x80].f0_addr, 0)
+        for op in (0x17, 0x2B, 0x30, 0x80, 0x83, 0x84, 0x88, 0xAD):
+            buf = bytes([op]) + b"\x00" * 24
+            self.assertEqual(netmsg.clt_packet_get_size(buf), (0, 0))
+            with self.assertRaises(netmsg.PacketError):
+                netmsg.s2c_packet_length(buf)
+
+        # Pre-game/system S2C opcodes 0xAF..0xB4 work in clt_packet_get_size but are rejected by s2c_packet_length
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xaf\x00"), (1, 2))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xaf\x05\x11\x22"), (1, 6))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb0"), (1, 1))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb1\x00"), (0, 0))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb2"), (1, 53))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb3\x10" + b"\x00" * 6), (1, 23))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb4"), (1, 5))
+        self.assertEqual(netmsg.clt_packet_get_size(b"\xb5"), (0, 0))
+        for op in (0xAF, 0xB0, 0xB2, 0xB3, 0xB4, 0xB5, 0xFF):
+            with self.assertRaises(netmsg.PacketError):
+                netmsg.s2c_packet_length(bytes([op]) + b"\x05" + b"\x00" * 60)
+
+    def test_fixed_s2c_immediate_and_deferred_decoding(self) -> None:
+        # 0x00 GameLoading (1B valid in-game S2C no-op)
+        pkt00 = netmsg.decode_s2c(b"\x00\x97")
+        self.assertEqual(pkt00.opcode, 0x00)
+        self.assertEqual(pkt00.length, 1)
+        self.assertEqual(pkt00.mode_gate, "noop")
+
+        # 0x03 LoadAct (12B)
+        raw03 = struct.pack("<BBIBHI", 0x03, 2, 0xCAFEBABE, 0, 0, 0)[:1] + struct.pack(
+            "<BIHI", 2, 0xCAFEBABE, 40, 0x13572468
+        )
+        pkt03 = netmsg.decode_s2c(raw03)
+        self.assertEqual(pkt03.length, 12)
+        self.assertEqual(
+            pkt03.fields,
+            {"act": 2, "map_seed": 0xCAFEBABE, "town_level_id": 40, "act_misc_seed": 0x13572468},
+        )
+
+        # 0x67 NpcMove (16B, deferred_unit f2 handler, signed i16 vel_override)
+        raw67 = struct.pack("<BIBHHBBBhB", 0x67, 0x10203040, 0x17, 5100, 5200, 1, 3, 2, -120, 0)
+        pkt67 = netmsg.decode_s2c(raw67)
+        self.assertEqual(pkt67.mode_gate, "deferred_unit")
+        self.assertEqual(pkt67.handler_addr, 0x0045CDE0)
+        self.assertEqual(pkt67.fields["vel_override"], -120)
+        self.assertEqual(pkt67.fields["move_type"], 0x17)
+
+        # 0x7B AssignSkillHotkey (8B) and 0x9B MercDeadInfo (7B)
+        pkt7b = netmsg.decode_s2c(struct.pack("<BHI", 0x7B, 0, 0)[:1] + struct.pack("<BHI", 3, 0x8036, 0xFFFFFFFF))
+        self.assertEqual(pkt7b.derived, {"skill_id": 0x36, "is_left": True})
+        pkt7b_clr = netmsg.decode_s2c(struct.pack("<BBHI", 0x7B, 3, 0x0FFF, 0xFFFFFFFF))
+        self.assertEqual(pkt7b_clr.derived, {"skill_id": 0xFFFFFFFF, "is_left": False})
+
+        pkt9b = netmsg.decode_s2c(struct.pack("<BHI", 0x9B, 1234, 50000))
+        self.assertEqual(pkt9b.fields, {"merc_name_id": 1234, "revive_cost": 50000})
+        self.assertEqual(pkt9b.derived["client_revive_cost_u16"], 50000)
+
+    def test_bitpacked_0x18_0x95_and_0x96(self) -> None:
+        # 0x18 (15B = 120b): 8b op, 15b hp, 15b mp, 15b stam, 7b hpreg, 7b mpreg, 16b x, 16b y, 8b vx, 8b vy, 5b pad
+        raw18 = _pack_lsb_bits(
+            [
+                (0x18, 8),
+                (450, 15),
+                (210, 15),
+                (800, 15),
+                (12, 7),
+                (34, 7),
+                (5123, 16),
+                (5089, 16),
+                (0x80, 8),  # 0x80 stays +128 per cmp eax, 0x80; jle
+                (0x81, 8),  # 0x81 becomes -127
+                (0, 5),
+            ],
+            15,
+        )
+        pkt18 = netmsg.decode_s2c(raw18)
+        self.assertEqual(pkt18.length, 15)
+        self.assertEqual(pkt18.derived["hp"], 450)
+        self.assertEqual(pkt18.derived["mp"], 210)
+        self.assertEqual(pkt18.derived["stamina"], 800)
+        self.assertEqual(pkt18.derived["hp_regen"], 12)
+        self.assertEqual(pkt18.derived["mp_regen"], 34)
+        self.assertEqual((pkt18.derived["x"], pkt18.derived["y"]), (5123, 5089))
+        self.assertEqual((pkt18.derived["vx"], pkt18.derived["vy"]), (128, -127))
+
+        # 0x95 (13B = 104b)
+        raw95 = _pack_lsb_bits(
+            [(0x95, 8), (100, 15), (200, 15), (300, 15), (4000, 16), (4100, 16), (0xFF, 8), (5, 8), (0, 3)],
+            13,
+        )
+        pkt95 = netmsg.decode_s2c(raw95)
+        self.assertEqual((pkt95.derived["hp"], pkt95.derived["vx"], pkt95.derived["vy"]), (100, -1, 5))
+
+        # 0x96 (9B = 72b)
+        raw96 = _pack_lsb_bits([(0x96, 8), (777, 15), (6000, 16), (6100, 16), (10, 8), (0xFE, 8), (0, 1)], 9)
+        pkt96 = netmsg.decode_s2c(raw96)
+        self.assertEqual((pkt96.derived["stamina"], pkt96.derived["vx"], pkt96.derived["vy"]), (777, 10, -2))
+
+    def test_pkt3e_5field_bitstream_and_34byte_server_queue_tail(self) -> None:
+        # Encode 5-field 0x3E bitstream:
+        # 1) item_guid = 0x1234 (1b=1, 1b=0, 16b=0x1234)
+        # 2) flag_bit = 1 (1b=1)
+        # 3) stat_id = 70 (quantity, 9b=70)
+        # 4) value = 25 (1b=0, 8b=25)
+        # 5) stat_param = 0x0201 (1b=1, 16b=0x0201) -> total 18+1+9+9+17 = 54 bits -> 7 bytes -> pkt_len = 9
+        bs = _pack_lsb_bits(
+            [
+                (1, 1), (0, 1), (0x1234, 16),
+                (1, 1),
+                (70, 9),
+                (0, 1), (25, 8),
+                (1, 1), (0x0201, 16),
+            ],
+            7,
+        )
+        pkt3e_bytes = bytes([0x3E, 9]) + bs
+        # Server sub_0053D130_SendItemStat3E queues a 34-byte zeroed stack buffer!
+        queued_34 = pkt3e_bytes + b"\x00" * (34 - len(pkt3e_bytes))
+        self.assertEqual(len(queued_34), 34)
+
+        stream_pkts = netmsg.decode_s2c_stream(queued_34)
+        self.assertEqual(len(stream_pkts), 1 + (34 - 9))
+        p0 = stream_pkts[0]
+        self.assertEqual(p0.opcode, 0x3E)
+        self.assertEqual(p0.length, 9)
+        self.assertEqual(p0.derived["item_guid"], 0x1234)
+        self.assertEqual(p0.derived["flag_bit"], 1)
+        self.assertEqual(p0.derived["stat_id"], 70)
+        self.assertEqual(p0.derived["value"], 25)
+        self.assertEqual(p0.derived["stat_param"], 0x0201)
+        self.assertTrue(all(p.opcode == 0x00 and p.length == 1 for p in stream_pkts[1:]))
+
+    def test_all_remaining_variable_length_s2c_opcodes(self) -> None:
+        # 0x16 MultipleUnitCoords: server writes pkt_len = 9 * count + 13 (9 trailing zero pad bytes)
+        ent0 = struct.pack("<BIHH", 0, 101, 5000, 5010)
+        ent1 = struct.pack("<BIHH", 1, 202, 5020, 5030)
+        raw16 = struct.pack("<BHB", 0x16, 9 * 2 + 13, 2) + ent0 + ent1 + (b"\x00" * 9)
+        pkt16 = netmsg.decode_s2c(raw16)
+        self.assertEqual(pkt16.length, 31)
+        self.assertEqual(len(pkt16.derived["units"]), 2)
+        self.assertEqual(pkt16.derived["units"][1], {"unit_type": 1, "unit_guid": 202, "x": 5020, "y": 5030})
+        self.assertEqual(len(pkt16.fields["trailing_pad"]), 9)
+
+        # 0x26 ChatMessage
+        raw26 = struct.pack("<BBBBIBB", 0x26, 1, 0, 0, 77, 4, 0) + b"Cain\x00Stay awhile\x00EXTRA"
+        pkt26 = netmsg.decode_s2c(raw26)
+        self.assertEqual(pkt26.length, 10 + 5 + 12)
+        self.assertEqual(pkt26.derived["sender_text"], "Cain")
+        self.assertEqual(pkt26.derived["message_text"], "Stay awhile")
+
+        # 0x5B PlayerInGame: 36 + len(char) + len(acct)
+        cname_fixed = b"Sorceress\x00" + b"\x00" * 6
+        tail = b"Sorceress\x00LocalAcct\x00"
+        raw5b = struct.pack("<BHIB16sHHHHH", 0x5B, 34 + len(tail), 1, 1, cname_fixed, 85, 0xFFFF, 0, 0, 4) + tail
+        pkt5b = netmsg.decode_s2c(raw5b)
+        self.assertEqual(pkt5b.length, 54)
+        self.assertEqual(pkt5b.derived, {"char_name_text": "Sorceress", "account_text": "LocalAcct"})
+
+        # 0x94 BaseSkillLevels: 6 + 3 * count
+        raw94 = struct.pack("<BBIHBHB", 0x94, 2, 0x11112222, 36, 1, 54, 20)
+        pkt94 = netmsg.decode_s2c(raw94)
+        self.assertEqual(pkt94.length, 12)
+        self.assertEqual(
+            pkt94.derived["skills"],
+            [{"skill_id": 36, "base_level": 1}, {"skill_id": 54, "base_level": 20}],
+        )
+
+        # 0x9C WorldItemAction & 0x9D OwnedItemAction
+        raw9c = struct.pack("<BBBBI", 0x9C, 0, 12, 4, 0xAABBCCDD) + b"\x11\x22\x33\x44"
+        pkt9c = netmsg.decode_s2c(raw9c)
+        self.assertEqual(pkt9c.length, 12)
+        self.assertEqual(pkt9c.fields["item_guid"], 0xAABBCCDD)
+        self.assertEqual(pkt9c.fields["item_bitstream"], b"\x11\x22\x33\x44")
+
+        raw9d = struct.pack("<BBBBIBI", 0x9D, 6, 15, 1, 0x1234, 0, 1) + b"\xaa\xbb"
+        pkt9d = netmsg.decode_s2c(raw9d)
+        self.assertEqual(pkt9d.length, 15)
+        self.assertEqual(pkt9d.fields["owner_unit_guid"], 1)
+
+        # 0xA6 UnknownPacketA6 (u16 at +2)
+        raw_a6 = struct.pack("<BBHH", 0xA6, 1, 6, 0x4321)
+        pkt_a6 = netmsg.decode_s2c(raw_a6)
+        self.assertEqual(pkt_a6.length, 6)
+        self.assertEqual(pkt_a6.fields["payload"], b"\x21\x43")
+
+        # 0xA8 SetState & 0xAA AddUnitStates
+        pkt_a8 = netmsg.decode_s2c(struct.pack("<BBIBB", 0xA8, 0, 1, 10, 32) + b"\xff\x01")
+        self.assertEqual(pkt_a8.length, 10)
+        self.assertEqual(pkt_a8.fields["state_id"], 32)
+        pkt_aa = netmsg.decode_s2c(struct.pack("<BBIB", 0xAA, 1, 99, 9) + b"\x80\x00")
+        self.assertEqual(pkt_aa.length, 9)
+
+        # 0xAC AssignMonster
+        raw_ac = struct.pack("<BIHHHBB", 0xAC, 500, 365, 5100, 5120, 128, 15) + b"\x01\x00"
+        pkt_ac = netmsg.decode_s2c(raw_ac)
+        self.assertEqual(pkt_ac.length, 15)
+        self.assertEqual(pkt_ac.fields["mon_class_id"], 365)
+        self.assertEqual(pkt_ac.derived["mon_mode"], 1)
+
+        # 0xAE WardenRequest (<= 509 and > 509 clamp to 0 -> 3 B)
+        pkt_ae = netmsg.decode_s2c(struct.pack("<BH", 0xAE, 4) + b"ABCD" + b"TAIL")
+        self.assertEqual(pkt_ae.length, 7)
+        self.assertFalse(pkt_ae.derived["clamped"])
+        pkt_ae_clamp = netmsg.decode_s2c(struct.pack("<BH", 0xAE, 510) + b"ABCD")
+        self.assertEqual(pkt_ae_clamp.length, 3)
+        self.assertTrue(pkt_ae_clamp.derived["clamped"])
+
+    def test_s2c_truncation_and_malformed_bounds(self) -> None:
+        with self.assertRaises(netmsg.IncompletePacketError):
+            netmsg.s2c_packet_length(b"")
+        with self.assertRaises(netmsg.IncompletePacketError):
+            netmsg.s2c_packet_length(b"\x03\x01\x02")
+        with self.assertRaises(netmsg.IncompletePacketError):
+            netmsg.s2c_packet_length(b"\x26" + b"\x00" * 9 + b"NoSecondNul\x00")
+        with self.assertRaises(netmsg.IncompletePacketError):
+            netmsg.s2c_packet_length(b"\xac" + b"\x00" * 11 + b"\x14\x00")
+        # Header length smaller than fixed header or > 0x0204 rejected
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.s2c_packet_length(b"\xac" + b"\x00" * 11 + b"\x08")
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.decode_s2c(b"\x9c\x00\x05\x00\x00")
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.s2c_packet_length(struct.pack("<BHB", 0x16, 0x0205, 1) + b"\x00" * 20)
 
 
 if __name__ == "__main__":

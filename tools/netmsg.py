@@ -6,12 +6,19 @@ Phase 1.1 covers the client-to-server (C2S) in-game packet table `g_SrvPacketTab
 `sub_0052B100_SrvPacketFrame` (`0x0052B100`), and dispatcher
 `sub_0054D750_SrvPacketDispatch` (`0x0054D750`).
 
-Phase 1.2 populates `S2C_OPCODES` and `decode_s2c` for the server-to-client table.
+Phase 1.2 covers the server-to-client (S2C) in-game packet handler table `g_ClientPktHandlers`
+(`0x007114D0`, 175 slots `0x00..0xAE`), packet-length table `g_CltPacketSizes` (`0x00730AE8`),
+sizer `sub_0052B920_CltPacketGetSize` (`0x0052B920`), framers `sub_0052AEB0_CltLoopbackFrame`
+(`0x0052AEB0`) / `sub_0052A8D0_CltStreamFrame` (`0x0052A8D0`), and two-stage dispatchers
+`sub_0045F7B0_CltPacketDispatch` (`0x0045F7B0`) / `sub_0045FA40_CltDeferredUnitDispatch`
+(`0x0045FA40`).
 
 Usage:
   python3 -I tools/netmsg.py summary
   python3 -I tools/netmsg.py verify-c2s [<game.exe>] [<re/symbols.csv>]
+  python3 -I tools/netmsg.py verify-s2c [<game.exe>] [<re/symbols.csv>]
   python3 -I tools/netmsg.py decode-c2s <hex-bytes>
+  python3 -I tools/netmsg.py decode-s2c <hex-bytes>
 """
 
 from __future__ import annotations
@@ -719,8 +726,6 @@ _C2S_LIST: list[OpcodeSpec] = [
 
 C2S_OPCODES: dict[int, OpcodeSpec] = {spec.opcode: spec for spec in _C2S_LIST}
 
-# Populated in Plan 0061 Phase 1.2 (server-to-client packet table g_CltPacketTable, 0x00..0xAE).
-S2C_OPCODES: dict[int, OpcodeSpec] = {}
 
 
 def validate_c2s_schema() -> None:
@@ -977,11 +982,2157 @@ def decode_c2s(buf: bytes | bytearray | memoryview) -> DecodedPacket:
     )
 
 
+# ---------------------------------------------------------------------------
+# Phase 1.2: Server-to-client (S2C) in-game packet table (0x00..0xAE, 175 slots)
+# ---------------------------------------------------------------------------
+
+CLT_PACKET_HANDLERS_VA = 0x007114D0
+CLT_PACKET_HANDLERS_COUNT = 0xAF  # opcodes 0x00..0xAE inclusive (175 slots)
+CLT_PACKET_SIZES_VA = 0x00730AE8  # 181 int32 entries covering 0x00..0xB4
+CLT_PACKET_FRAME_MAX_BYTES = 0x0204  # 516-byte cap enforced by CltStreamFrame / CltLoopbackFrame
+CLT_PKTAE_MAX_PAYLOAD = 0x01FD  # 509-byte cap enforced by sub_0052B920_CltPacketGetSize
+
+# System / pre-game entries at g_CltPacketSizes[0xAF..0xB4] routed to g_CltSysQueueHead (0x00882CDC),
+# outside the in-game message scope of ADR-0026; kept so clt_packet_get_size reproduces 0x0052B920.
+PREGAME_CLT_PACKET_SIZES: dict[int, int] = {
+    0xAF: -1,  # compression negotiation (avail >= 2 -> buf[1] == 0 ? 2 : buf[1] + 1)
+    0xB0: 1,   # game-end marker (sub_0053B220_SendGameEndB0)
+    0xB1: 0,   # disabled
+    0xB2: 53,  # game join info (sub_0053B1B0_SendJoinInfoB2)
+    0xB3: -1,  # .d2s save stream chunk (avail >= 8 -> buf[1] + 7; sub_0052E110_SendSaveStreamB3)
+    0xB4: 5,   # join reject reason (sub_0053B260_SendJoinRejectB4)
+}
+
+CLT_NOOP_HANDLER_ADDRS: frozenset[int] = frozenset({
+    0x0045C900,  # shared ret
+    0x0045D130, 0x0045D140, 0x0045D150,  # 0x12, 0x13, 0x14 ret stubs
+    0x0045E290,  # 0x45 ret stub
+    0x0045E3B0,  # 0x54 jmp -> 0x00473CA0 (ret)
+    0x0045E6C0,  # 0x66 ret stub
+    0x0045D0A0, 0x0045D0B0, 0x0045D0C0, 0x0045D0D0, 0x0045D0E0,  # f2 ret stubs for 0x6E..0x72
+})
+
+
+@dataclass(frozen=True)
+class S2COpcodeSpec:
+    """Schema, server-builder and client-dispatch metadata for one S2C opcode slot (0x00..0xAE)."""
+
+    opcode: int
+    name: str
+    size_rule: int  # g_CltPacketSizes[op]: >0 fixed, -1 variable, 0 sizer-disabled
+    f0_addr: int  # g_ClientPktHandlers[op].f0 (+0x00); 0 only on 0x80
+    f0_symbol: str | None
+    handler_size: int  # g_ClientPktHandlers[op].size (+0x04)
+    f2_addr: int  # g_ClientPktHandlers[op].f2 (+0x08); non-zero for deferred per-unit dispatch
+    f2_symbol: str | None
+    kind: str  # "disabled", "client_stub", "uncalled_builder", "live"
+    dispatch_stage: str  # "disabled", "immediate", "deferred_unit", "noop"
+    server_builders: tuple[tuple[int, str], ...]
+    fields: tuple[FieldSpec, ...]
+    owning_specs: tuple[str, ...]
+    summary: str
+
+
+def _i16(name: str, off: int, *, read: bool = True, note: str = "") -> FieldSpec:
+    return FieldSpec(name, "i16", off, 2, read, note)
+
+
+def _bytes(name: str, off: int, width: int, *, read: bool = True, note: str = "") -> FieldSpec:
+    return FieldSpec(name, "bytes", off, width, read, note)
+
+
+def _disabled_s2c(
+    opcode: int,
+    *,
+    f0_addr: int = 0x0045C900,
+    f0_symbol: str | None = "sub_0045C900_CltPktNoop",
+    handler_size: int = 0,
+    f2_addr: int = 0,
+    f2_symbol: str | None = None,
+    server_builders: tuple[tuple[int, str], ...] = (),
+    summary: str = "Disabled slot (g_CltPacketSizes[op] == 0); rejected by CltPacketGetSize.",
+) -> S2COpcodeSpec:
+    return S2COpcodeSpec(
+        opcode=opcode,
+        name=f"S2C_0x{opcode:02X}_DISABLED",
+        size_rule=0,
+        f0_addr=f0_addr,
+        f0_symbol=f0_symbol,
+        handler_size=handler_size,
+        f2_addr=f2_addr,
+        f2_symbol=f2_symbol,
+        kind="disabled",
+        dispatch_stage="disabled",
+        server_builders=server_builders,
+        fields=(),
+        owning_specs=(),
+        summary=summary,
+    )
+
+
+_S2C_UNIT6_FIELDS = (_u8("unit_type", 1), _u32("unit_guid", 2))
+
+_S2C_LIST: list[S2COpcodeSpec] = [
+    S2COpcodeSpec(
+        0x00, "GameLoading", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0, None,
+        "live", "noop", ((0x0053B320, "sub_0053B320_SendBytePacket"),), (),
+        ("sim/frame",),
+        "1-byte game-loading heartbeat / zero-padding no-op (also consumes 0x3E's zeroed 34-byte tail).",
+    ),
+    S2COpcodeSpec(
+        0x01, "GameFlags", 8, 0x0045C8B0, "sub_0045C8B0_CltPkt01GameFlags", 8, 0, None,
+        "live", "immediate", ((0x0053B340, "sub_0053B340_SendGameFlags01"),),
+        (
+            _u8("difficulty", 1),
+            _u32("arena_flags", 2),
+            _u8("is_expansion", 6),
+            _u8("is_ladder", 7),
+        ),
+        ("player/creation", "sim/frame"),
+        "Initial game difficulty, arena/hardcore flags, expansion flag and ladder byte sent on join.",
+    ),
+    S2COpcodeSpec(
+        0x02, "LoadSuccessful", 1, 0x0045C910, "sub_0045C910_CltPkt02LoadDone", 1, 0, None,
+        "live", "immediate",
+        ((0x0053B320, "sub_0053B320_SendBytePacket"), (0x0052D980, "sub_0052D980_SendKeepalive02")),
+        (),
+        ("sim/frame",),
+        "Join load-complete signal and 5000 ms periodic keepalive from ClientFlushPackets.",
+    ),
+    S2COpcodeSpec(
+        0x03, "LoadAct", 12, 0x0045C8E0, "sub_0045C8E0_PktLoadAct", 12, 0, None,
+        "live", "immediate", ((0x0053B390, "sub_0053B390_SendLoadAct03"),),
+        (
+            _u8("act", 1),
+            _u32("map_seed", 2),
+            _u16("town_level_id", 6),
+            _u32("act_misc_seed", 8),
+        ),
+        ("rng/seeds", "drlg/lifecycle", "quests/travel"),
+        "Load client act DRLG with act index, map seed, town level id and act seed.",
+    ),
+    S2COpcodeSpec(
+        0x04, "LoadComplete", 1, 0x0045C9A0, "sub_0045C9A0_CltPkt04LoadActDone", 1, 0, None,
+        "live", "immediate", ((0x0053B320, "sub_0053B320_SendBytePacket"),), (),
+        ("drlg/lifecycle", "sim/frame"),
+        "Act room-load complete marker sent during ClientsRoomSync transition.",
+    ),
+    S2COpcodeSpec(
+        0x05, "UnloadComplete", 1, 0x0045CA30, "sub_0045CA30_CltPkt05UnloadDone", 1, 0, None,
+        "live", "immediate", ((0x0053B320, "sub_0053B320_SendBytePacket"),), (),
+        ("drlg/lifecycle", "quests/travel"),
+        "Act unload / leave-act marker sent on act change and client removal.",
+    ),
+    S2COpcodeSpec(
+        0x06, "GameExitSuccess", 1, 0x0045CA60, "sub_0045CA60_CltPkt06GameExit", 1, 0, None,
+        "live", "immediate",
+        ((0x0053B240, "sub_0053B240_SendDirectExit06"), (0x0053B320, "sub_0053B320_SendBytePacket")),
+        (),
+        ("sim/frame", "save/d2s"),
+        "Client game-exit completion marker (queued after optional 0xB3 save stream, or sent directly).",
+    ),
+    S2COpcodeSpec(
+        0x07, "MapRevealRoom", 6, 0x0045CAB0, "sub_0045CAB0_CltPkt07MapAdd", 6, 0, None,
+        "live", "immediate", ((0x0053BC50, "sub_0053BC50_SendRoomLoad07"),),
+        (_u16("room_x", 1), _u16("room_y", 3), _u8("level_id", 5)),
+        ("drlg/lifecycle",),
+        "Add/activate DRLG room rectangle on client when entering near-room window (RoomClientEnter).",
+    ),
+    S2COpcodeSpec(
+        0x08, "MapHideRoom", 6, 0x0045CB20, "sub_0045CB20_CltPkt08MapRemove", 6, 0, None,
+        "live", "immediate", ((0x0053BC90, "sub_0053BC90_SendRoomUnload08"),),
+        (_u16("room_x", 1), _u16("room_y", 3), _u8("level_id", 5)),
+        ("drlg/lifecycle",),
+        "Remove/deactivate DRLG room rectangle on client when leaving near-room window (RoomClientLeave).",
+    ),
+    S2COpcodeSpec(
+        0x09, "AssignLevelWarp", 11, 0x0045CB90, "sub_0045CB90_CltPkt09AssignWarp", 11, 0, None,
+        "live", "immediate", ((0x0053BCD0, "sub_0053BCD0_SendAssignWarp09"),),
+        (
+            _u8("unit_type", 1),
+            _u32("warp_guid", 2),
+            _u8("warp_id", 6),
+            _u16("x", 7),
+            _u16("y", 9),
+        ),
+        ("drlg/warps", "drlg/lifecycle"),
+        "Spawn/assign type-5 warp tile unit in active client room.",
+    ),
+    S2COpcodeSpec(
+        0x0A, "RemoveGroundUnit", 6, 0x0045CC10, "sub_0045CC10_CltPkt0ARemoveUnit", 6, 0, None,
+        "live", "immediate",
+        ((0x0053BDA0, "sub_0053BDA0_ClientSendUnitPacket6"), (0x0053A770, "sub_0053A770_ClientSendRoomRemovals")),
+        _S2C_UNIT6_FIELDS,
+        ("drlg/lifecycle", "sim/frame"),
+        "Remove unit from client world (sent from room removal notes and explicit unit deletion; type 3 skipped).",
+    ),
+    S2COpcodeSpec(
+        0x0B, "GameHandshake", 6, 0x0045CC50, "sub_0045CC50_CltPkt0BHandshake", 6, 0, None,
+        "live", "immediate", ((0x0053B3D0, "sub_0053B3D0_SendUnitPacket6"),),
+        _S2C_UNIT6_FIELDS,
+        ("player/creation", "sim/frame"),
+        "Bind local client player unit type and GUID during game join handshake.",
+    ),
+    S2COpcodeSpec(
+        0x0C, "NpcGetHit", 9, 0x0045C900, "sub_0045C900_CltPktNoop", 9, 0x0045CC70, "sub_0045CC70_CltPkt0CNpcHit",
+        "live", "deferred_unit", ((0x0053B430, "sub_0053B430_SendNpcHit0C"),),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u8("anim_mode", 6),
+            _u8("life_pct_128", 7),
+            _u8("hit_sound_flag", 8),
+        ),
+        ("combat/damage", "monsters/stats", "anim/timing"),
+        "Deferred per-unit monster hit-recovery/death animation, 0..128 life bar byte, and stun/sound flag.",
+    ),
+    S2COpcodeSpec(
+        0x0D, "PlayerStop", 13, 0x0045C900, "sub_0045C900_CltPktNoop", 13, 0x0045CCC0, "sub_0045CCC0_CltPkt0DPlayerStop",
+        "live", "deferred_unit", ((0x0053B4B0, "sub_0053B4B0_SendPlayerStop0D"),),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u8("mode_or_hit", 6),
+            _u16("x", 7),
+            _u16("y", 9),
+            _u8("hit_class", 11),
+            _u8("life_pct", 12),
+        ),
+        ("anim/movement", "combat/damage"),
+        "Deferred per-unit player stop / hit / death update with tile coordinates and life percentage.",
+    ),
+    S2COpcodeSpec(
+        0x0E, "SetObjectState", 12, 0x0045C900, "sub_0045C900_CltPktNoop", 12, 0x0045CD10, "sub_0045CD10_CltPkt0EObjectState",
+        "live", "deferred_unit", ((0x0053B470, "sub_0053B470_SendObjectState0E"),),
+        (
+            _u8("unit_type", 1),
+            _u32("object_guid", 2),
+            _u8("cmd_kind", 6),
+            _u8("portal_or_back_flag", 7),
+            _u32("target_mode", 8),
+        ),
+        ("objects", "drlg/collision"),
+        "Deferred per-unit object mode transition (operate/open/opened state sync).",
+    ),
+    S2COpcodeSpec(
+        0x0F, "PlayerMove", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045CD40, "sub_0045CD40_CltPkt0FPlayerMove",
+        "live", "deferred_unit", ((0x0053B570, "sub_0053B570_SendPlayerMove0F"),),
+        (
+            _u8("unit_type", 1),
+            _u32("player_guid", 2),
+            _u8("move_mode", 6),
+            _u16("target_x", 7),
+            _u16("target_y", 9),
+            _u8("unused_11", 11),
+            _u16("cur_x", 12),
+            _u16("cur_y", 14),
+        ),
+        ("anim/movement", "path/search"),
+        "Deferred per-unit player walk/run command to (target_x, target_y) from current (cur_x, cur_y).",
+    ),
+    S2COpcodeSpec(
+        0x10, "PlayerMoveToTarget", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045CD90, "sub_0045CD90_CltPkt10PlayerToTarget",
+        "live", "deferred_unit", ((0x0053B520, "sub_0053B520_SendPlayerToTarget10"),),
+        (
+            _u8("unit_type", 1),
+            _u32("player_guid", 2),
+            _u8("move_mode", 6),
+            _u8("target_type", 7),
+            _u32("target_guid", 8),
+            _u16("cur_x", 12),
+            _u16("cur_y", 14),
+        ),
+        ("anim/movement", "path/search"),
+        "Deferred per-unit player walk/run pursuit toward target unit from current (cur_x, cur_y).",
+    ),
+    S2COpcodeSpec(
+        0x11, "ReportKill", 8, 0x0045D0F0, "sub_0045D0F0_CltPkt11ReportKill", 8, 0, None,
+        "live", "immediate", ((0x0053D850, "sub_0053D850_SendReportKill11"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u16("anim_mode", 6)),
+        ("combat/damage", "anim/timing"),
+        "Report unit kill/corpse mode (< nPlrModes) to client.",
+    ),
+    S2COpcodeSpec(
+        0x12, "S2C_0x12_ClientNoop", 26, 0x0045D130, "sub_0045D130_CltPkt12Noop", 26, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 25),), (),
+        "26-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x13, "S2C_0x13_ClientNoop", 14, 0x0045D140, "sub_0045D140_CltPkt13Noop", 14, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 13),), (),
+        "14-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x14, "S2C_0x14_ClientNoop", 18, 0x0045D150, "sub_0045D150_CltPkt14Noop", 18, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 17),), (),
+        "18-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x15, "ReassignUnit", 11, 0x0045D160, "sub_0045D160_CltPkt15Reassign", 11, 0, None,
+        "live", "immediate", ((0x0053BC10, "sub_0053BC10_SendReassign15"),),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u16("x", 6),
+            _u16("y", 8),
+            _u8("snap_mode", 10),
+        ),
+        ("anim/movement", "path/search", "quests/travel"),
+        "Snap or resynchronize unit coordinates on teleport, warp, knockback, or failed 0x5F reach check.",
+    ),
+    S2COpcodeSpec(
+        0x16, "MultipleUnitCoords", -1, 0x0045D2E0, "sub_0045D2E0_CltPkt16UnitsCoords", -1, 0, None,
+        "live", "immediate",
+        ((0x0053E130, "sub_0053E130_SendUnitsCoords16"), (0x0052DA00, "sub_0052DA00_FlushSendPlayerPos16")),
+        (
+            _u16("pkt_len", 1, note="server writes 9 * count + 13 (13 + 9..495 = 22..508 B)"),
+            _u8("count", 3, note="1..55 nine-byte unit records"),
+            FieldSpec("entries_raw", "bytes", 4, -1, True, "count * 9B {u8 type, u32 guid, u16 x, u16 y}"),
+            FieldSpec("trailing_pad", "bytes", -1, -1, False, "9 zeroed pad bytes written by server batch"),
+        ),
+        ("sim/frame", "anim/movement"),
+        "Batch multi-unit position sync appended during ClientFlushPackets when HKCU Diablo II\\PlayerPos != 0.",
+    ),
+    _disabled_s2c(
+        0x17,
+        f0_addr=0x0045C900,
+        f0_symbol="sub_0045C900_CltPktNoop",
+        handler_size=-1,
+        f2_addr=0x0045D260,
+        f2_symbol="sub_0045D260_CltPkt17Unreachable",
+        summary="Disabled in g_CltPacketSizes (0) and omitted from CltPacketGetSize switch; retains dead f2 0x0045D260.",
+    ),
+    S2COpcodeSpec(
+        0x18, "PlayerLifeManaStamBits", 15, 0x0045D9B0, "sub_0045D9B0_CltPkt18LifeManaStam", 15, 0, None,
+        "live", "immediate", ((0x0053C230, "sub_0053C230_SendLifeManaStam18"),),
+        (
+            _bytes(
+                "packed_bits", 1, 14,
+                note="LSB-first after 8b op: 15b hp, 15b mp, 15b stam, 7b hp_reg, 7b mp_reg, 16b x, 16b y, 8b vx, 8b vy, 5b pad",
+            ),
+        ),
+        ("stats/aggregate", "anim/movement", "sim/frame"),
+        "15-byte bit-packed local player life, mana, stamina, regen, position and velocity update.",
+    ),
+    S2COpcodeSpec(
+        0x19, "GoldToInvByte", 2, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 2, 0, None,
+        "live", "immediate", ((0x0053E9B0, "sub_0053E9B0_SendByteOrGoldStat"),),
+        (_u8("gold_delta", 1),),
+        ("items/economy", "stats/aggregate"),
+        "Add unsigned 8-bit delta (< 256) to local player inventory gold (stat 14).",
+    ),
+    S2COpcodeSpec(
+        0x1A, "AddExpByte", 2, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 2, 0, None,
+        "live", "immediate", ((0x0053BDD0, "sub_0053BDD0_SendExpGain1A1C"),),
+        (_u8("exp_delta", 1),),
+        ("player/creation", "stats/aggregate"),
+        "Add unsigned 8-bit delta (< 256) to local player experience (stat 13).",
+    ),
+    S2COpcodeSpec(
+        0x1B, "AddExpWord", 3, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 3, 0, None,
+        "live", "immediate", ((0x0053BDD0, "sub_0053BDD0_SendExpGain1A1C"),),
+        (_u16("exp_delta", 1),),
+        ("player/creation", "stats/aggregate"),
+        "Add unsigned 16-bit delta (256..65535) to local player experience (stat 13).",
+    ),
+    S2COpcodeSpec(
+        0x1C, "SetExpDword", 5, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 5, 0, None,
+        "live", "immediate", ((0x0053BDD0, "sub_0053BDD0_SendExpGain1A1C"),),
+        (_u32("experience", 1),),
+        ("player/creation", "stats/aggregate"),
+        "Set full 32-bit local player experience (stat 13) when delta >= 65536 or negative (death loss).",
+    ),
+    S2COpcodeSpec(
+        0x1D, "BaseAttributeByte", 3, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 3, 0, None,
+        "live", "immediate",
+        ((0x0053BE40, "sub_0053BE40_SendBaseAttr1D1F"), (0x0053E9B0, "sub_0053E9B0_SendByteOrGoldStat")),
+        (_u8("stat_id", 1), _u8("value", 2)),
+        ("stats/aggregate", "player/creation"),
+        "Set local player base stat_id (< 256) to unsigned 8-bit value.",
+    ),
+    S2COpcodeSpec(
+        0x1E, "BaseAttributeWord", 4, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 4, 0, None,
+        "live", "immediate",
+        ((0x0053BE40, "sub_0053BE40_SendBaseAttr1D1F"), (0x0053E9B0, "sub_0053E9B0_SendByteOrGoldStat")),
+        (_u8("stat_id", 1), _u16("value", 2)),
+        ("stats/aggregate", "player/creation"),
+        "Set local player base stat_id to unsigned 16-bit value.",
+    ),
+    S2COpcodeSpec(
+        0x1F, "BaseAttributeDword", 6, 0x0045D780, "sub_0045D780_CltPkt191FPlayerStat", 6, 0, None,
+        "live", "immediate",
+        ((0x0053BE40, "sub_0053BE40_SendBaseAttr1D1F"), (0x0053E9B0, "sub_0053E9B0_SendByteOrGoldStat")),
+        (_u8("stat_id", 1), _u32("value", 2)),
+        ("stats/aggregate", "player/creation", "items/economy"),
+        "Set local player base stat_id to 32-bit value (including gold stats 14/15).",
+    ),
+    S2COpcodeSpec(
+        0x20, "PlayerAttributeNotification", 10, 0x0045D880, "sub_0045D880_CltPkt20AttrDelta", 10, 0, None,
+        "live", "immediate", ((0x0053C1D0, "sub_0053C1D0_SendPlayerAttrDelta20"),),
+        (_u32("player_guid", 1), _u8("stat_id", 5), _u32("value", 6)),
+        ("stats/aggregate", "player/creation"),
+        "Set base stat on player_guid and apply client visual/level-up side effect (stat 12 level, etc.).",
+    ),
+    S2COpcodeSpec(
+        0x21, "UpdateUnitSkill", 12, 0x0045DCD0, "sub_0045DCD0_CltPkt21UnitSkill", 12, 0, None,
+        "live", "immediate", ((0x0053C4A0, "sub_0053C4A0_SendUnitSkill21"),),
+        (
+            _u8("unit_type", 1),
+            _u8("grant_flag", 2),
+            _u32("unit_guid", 3),
+            _u16("skill_id", 7),
+            _u8("base_level", 9),
+            _u8("unused_bonus", 10, read=False, note="written by server 0x0053C4A0, unread by client 0x0045DCD0"),
+            _pad("zero_11", 11, 1),
+        ),
+        ("skills/dispatch", "player/creation"),
+        "Set or grant single skill base level on unit.",
+    ),
+    S2COpcodeSpec(
+        0x22, "UpdatePlayerItemSkillCount", 12, 0x0045DDB0, "sub_0045DDB0_CltPkt22ItemSkillCount", 12, 0, None,
+        "live", "immediate", ((0x0053C520, "sub_0053C520_SendItemSkillCount22"),),
+        (
+            _u8("unit_type", 1, read=False, note="client 0x0045DDB0 hardcodes player type 0"),
+            _pad("zero_2", 2, 1),
+            _u32("player_guid", 3),
+            _u16("skill_id", 7),
+            _u8("amount", 9),
+            _pad("zero_10", 10, 1),
+            _u8("skip_flag", 11, note="client ignores packet if byte +11 != 0"),
+        ),
+        ("items/use", "skills/dispatch"),
+        "Update item-granted/scroll/tome skill quantity count on player.",
+    ),
+    S2COpcodeSpec(
+        0x23, "AssignActiveSkill", 13, 0x0045DE10, "sub_0045DE10_CltPkt23SetSkill", 13, 0, None,
+        "live", "immediate", ((0x0053C590, "sub_0053C590_SendSetSkill23"),),
+        (
+            _u8("unit_type", 1, read=False, note="client 0x0045DE10 hardcodes player type 0"),
+            _u32("player_guid", 2),
+            _u8("is_left", 6),
+            _u16("skill_id", 7),
+            _u32("owner_item_guid", 9),
+        ),
+        ("skills/dispatch", "player/creation"),
+        "Assign active left-hand (is_left != 0) or right-hand (is_left == 0) skill on player.",
+    ),
+    S2COpcodeSpec(
+        0x24, "S2C_0x24_ClientNoop", 90, 0x0045C900, "sub_0045C900_CltPktNoop", 90, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 89),), (),
+        "90-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x25, "S2C_0x25_ClientNoop", 90, 0x0045C900, "sub_0045C900_CltPktNoop", 90, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 89),), (),
+        "90-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x26, "ChatMessage", -1, 0x0045DFC0, "sub_0045DFC0_CltPkt26ChatMsg", -1, 0, None,
+        "live", "immediate", ((0x0053C750, "sub_0053C750_SendChatMsg26"),),
+        (
+            _u8("chat_kind", 1, note="1 room chat, 2 whisper, 5 overhead bubble, 6 whisper echo"),
+            _u8("lang_id", 2),
+            _u8("unit_type", 3),
+            _u32("unit_guid", 4),
+            _u8("color", 8),
+            _u8("sub_type", 9),
+            FieldSpec("sender_name", "zstr", 10, -1, True, "NUL-terminated sender name (<= 15 chars)"),
+            FieldSpec("message", "zstr", -1, -1, True, "NUL-terminated chat body (<= 255 chars)"),
+        ),
+        ("sim/frame",),
+        "Variable-length room chat, whisper, whisper echo, or overhead bubble text.",
+    ),
+    S2COpcodeSpec(
+        0x27, "NpcSpeechInfo", 40, 0x0045E0A0, "sub_0045E0A0_CltPkt27NpcInfo", 40, 0, None,
+        "live", "immediate", ((0x0053C8D0, "sub_0053C8D0_SendNpcInfo27"),),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u8("count", 6),
+            _u8("unused_7", 7, read=False),
+            _bytes("entries", 8, 32, note="8 x 4-byte {u8 kind, u8 pad, u16 msg_or_val} records"),
+        ),
+        ("quests/progression",),
+        "NPC quest dialogue menu / monster overhead countdown table (8 four-byte slots).",
+    ),
+    S2COpcodeSpec(
+        0x28, "UpdateQuestInfo", 103, 0x0045D370, "sub_0045D370_CltPkt28NpcQuestRecord", 103, 0, None,
+        "live", "immediate", ((0x0053D670, "sub_0053D670_SendQuestRecord"),),
+        (
+            _u8("sync_kind", 1),
+            _u32("npc_guid", 2),
+            _u8("timer_ticks", 6),
+            _bytes("quest_flags", 7, 96, note="96-byte serialized QuestRecord bitarray (48 x u16 words)"),
+        ),
+        ("quests/progression", "save/d2s"),
+        "Sync player's 96-byte quest record bitarray for NPC interaction / quest log.",
+    ),
+    S2COpcodeSpec(
+        0x29, "UpdateGameQuestLog", 97, 0x0045D3A0, "sub_0045D3A0_CltPkt29GameQuestInfo", 97, 0, None,
+        "live", "immediate", ((0x0053D700, "sub_0053D700_SendGameQuestInfo29"),),
+        (_bytes("game_quest_flags", 1, 96, note="96-byte game-level QuestRecord bitarray"),),
+        ("quests/progression",),
+        "Sync 96-byte game-history quest bitarray on player join.",
+    ),
+    S2COpcodeSpec(
+        0x2A, "NpcTransactionResult", 15, 0x0045E0D0, "sub_0045E0D0_CltPkt2ANpcTransact", 15, 0, None,
+        "live", "immediate", ((0x0053D740, "sub_0053D740_SendNpcTransact2A"),),
+        (
+            _u8("trade_type", 1),
+            _u8("result_code", 2),
+            _pad("uninit_3", 3, 4, "uninitialized stack padding in 0x0053D740"),
+            _u32("npc_guid", 7),
+            _u32("player_gold", 11),
+        ),
+        ("items/vendors", "items/economy", "hirelings"),
+        "Vendor buy/sell/repair/gamble/hire transaction status and updated inventory gold.",
+    ),
+    _disabled_s2c(0x2B),
+    S2COpcodeSpec(
+        0x2C, "PlayUnitSound", 8, 0x0045E110, "sub_0045E110_CltPkt2CPlaySound", 8, 0, None,
+        "live", "immediate", ((0x0053D780, "sub_0053D780_SendPlaySound2C"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u16("sound_id", 6)),
+        (),
+        "Play speech/taunt/quest sound effect attached to unit (audio UI out of scope).",
+    ),
+    _disabled_s2c(0x2D),
+    _disabled_s2c(0x2E),
+    _disabled_s2c(0x2F),
+    _disabled_s2c(0x30),
+    _disabled_s2c(0x31),
+    _disabled_s2c(0x32),
+    _disabled_s2c(0x33),
+    _disabled_s2c(0x34),
+    _disabled_s2c(0x35),
+    _disabled_s2c(0x36),
+    _disabled_s2c(0x37),
+    _disabled_s2c(0x38),
+    _disabled_s2c(0x39),
+    _disabled_s2c(0x3A),
+    _disabled_s2c(0x3B),
+    _disabled_s2c(0x3C),
+    _disabled_s2c(0x3D),
+    S2COpcodeSpec(
+        0x3E, "UpdateItemStat", -1, 0x0045E130, "sub_0045E130_CltPkt3EItemStat", -1, 0, None,
+        "live", "immediate", ((0x0053D130, "sub_0053D130_SendItemStat3E"),),
+        (
+            _u8("pkt_len", 1, note="bitbuf_bytes + 2 (7..16); server queues 34 B so 34 - pkt_len trailing 0x00 follow"),
+            FieldSpec(
+                "bitstream", "bytes", 2, -1, True,
+                "5 LSB-first bitfields: varU32 item_guid, 1b flag, 9b stat_id, varU32 value, varU16 param",
+            ),
+        ),
+        ("items/inventory", "items/use", "items/economy"),
+        "Variable-length bit-packed item stat update (quantity/durability/charges); server pads queue write to 34 B with 0x00.",
+    ),
+    S2COpcodeSpec(
+        0x3F, "UseStackableItem", 8, 0x0045E220, "sub_0045E220_CltPkt3FUseStackable", 8, 0, None,
+        "live", "immediate", ((0x0053D220, "sub_0053D220_SendUseStackable3F"),),
+        (_u8("cursor_spell_icon", 1), _u32("item_guid", 2), _u16("skill_id", 6)),
+        ("items/use",),
+        "Arm or clear client targetable item/identify/tome cursor spell mode.",
+    ),
+    S2COpcodeSpec(
+        0x40, "SetItemFlagsLegacy", 13, 0x0045E240, "sub_0045E240_CltPkt40ItemFlags", 13, 0, None,
+        "uncalled_builder", "immediate", ((0x0053D270, "sub_0053D270_SendItemFlags40"),),
+        (_u32("item_guid", 1), _u32("flags_mask", 5), _u32("set_flag", 9)),
+        ("items/inventory",),
+        "Uncalled 13-byte item flag updater (0 callers to 0x0053D270 in 1.14d; superseded by 18-byte 0x7D).",
+    ),
+    _disabled_s2c(0x41),
+    S2COpcodeSpec(
+        0x42, "ClearCursor", 6, 0x0045E270, "sub_0045E270_CltPkt42ClearCursor", 6, 0, None,
+        "live", "immediate", ((0x0053D2E0, "sub_0053D2E0_SendClearCursor42"),),
+        _S2C_UNIT6_FIELDS,
+        ("items/inventory", "items/trade"),
+        "Destroy/clear cursor item on client player unit.",
+    ),
+    _disabled_s2c(0x43),
+    _disabled_s2c(0x44),
+    S2COpcodeSpec(
+        0x45, "S2C_0x45_ClientNoop", 13, 0x0045E290, "sub_0045E290_CltPkt45Noop", 13, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 12),), (),
+        "13-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    _disabled_s2c(0x46),
+    S2COpcodeSpec(
+        0x47, "Relator1", 11, 0x0045E2A0, "sub_0045E2A0_CltPkt47Relator1", 11, 0, None,
+        "live", "immediate", ((0x0053D370, "sub_0053D370_SendRelator1_47"),),
+        (
+            _u8("unit_type", 1),
+            _pad("zero_2", 2, 1),
+            _u32("unit_guid", 3),
+            _pad("zero_7", 7, 4),
+        ),
+        ("stats/aggregate", "items/inventory"),
+        "Refresh client unit inventory/lighting/visual relator state (type, pad, guid, 4 zero bytes).",
+    ),
+    S2COpcodeSpec(
+        0x48, "Relator2", 11, 0x0045E2D0, "sub_0045E2D0_CltPkt48Relator2", 11, 0, None,
+        "live", "immediate", ((0x0053D3C0, "sub_0053D3C0_SendRelator2_48"),),
+        (
+            _u8("unit_type", 1),
+            _u8("param_flag", 2, read=False, note="written by 0x0053D3C0; unread by 0x004C1BF0"),
+            _u32("unit_guid", 3),
+            _pad("zero_7", 7, 4),
+        ),
+        ("stats/aggregate", "items/inventory"),
+        "Parameterized unit relator refresh (same client helper 0x004C1350 as 0x47 without edx=1).",
+    ),
+    _disabled_s2c(0x49),
+    _disabled_s2c(0x4A),
+    _disabled_s2c(0x4B),
+    S2COpcodeSpec(
+        0x4C, "UnitSkillOnTarget", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045DF00, "sub_0045DF00_CltPkt4CSkillCastUnit",
+        "live", "deferred_unit", ((0x0053D530, "sub_0053D530_SendSkillCastUnit4C99"),),
+        (
+            _u8("unit_type", 1),
+            _u32("caster_guid", 2),
+            _u16("skill_id", 6),
+            _u8("skill_level", 8),
+            _u8("target_type", 9),
+            _u32("target_guid", 10),
+            _u16("flags_or_zero", 14, read=False),
+        ),
+        ("skills/dispatch", "anim/timing"),
+        "Deferred per-unit non-triggered skill cast on target unit (triggered == 0 branch of 0x0053D530).",
+    ),
+    S2COpcodeSpec(
+        0x4D, "UnitCastSkillXY", 17, 0x0045C900, "sub_0045C900_CltPktNoop", 17, 0x0045DF60, "sub_0045DF60_CltPkt4DSkillCastXY",
+        "live", "deferred_unit",
+        ((0x0053D4D0, "sub_0053D4D0_SendSkillCastXY4D9A"), (0x0053D530, "sub_0053D530_SendSkillCastUnit4C99")),
+        (
+            _u8("unit_type", 1),
+            _u32("caster_guid", 2),
+            _u32("skill_id", 6),
+            _u8("skill_level", 10),
+            _u16("x", 11),
+            _u16("y", 13),
+            _u16("flags_or_zero", 15, read=False),
+        ),
+        ("skills/dispatch", "anim/timing"),
+        "Deferred per-unit non-triggered skill cast at ground (x, y) (triggered == 0 branch).",
+    ),
+    S2COpcodeSpec(
+        0x4E, "MercForHire", 7, 0x0045E3D0, "sub_0045E3D0_CltPkt4EMercForHire", 7, 0, None,
+        "live", "immediate", ((0x0053D7B0, "sub_0053D7B0_SendMercForHire4E"),),
+        (_u16("merc_slot_id", 1), _u32("merc_seed", 3)),
+        ("hirelings",),
+        "Append one hireable mercenary entry (slot index + 32-bit seed) to client hire UI list.",
+    ),
+    S2COpcodeSpec(
+        0x4F, "MercForHireListStart", 1, 0x0045E3C0, "sub_0045E3C0_CltPkt4FMercListDone", 1, 0, None,
+        "live", "immediate", ((0x0053B320, "sub_0053B320_SendBytePacket"),), (),
+        ("hirelings",),
+        "Reset/initialize client hireling roster table before streaming 0x4E entries (NPC classes 150/198/252/515).",
+    ),
+    S2COpcodeSpec(
+        0x50, "QuestMessage", 15, 0x0045E370, "sub_0045E370_CltPkt50QuestMsg", 15, 0, None,
+        "live", "immediate", ((0x0053D7E0, "sub_0053D7E0_SendQuestMessage50"),),
+        (
+            _u16("msg_type", 1),
+            _u16("arg0", 3),
+            _u16("arg1", 5),
+            _u16("arg2", 7),
+            _u16("arg3", 9),
+            _u16("arg4", 11),
+            _u16("arg5", 13),
+        ),
+        ("quests/progression",),
+        "Quest event / counter notification (msg_type 1..36, e.g. Den of Evil remaining monsters, Tal Rasha tomb).",
+    ),
+    S2COpcodeSpec(
+        0x51, "AssignObject", 14, 0x0045CBD0, "sub_0045CBD0_CltPkt51AssignObject", 14, 0, None,
+        "live", "immediate", ((0x0053BD10, "sub_0053BD10_SendAssignObject51"),),
+        (
+            _u8("unit_type", 1),
+            _u32("object_guid", 2),
+            _u16("object_class_id", 6),
+            _u16("x", 8),
+            _u16("y", 10),
+            _u8("object_mode", 12),
+            _u8("interact_type", 13, note="shrine type / destination level id for portals"),
+        ),
+        ("objects", "drlg/lifecycle", "quests/travel"),
+        "Spawn/assign type-2 world object in active client room with class, tile coordinates, mode and portal/shrine byte.",
+    ),
+    S2COpcodeSpec(
+        0x52, "QuestLogInfo", 42, 0x0045CC00, "sub_0045CC00_CltPkt52QuestLog", 42, 0, None,
+        "live", "immediate", ((0x0053D840, "sub_0053D840_SendQuestLogInfo52"),),
+        (_bytes("quest_log_bytes", 1, 41, note="41 per-quest log state bytes"),),
+        ("quests/progression",),
+        "Sync 41-byte quest-log UI state array in response to C2S 0x40.",
+    ),
+    S2COpcodeSpec(
+        0x53, "ActLightClock", 10, 0x0045E300, "sub_0045E300_CltPkt53ActClock", 10, 0, None,
+        "live", "immediate", ((0x0053C900, "sub_0053C900_ClientSendActClock"),),
+        (_u32("period_index", 1), _u32("tick_in_period", 5), _u8("eclipse_flag", 9)),
+        ("sim/frame", "quests/progression"),
+        "Synchronize client act daylight/eclipse clock (ActClockSet) and refresh local player lighting.",
+    ),
+    S2COpcodeSpec(
+        0x54, "S2C_0x54_ClientNoop", 3, 0x0045E3B0, "sub_0045E3B0_CltPkt54Noop", 3, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 2),), (),
+        "3-byte framing-enabled client jmp-to-ret stub (0x0045E3B0 -> 0x00473CA0) with zero server builders.",
+    ),
+    _disabled_s2c(0x55),
+    _disabled_s2c(0x56),
+    S2COpcodeSpec(
+        0x57, "MonsterUniqueEnchants", 14, 0x0045E400, "sub_0045E400_CltPkt57UniqueEnchants", 14, 0, None,
+        "live", "immediate", ((0x0053D880, "sub_0053D880_SendUniqueEnchants57"),),
+        (
+            _u32("mon_guid", 1),
+            _u8("mon_flag_type", 5),
+            _u16("name_seed", 6),
+            _u8("umod_0", 8),
+            _u8("umod_1", 9),
+            _u16("umod_2", 10),
+            _u16("minion_or_champ_flag", 12),
+        ),
+        ("monsters/special",),
+        "Update boss monster name seed and three MonUMod enchant IDs on client.",
+    ),
+    S2COpcodeSpec(
+        0x58, "OpenUiPanel", 7, 0x0045E490, "sub_0045E490_CltPkt58OpenUi", 7, 0, None,
+        "live", "immediate", ((0x0053D8D0, "sub_0053D8D0_SendOpenUi58"),),
+        (_u32("target_guid", 1), _u8("ui_id", 5), _u8("param", 6)),
+        ("items/cube", "items/vendors", "items/quality", "items/sockets-runewords", "objects"),
+        "Open client UI panel (stash, cube, imbue, socket, personalize, orifice).",
+    ),
+    S2COpcodeSpec(
+        0x59, "AssignPlayer", 26, 0x0045E4C0, "sub_0045E4C0_CltPkt59AssignPlayer", 26, 0, None,
+        "live", "immediate", ((0x0053E8F0, "sub_0053E8F0_SendAssignPlayer59"),),
+        (
+            _u32("player_guid", 1),
+            _u8("char_class", 5),
+            _bytes("char_name", 6, 16, note="16-byte NUL-padded character name"),
+            _u16("x", 22),
+            _u16("y", 24),
+        ),
+        ("player/creation", "drlg/lifecycle"),
+        "Create/assign player unit on client with class, 16-byte name, and tile coordinates.",
+    ),
+    S2COpcodeSpec(
+        0x5A, "EventMessage", 40, 0x0045E070, "sub_0045E070_CltPkt5AEventMsg", 40, 0, None,
+        "live", "immediate", ((0x0053C850, "sub_0053C850_SendEvent5A"),),
+        (
+            _u8("event_type", 1),
+            _u8("color", 2),
+            _u32("arg", 3),
+            _u8("arg_type", 7),
+            _bytes("name1", 8, 16, note="16-byte NUL-padded primary name"),
+            _bytes("name2", 24, 16, note="16-byte NUL-padded secondary/account name"),
+        ),
+        ("player/party", "items/trade", "quests/progression"),
+        "System/party/trade/hostility/drop/Slain-by banner event notification.",
+    ),
+    S2COpcodeSpec(
+        0x5B, "PlayerInGame", -1, 0x0045E4E0, "sub_0045E4E0_CltPkt5BPlayerInGame", -1, 0, None,
+        "live", "immediate", ((0x0053C940, "sub_0053C940_SendPlayerInGame5B"),),
+        (
+            _u16("pkt_len", 1, note="36 + len(char_name_2) + len(account_name); CltPacketGetSize checks avail >= 34"),
+            _u32("player_guid", 3),
+            _u8("char_class", 7),
+            _bytes("char_name_fixed", 8, 16, note="16-byte fixed character name"),
+            _u16("char_level", 24),
+            _u16("party_id", 26),
+            _u16("unused_28", 28),
+            _u16("unused_30", 30),
+            _u16("client_flags", 32),
+            FieldSpec("char_name_zstr", "zstr", 34, -1, True, "NUL-terminated character name copy"),
+            FieldSpec("account_zstr", "zstr", -1, -1, True, "NUL-terminated account string"),
+        ),
+        ("player/party", "player/creation"),
+        "Add/update roster entry for player in game (GUID, class, name, level, party id, flags, account).",
+    ),
+    S2COpcodeSpec(
+        0x5C, "PlayerLeftGame", 5, 0x0045E530, "sub_0045E530_CltPkt5CPlayerLeft", 5, 0, None,
+        "live", "immediate", ((0x0053CA90, "sub_0053CA90_SendPlayerLeft5C"),),
+        (_u32("player_guid", 1),),
+        ("player/party",),
+        "Remove departing player GUID from client roster.",
+    ),
+    S2COpcodeSpec(
+        0x5D, "QuestItemState", 6, 0x0045E540, "sub_0045E540_CltPkt5DQuestStatus", 6, 0, None,
+        "live", "immediate", ((0x0053D710, "sub_0053D710_SendQuestStatus5D"),),
+        (_u8("quest_id", 1), _u8("alert_flags", 2), _u8("filter_status", 3), _u16("extra_count", 4)),
+        ("quests/progression",),
+        "Per-quest state/icon/remaining-counter notification.",
+    ),
+    S2COpcodeSpec(
+        0x5E, "GameQuestAvailability", 38, 0x0045E570, "sub_0045E570_CltPkt5EGameQuestAvail", 38, 0, None,
+        "live", "immediate", ((0x0053D830, "sub_0053D830_SendGameQuestAvail5E"),),
+        (_bytes("quest_avail_bytes", 1, 37, note="37 per-quest availability summary bytes"),),
+        ("quests/progression",),
+        "Sync 37-byte game quest availability summary array on join.",
+    ),
+    S2COpcodeSpec(
+        0x5F, "PlayerClear", 5, 0x0045E5D0, "sub_0045E5D0_CltPkt5FPlayerClear", 5, 0, None,
+        "live", "immediate", ((0x0053B400, "sub_0053B400_SendDwordPacket"),),
+        (_u32("value", 1),),
+        ("player/creation",),
+        "Sync 32-bit player-data initialization word on client player creation.",
+    ),
+    S2COpcodeSpec(
+        0x60, "TownPortalState", 7, 0x0045E610, "sub_0045E610_CltPkt60TownPortalState", 7, 0, None,
+        "live", "immediate", ((0x0053D900, "sub_0053D900_SendTownPortalState60"),),
+        (_u8("state_flags", 1), _u8("dest_level_id", 2), _u32("portal_obj_guid", 3)),
+        ("quests/travel", "objects"),
+        "Update town-portal object destination level ID and state flags (object classes 59/60).",
+    ),
+    S2COpcodeSpec(
+        0x61, "CanGoToAct", 2, 0x0045E660, "sub_0045E660_CltPkt61CanGoAct", 2, 0, None,
+        "live", "immediate", ((0x0053D940, "sub_0053D940_SendCanGoAct61"),),
+        (_u8("max_act", 1),),
+        ("quests/travel", "quests/progression"),
+        "Unlock act travel destination tab on client.",
+    ),
+    S2COpcodeSpec(
+        0x62, "QuestIntroFlag", 7, 0x0045D390, "sub_0045D390_CltPkt62QuestIntroFlag", 7, 0, None,
+        "live", "immediate", ((0x0053D6D0, "sub_0053D6D0_SendQuestIntroFlag62"),),
+        (
+            _u8("intro_index", 1),
+            _u32("value_or_guid", 2),
+            _pad("zero_6", 6, 1, "zeroed trailing byte in 0x0053D6D0"),
+        ),
+        ("quests/progression", "save/d2s"),
+        "Sync NPC/act intro state flag on client.",
+    ),
+    S2COpcodeSpec(
+        0x63, "OpenWaypointMenu", 21, 0x0045E670, "sub_0045E670_CltPkt63WaypointMenu", 21, 0, None,
+        "live", "immediate", ((0x0053D960, "sub_0053D960_SendWaypointMenu63"),),
+        (_u32("waypoint_guid", 1), _bytes("waypoint_bitmask", 5, 16, note="16-byte unlocked waypoint bitfield")),
+        ("quests/travel", "save/d2s", "objects"),
+        "Open client waypoint menu with waypoint object GUID and unlocked waypoint bitmask.",
+    ),
+    _disabled_s2c(0x64),
+    S2COpcodeSpec(
+        0x65, "PlayerKillCount", 7, 0x0045E6B0, "sub_0045E6B0_CltPkt65PlayerKillCount", 7, 0, None,
+        "live", "immediate", ((0x0053D9C0, "sub_0053D9C0_SendPlayerKillCount65"),),
+        (_u32("player_guid", 1), _u16("kill_count", 5)),
+        ("combat/damage",),
+        "Update arena/player kill counter for player_guid.",
+    ),
+    S2COpcodeSpec(
+        0x66, "S2C_0x66_ClientNoop", 7, 0x0045E6C0, "sub_0045E6C0_CltPkt66Noop", 7, 0, None,
+        "client_stub", "noop", (), (_pad("unused_1", 1, 6),), (),
+        "7-byte framing-enabled client ret stub with zero server builders in 1.14d.",
+    ),
+    S2COpcodeSpec(
+        0x67, "NpcMove", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045CDE0, "sub_0045CDE0_CltPkt67MonMove",
+        "live", "deferred_unit",
+        ((0x0053B710, "sub_0053B710_SendMonMove67"), (0x0053B910, "sub_0053B910_SendMonMoveXY67")),
+        (
+            _u32("mon_guid", 1),
+            _u8("move_type", 5, note="0x01 walk, 0x17 run"),
+            _u16("x", 6),
+            _u16("y", 8),
+            _u8("anim_param", 10),
+            _u8("dir_or_flag", 11),
+            _u8("vel_mode", 12),
+            _i16("vel_override", 13),
+            _u8("extra_flag", 15),
+        ),
+        ("monsters/ai/machinery", "anim/movement", "path/search"),
+        "Deferred per-monster movement command to ground coordinates (x, y).",
+    ),
+    S2COpcodeSpec(
+        0x68, "NpcMoveToTarget", 21, 0x0045C900, "sub_0045C900_CltPktNoop", 21, 0x0045CE30, "sub_0045CE30_CltPkt68MonMoveTarget",
+        "live", "deferred_unit",
+        ((0x0053B5F0, "sub_0053B5F0_SendMonMoveTarget68"), (0x0053B7F0, "sub_0053B7F0_SendMonMoveTargetXY68")),
+        (
+            _u32("mon_guid", 1),
+            _u8("move_type", 5, note="0x00 walk-to-unit, 0x18 run-to-unit"),
+            _u16("cur_x", 6),
+            _u16("cur_y", 8),
+            _u8("target_type", 10),
+            _u32("target_guid", 11),
+            _u8("anim_param", 15),
+            _u8("dir_or_flag", 16),
+            _u8("vel_mode", 17),
+            _i16("vel_override", 18),
+            _u8("extra_flag", 20),
+        ),
+        ("monsters/ai/machinery", "anim/movement", "path/search"),
+        "Deferred per-monster movement command toward target unit from (cur_x, cur_y).",
+    ),
+    S2COpcodeSpec(
+        0x69, "SetNpcMode", 12, 0x0045C900, "sub_0045C900_CltPktNoop", 12, 0x0045CEA0, "sub_0045CEA0_CltPkt69MonState",
+        "live", "deferred_unit", ((0x0053BA40, "sub_0053BA40_SendMonState69"),),
+        (
+            _u32("mon_guid", 1),
+            _u8("mon_mode", 5),
+            _u16("x", 6),
+            _u16("y", 8),
+            _u8("life_pct_128", 10),
+            _u8("anim_param", 11),
+        ),
+        ("monsters/ai/machinery", "anim/timing", "monsters/stats"),
+        "Deferred per-monster mode/corpse/revive/knockback state transition with position and life byte.",
+    ),
+    S2COpcodeSpec(
+        0x6A, "NpcModeTarget", 12, 0x0045C900, "sub_0045C900_CltPktNoop", 12, 0x0045CEF0, "sub_0045CEF0_CltPkt6AMonStateUnk",
+        "live", "deferred_unit", ((0x0053B9F0, "sub_0053B9F0_SendMonStateUnk6A"),),
+        (
+            _u32("mon_guid", 1),
+            _u8("mon_mode", 5),
+            _u8("target_type", 6),
+            _u32("target_guid", 7),
+            _u8("anim_param", 11),
+        ),
+        ("monsters/ai/machinery", "anim/timing"),
+        "Deferred per-monster targeted mode change.",
+    ),
+    S2COpcodeSpec(
+        0x6B, "NpcActionXY", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045CF40, "sub_0045CF40_CltPkt6BMonActionXY",
+        "live", "deferred_unit", ((0x0053BB00, "sub_0053BB00_SendMonActionXY6B"),),
+        (
+            _u32("mon_guid", 1),
+            _u8("action_mode", 5),
+            _u16("target_x", 6),
+            _u16("target_y", 8),
+            _u8("hit_or_flag", 10),
+            _u8("anim_param", 11),
+            _u16("cur_x", 12),
+            _u16("cur_y", 14),
+        ),
+        ("monsters/ai/machinery", "combat/delivery", "anim/timing"),
+        "Deferred per-monster attack/action at ground coordinates (target_x, target_y) from (cur_x, cur_y).",
+    ),
+    S2COpcodeSpec(
+        0x6C, "NpcAttackTarget", 16, 0x0045C900, "sub_0045C900_CltPktNoop", 16, 0x0045CFB0, "sub_0045CFB0_CltPkt6CMonAttackUnit",
+        "live", "deferred_unit", ((0x0053BAA0, "sub_0053BAA0_SendMonAttackUnit6C"),),
+        (
+            _u32("mon_guid", 1),
+            _u8("attack_mode", 5),
+            _u8("target_type", 6),
+            _u32("target_guid", 7),
+            _u8("hit_or_flag", 11),
+            _u16("cur_x", 12),
+            _u16("cur_y", 14),
+        ),
+        ("monsters/ai/machinery", "combat/delivery", "anim/timing"),
+        "Deferred per-monster attack mode against target unit from (cur_x, cur_y).",
+    ),
+    S2COpcodeSpec(
+        0x6D, "NpcStop", 10, 0x0045C900, "sub_0045C900_CltPktNoop", 10, 0x0045D010, "sub_0045D010_CltPkt6DMonStop",
+        "live", "deferred_unit", ((0x0053BB70, "sub_0053BB70_SendMonStop6D"),),
+        (_u32("mon_guid", 1), _u16("x", 5), _u16("y", 7), _u8("life_pct_128", 9)),
+        ("monsters/ai/machinery", "anim/movement", "monsters/stats"),
+        "Deferred per-monster stop / neutral sync at (x, y) with 0..128 life byte (increments client stat 328).",
+    ),
+    S2COpcodeSpec(
+        0x6E, "S2C_0x6E_DeferredStub", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0x0045D0A0, "sub_0045D0A0_CltPkt6ENoop",
+        "client_stub", "deferred_unit", (), (), (),
+        "1-byte deferred f2 ret stub (paired with uncalled server ret-8 stub 0x0053BBC0; zero senders).",
+    ),
+    S2COpcodeSpec(
+        0x6F, "S2C_0x6F_DeferredStub", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0x0045D0B0, "sub_0045D0B0_CltPkt6FNoop",
+        "client_stub", "deferred_unit", (), (), (),
+        "1-byte deferred f2 ret stub (paired with uncalled server ret-8 stub 0x0053BBD0; zero senders).",
+    ),
+    S2COpcodeSpec(
+        0x70, "S2C_0x70_DeferredStub", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0x0045D0C0, "sub_0045D0C0_CltPkt70Noop",
+        "client_stub", "deferred_unit", (), (), (),
+        "1-byte deferred f2 ret stub (paired with uncalled server ret-8 stub 0x0053BBE0; zero senders).",
+    ),
+    S2COpcodeSpec(
+        0x71, "S2C_0x71_DeferredStub", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0x0045D0D0, "sub_0045D0D0_CltPkt71Noop",
+        "client_stub", "deferred_unit", (), (), (),
+        "1-byte deferred f2 ret stub (paired with uncalled server ret-8 stub 0x0053BBF0; zero senders).",
+    ),
+    S2COpcodeSpec(
+        0x72, "S2C_0x72_DeferredStub", 1, 0x0045C900, "sub_0045C900_CltPktNoop", 1, 0x0045D0E0, "sub_0045D0E0_CltPkt72Noop",
+        "client_stub", "deferred_unit", (), (), (),
+        "1-byte deferred f2 ret stub (paired with uncalled server ret-8 stub 0x0053BC00; zero senders).",
+    ),
+    S2COpcodeSpec(
+        0x73, "SpawnServerMissile", 32, 0x0045E6D0, "sub_0045E6D0_CltPkt73MissileData", 32, 0, None,
+        "live", "immediate", ((0x0053DA10, "sub_0053DA10_SendMissileData73"),),
+        (
+            _u32("unused_1", 1, read=False, note="copied in 32B struct; unread by 0x0045E6D0"),
+            _u16("missile_class_id", 5),
+            _u32("x", 7),
+            _u32("y", 11),
+            _u32("target_x", 15),
+            _u32("target_y", 19),
+            _u16("start_frame", 23),
+            _u8("owner_type", 25),
+            _u32("owner_guid", 26),
+            _u8("skill_level", 30),
+            _u8("pierce_idx", 31),
+        ),
+        ("skills/missiles",),
+        "Spawn server-authoritative missile on client with coordinates, velocity/target, owner and skill level.",
+    ),
+    S2COpcodeSpec(
+        0x74, "PlayerCorpseAssign", 10, 0x0045E7B0, "sub_0045E7B0_CltPkt74CorpseAssign", 10, 0, None,
+        "live", "immediate", ((0x0053DA40, "sub_0053DA40_SendCorpseAssign74"),),
+        (_u8("assign_flag", 1), _u32("owner_player_guid", 2), _u32("corpse_guid", 6)),
+        ("player/creation", "items/inventory"),
+        "Link or unlink dead player corpse unit GUID to its owner player GUID on client.",
+    ),
+    S2COpcodeSpec(
+        0x75, "PartyPlayerInfo", 13, 0x0045E7E0, "sub_0045E7E0_CltPkt75PartyPlayerInfo", 13, 0, None,
+        "live", "immediate", ((0x0053DA90, "sub_0053DA90_SendPartyPlayerInfo75"),),
+        (
+            _u32("player_guid", 1),
+            _u16("party_id", 5),
+            _u16("char_level", 7),
+            _u16("relation_flags", 9),
+            _u16("in_my_party", 11),
+        ),
+        ("player/party",),
+        "Update party ID, character level, relation flags and party membership for player_guid.",
+    ),
+    S2COpcodeSpec(
+        0x76, "PlayerInProximity", 6, 0x0045E050, "sub_0045E050_CltPkt76PlayerOverfull", 6, 0, None,
+        "live", "immediate", ((0x0053B3D0, "sub_0053B3D0_SendUnitPacket6"),),
+        _S2C_UNIT6_FIELDS,
+        ("items/inventory",),
+        "Notify client of player overfull/drop warning event on unit.",
+    ),
+    S2COpcodeSpec(
+        0x77, "TradeButtonAction", 2, 0x0045E800, "sub_0045E800_CltPkt77TradeUi", 2, 0, None,
+        "live", "immediate", ((0x0053CAB0, "sub_0053CAB0_SendTrade77"),),
+        (_u8("trade_action", 1),),
+        ("items/trade", "items/cube"),
+        "Update player-to-player trade / stash / cube UI button state (accept, unaccept, close, no-room).",
+    ),
+    S2COpcodeSpec(
+        0x78, "StartPlayerTrade", 21, 0x0045E810, "sub_0045E810_CltPkt78TradeOpen", 21, 0, None,
+        "live", "immediate", ((0x0053CAD0, "sub_0053CAD0_SendTrade78"),),
+        (_bytes("partner_name", 1, 16, note="16-byte NUL-padded partner character name"), _u32("partner_guid", 17)),
+        ("items/trade",),
+        "Open player-to-player trade screen with partner name and GUID.",
+    ),
+    S2COpcodeSpec(
+        0x79, "GoldInTrade", 6, 0x0045E850, "sub_0045E850_CltPkt79GoldInTrade", 6, 0, None,
+        "live", "immediate", ((0x0053CBE0, "sub_0053CBE0_SendGold79"),),
+        (_u8("is_my_gold", 1), _u32("gold_amount", 2)),
+        ("items/trade",),
+        "Update offered gold amount on own or partner side of trade screen.",
+    ),
+    S2COpcodeSpec(
+        0x7A, "SummonAction", 13, 0x0045E860, "sub_0045E860_CltPkt7ASummonChange", 13, 0, None,
+        "live", "immediate", ((0x0053CB30, "sub_0053CB30_SendSummonChange7A"),),
+        (
+            _u8("is_add", 1, note="1 add pet icon, 0 remove pet icon"),
+            _u8("skill_tree_or_pet_type", 2),
+            _u16("pet_class_id", 3),
+            _u32("player_guid", 5),
+            _u32("pet_guid", 9),
+        ),
+        ("skills/catalogue", "hirelings"),
+        "Add or remove summoned pet / minion icon on client HUD.",
+    ),
+    S2COpcodeSpec(
+        0x7B, "AssignSkillHotkey", 8, 0x0045E8D0, "sub_0045E8D0_CltPkt7BAssignHotkey", 8, 0, None,
+        "live", "immediate", ((0x0053DB20, "sub_0053DB20_SendAssignHotkey7B"),),
+        (
+            _u8("hotkey_slot", 1),
+            _u16("skill_and_hand", 2, note="bits 0..11 skill_id (0xFFF -> none), bit 15 is_left"),
+            _u32("owner_item_guid", 4),
+        ),
+        ("save/d2s", "skills/dispatch"),
+        "Sync saved skill hotkey slot, left/right hand bit, skill ID and item owner GUID to client.",
+    ),
+    S2COpcodeSpec(
+        0x7C, "UseSpecialScroll", 6, 0x0045E910, "sub_0045E910_CltPkt7CUseSpecialItem", 6, 0, None,
+        "live", "immediate", ((0x0053B3D0, "sub_0053B3D0_SendUnitPacket6"),),
+        (_u8("scroll_kind", 1), _u32("item_guid", 2)),
+        ("quests/progression", "items/use"),
+        "Open Scroll of Inifuss / Malah's Potion special item message panel on client.",
+    ),
+    S2COpcodeSpec(
+        0x7D, "SetItemFlags", 18, 0x0045E930, "sub_0045E930_CltPkt7DSetItemFlags", 18, 0, None,
+        "live", "immediate", ((0x0053D440, "sub_0053D440_SendSetItemFlags7D"),),
+        (
+            _u8("owner_unit_type", 1),
+            _u32("owner_unit_guid", 2),
+            _u32("item_guid", 6),
+            _u32("flags_mask", 10),
+            _u32("set_flag", 14),
+        ),
+        ("items/inventory", "items/economy", "items/sockets-runewords", "items/quality"),
+        "Set or clear item flag bits (identified, broken, socketed, personalized, etc.) on client item unit.",
+    ),
+    S2COpcodeSpec(
+        0x7E, "CMncfLogonCheck", 5, 0x0045E970, "sub_0045E970_CltPkt7ELogonCheck", 5, 0, None,
+        "live", "immediate", ((0x0053DB70, "sub_0053DB70_SendLogonCheck7E"),),
+        (_pad("uninit_1", 1, 4, "uninitialized in 0x0053DB70 and unread by 0x0045E970"),),
+        ("sim/frame",),
+        "5-byte logon/act environment check notification (payload bytes +1..4 unwritten and unread).",
+    ),
+    S2COpcodeSpec(
+        0x7F, "PartyMemberLoc", 10, 0x0045E990, "sub_0045E990_CltPkt7FPartyMemberLoc", 10, 0, None,
+        "live", "immediate", ((0x0053CDF0, "sub_0053CDF0_ClientSendPartyUnit"),),
+        (
+            _u8("is_player", 1, note="1 when unitType == 0 (player), 0 for pet"),
+            _u16("life_pct", 2, note="UnitLifePct capped at 0xFFFF"),
+            _u32("unit_guid", 4),
+            _u16("level_id", 8),
+        ),
+        ("player/party", "sim/frame"),
+        "Periodic party-member / pet life percentage and level ID update when cache changed (0x0053CD80).",
+    ),
+    _disabled_s2c(
+        0x80,
+        f0_addr=0,
+        f0_symbol=None,
+        handler_size=4,
+        f2_addr=0,
+        f2_symbol=None,
+        summary="Disabled in g_CltPacketSizes (0); sole g_ClientPktHandlers row with f0 == NULL ({NULL, 4, NULL}).",
+    ),
+    S2COpcodeSpec(
+        0x81, "AssignMerc", 20, 0x0045E890, "sub_0045E890_CltPkt81MercAssign", 20, 0, None,
+        "live", "immediate", ((0x0053CB80, "sub_0053CB80_SendMercAssign81"),),
+        (
+            _u8("merc_kind", 1),
+            _u16("merc_class_id", 2),
+            _u32("owner_player_guid", 4),
+            _u32("merc_guid", 8),
+            _u32("merc_seed", 12),
+            _u32("name_or_wseed", 16),
+        ),
+        ("hirelings",),
+        "Bind active hireling monster GUID, class ID, owner player GUID and seeds on client.",
+    ),
+    S2COpcodeSpec(
+        0x82, "PortalOwnership", 29, 0x0045E9D0, "sub_0045E9D0_CltPkt82PortalOwner", 29, 0, None,
+        "live", "immediate", ((0x0053DB90, "sub_0053DB90_SendPortalOwner82"),),
+        (
+            _u32("owner_guid", 1),
+            _bytes("owner_name", 5, 16, note="16-byte NUL-padded portal owner name"),
+            _u32("local_portal_guid", 21),
+            _u32("remote_portal_guid", 25),
+        ),
+        ("quests/travel", "objects", "player/party"),
+        "Bind town-portal owner GUID, 16-byte character name, and paired local/remote portal object GUIDs.",
+    ),
+    _disabled_s2c(
+        0x83,
+        server_builders=((0x0053DC20, "sub_0053DC20_SendDisabled83"),),
+        summary="Disabled in g_CltPacketSizes (0); retains uncalled 17-byte D2Game builder 0x0053DC20 (0 callers).",
+    ),
+    _disabled_s2c(
+        0x84,
+        server_builders=((0x0053DCC0, "sub_0053DCC0_SendDisabled84"),),
+        summary="Disabled in g_CltPacketSizes (0); retains uncalled 21-byte D2Game builder 0x0053DCC0 (0 callers).",
+    ),
+    _disabled_s2c(0x85),
+    _disabled_s2c(0x86),
+    _disabled_s2c(0x87),
+    _disabled_s2c(
+        0x88,
+        server_builders=((0x0053DD20, "sub_0053DD20_SendDisabled88"),),
+        summary="Disabled in g_CltPacketSizes (0); retains uncalled 29-byte D2Game builder 0x0053DD20 (0 callers).",
+    ),
+    S2COpcodeSpec(
+        0x89, "SpecialQuestEvent", 2, 0x0045EA30, "sub_0045EA30_CltPkt89SpecialQuest", 2, 0, None,
+        "live", "immediate", ((0x0053DFE0, "sub_0053DFE0_SendSpecialQuest89"),),
+        (_u8("event_id", 1),),
+        ("quests/progression",),
+        "Trigger client quest cinematic/palette/earthquake event (Den of Evil light clear, Baal laugh, etc.).",
+    ),
+    S2COpcodeSpec(
+        0x8A, "NpcWantsToInteract", 6, 0x0045EA40, "sub_0045EA40_CltPkt8ANpcWantsInteract", 6, 0, None,
+        "live", "immediate", ((0x0053DFF0, "sub_0053DFF0_SendNpcWantsInteract8A"),),
+        _S2C_UNIT6_FIELDS,
+        ("quests/progression",),
+        "Show overhead exclamation / quest-attention indicator over NPC monster unit.",
+    ),
+    S2COpcodeSpec(
+        0x8B, "PlayerPartyStatus", 6, 0x0045EA60, "sub_0045EA60_CltPkt8BPartyStatus", 6, 0, None,
+        "live", "immediate", ((0x0053DDC0, "sub_0053DDC0_SendPartyStatus8B"),),
+        (_u32("player_guid", 1), _u8("party_status", 5, note="0 unpartied, 1 in party, 2 invited")),
+        ("player/party",),
+        "Update party invitation/membership status byte for player_guid.",
+    ),
+    S2COpcodeSpec(
+        0x8C, "PlayerRelationship", 11, 0x0045EA70, "sub_0045EA70_CltPkt8CPlayerRelation", 11, 0, None,
+        "live", "immediate",
+        ((0x0053DDF0, "sub_0053DDF0_SendPlayerRelation8C"), (0x0053DE50, "sub_0053DE50_BroadcastRelation8C")),
+        (_u32("subject_player_guid", 1), _u32("object_player_guid", 5), _u16("relation_mask", 9)),
+        ("player/party",),
+        "Sync pairwise PlayerPair relation bitmask (hostile, loot permission, squelch, party) between two players.",
+    ),
+    S2COpcodeSpec(
+        0x8D, "AssignPlayerToParty", 7, 0x0045EA90, "sub_0045EA90_CltPkt8DPlayerParty", 7, 0, None,
+        "live", "immediate",
+        ((0x0053DE90, "sub_0053DE90_SendPlayerParty8D"), (0x0053DF00, "sub_0053DF00_BroadcastParty8D")),
+        (_u32("player_guid", 1), _u16("party_id", 5)),
+        ("player/party",),
+        "Assign player_guid to 16-bit party_id (0xFFFF when leaving party).",
+    ),
+    S2COpcodeSpec(
+        0x8E, "AssignCorpseToPlayer", 10, 0x0045EAA0, "sub_0045EAA0_CltPkt8ECorpseRelation", 10, 0, None,
+        "live", "immediate",
+        ((0x0053DF50, "sub_0053DF50_SendCorpseRelation8E"), (0x0053DFB0, "sub_0053DFB0_BroadcastCorpseRel8E")),
+        (_u8("assign_flag", 1), _u32("player_guid", 2), _u32("corpse_guid", 6)),
+        ("player/party", "player/creation"),
+        "Assign or clear corpse unit ownership/loot association in client roster.",
+    ),
+    S2COpcodeSpec(
+        0x8F, "Pong", 33, 0x0045EB00, "sub_0045EB00_CltPkt8FPong", 33, 0, None,
+        "live", "immediate", ((0x0053E020, "sub_0053E020_SendPong8F"),),
+        (_bytes("zero_echo", 1, 32, note="32 zeroed bytes copied to client globals 0x007A04D4..0x007A04F3"),),
+        ("sim/frame",),
+        "33-byte server pong reply to C2S 0x6D ping.",
+    ),
+    S2COpcodeSpec(
+        0x90, "PartyMemberCoords", 13, 0x0045E9C0, "sub_0045E9C0_CltPkt90PartyMemberXY", 13, 0, None,
+        "live", "immediate", ((0x0053CDF0, "sub_0053CDF0_ClientSendPartyUnit"),),
+        (_u32("unit_guid", 1), _u32("x", 5), _u32("y", 9)),
+        ("player/party", "sim/frame"),
+        "Periodic automap world (x, y) update for party player with UnitEdgeDistance > 50 subtiles.",
+    ),
+    S2COpcodeSpec(
+        0x91, "NpcGossipList", 26, 0x0045E580, "sub_0045E580_CltPkt91NpcGossipList", 26, 0, None,
+        "live", "immediate", ((0x0053E060, "sub_0053E060_SendNpcGossipList91"),),
+        (_u8("act", 1), _bytes("npc_monstats_ids", 2, 24, note="12 x u16 MonStats class IDs")),
+        ("quests/progression",),
+        "Sync act NPC gossip availability list (up to 12 sixteen-bit MonStats IDs).",
+    ),
+    S2COpcodeSpec(
+        0x92, "RemoveUnitDisplay", 6, 0x0045E5B0, "sub_0045E5B0_CltPkt92RemoveTradeObj", 6, 0, None,
+        "live", "immediate", ((0x0053B3D0, "sub_0053B3D0_SendUnitPacket6"),),
+        _S2C_UNIT6_FIELDS,
+        ("items/trade", "items/inventory"),
+        "Clear/remove unit item display on client during trade cancellation/teardown.",
+    ),
+    S2COpcodeSpec(
+        0x93, "UnknownPlayerAction93", 8, 0x0045DD10, "sub_0045DD10_CltPkt93Unknown", 8, 0, None,
+        "uncalled_builder", "immediate", ((0x0053C6F0, "sub_0053C6F0_SendUnknown93"),),
+        (_u32("player_guid", 1), _u8("signed_arg", 5), _u8("arg2", 6), _u8("arg3", 7)),
+        (),
+        "Uncalled 8-byte player packet (0 callers to 0x0053C6F0 in 1.14d; client handler 0x0045DD10).",
+    ),
+    S2COpcodeSpec(
+        0x94, "BaseSkillLevels", -1, 0x0045DD60, "sub_0045DD60_CltPkt94BaseSkills", -1, 0, None,
+        "live", "immediate", ((0x0053C5D0, "sub_0053C5D0_SendBaseSkills94"),),
+        (
+            _u8("count", 1, note="packet length = 6 + 3 * count"),
+            _u32("player_guid", 2),
+            FieldSpec("skills_raw", "bytes", 6, -1, True, "count * 3B {u16 skill_id, u8 base_level}"),
+        ),
+        ("player/creation", "skills/dispatch", "save/d2s"),
+        "Bulk sync all learned base skill levels (6 + 3*count bytes) on player join/respec.",
+    ),
+    S2COpcodeSpec(
+        0x95, "PlayerLifeManaBits", 13, 0x0045DB20, "sub_0045DB20_CltPkt95LifeMana", 13, 0, None,
+        "live", "immediate", ((0x0053C320, "sub_0053C320_SendLifeMana95"),),
+        (
+            _bytes(
+                "packed_bits", 1, 12,
+                note="LSB-first after 8b op: 15b hp, 15b mp, 15b stam, 16b x, 16b y, 8b vx, 8b vy, 3b pad",
+            ),
+        ),
+        ("stats/aggregate", "anim/movement", "sim/frame"),
+        "13-byte bit-packed local player life, mana, stamina, position and velocity update.",
+    ),
+    S2COpcodeSpec(
+        0x96, "WalkVerifyBits", 9, 0x0045DC50, "sub_0045DC50_CltPkt96WalkVerify", 9, 0, None,
+        "live", "immediate", ((0x0053C3F0, "sub_0053C3F0_SendWalkVerify96"),),
+        (
+            _bytes(
+                "packed_bits", 1, 8,
+                note="LSB-first after 8b op: 15b stam, 16b x, 16b y, 8b vx, 8b vy, 1b pad",
+            ),
+        ),
+        ("anim/movement", "stats/aggregate", "sim/frame"),
+        "9-byte bit-packed local player stamina, position and velocity update.",
+    ),
+    S2COpcodeSpec(
+        0x97, "WeaponSwitch", 1, 0x0045EAD0, "sub_0045EAD0_CltPkt97WeaponSwitch", 1, 0, None,
+        "live", "immediate", ((0x0053E110, "sub_0053E110_SendWeaponSwitch97"),), (),
+        ("items/inventory", "stats/aggregate"),
+        "Confirm active weapon-set swap on client in response to C2S 0x60.",
+    ),
+    S2COpcodeSpec(
+        0x98, "UpdateEvilUrnValue", 7, 0x0045DE50, "sub_0045DE50_CltPkt98EvilUrnState", 7, 0, None,
+        "live", "immediate", ((0x0053E0A0, "sub_0053E0A0_SendEvilUrnState98"),),
+        (_u32("mon_guid", 1), _u16("value", 5)),
+        ("monsters/ai/catalogue",),
+        "Sync 16-bit MonsterData+0x40 word (0xFFFF -> -1) on client monster unit.",
+    ),
+    S2COpcodeSpec(
+        0x99, "SkillTriggeredOnUnit", 16, 0x0045DE80, "sub_0045DE80_CltPkt99SkillTrigUnit", 16, 0, None,
+        "live", "immediate", ((0x0053D530, "sub_0053D530_SendSkillCastUnit4C99"),),
+        (
+            _u8("caster_type", 1),
+            _u32("caster_guid", 2),
+            _u16("skill_id", 6),
+            _u8("skill_level", 8),
+            _u8("target_type", 9),
+            _u32("target_guid", 10),
+            _u16("flags", 14),
+        ),
+        ("skills/dispatch", "combat/delivery"),
+        "Immediate item/proc-triggered skill cast on target unit (triggered != 0 branch of 0x0053D530).",
+    ),
+    S2COpcodeSpec(
+        0x9A, "SkillTriggeredAtXY", 17, 0x0045DEC0, "sub_0045DEC0_CltPkt9ASkillTrigXY", 17, 0, None,
+        "live", "immediate",
+        ((0x0053D4D0, "sub_0053D4D0_SendSkillCastXY4D9A"), (0x0053D530, "sub_0053D530_SendSkillCastUnit4C99")),
+        (
+            _u8("caster_type", 1),
+            _u32("caster_guid", 2),
+            _u16("skill_id", 6),
+            _pad("zero_8", 8, 2, "high word of u32 skill_id written by server; client reads u16 at +6"),
+            _u8("skill_level", 10),
+            _u16("x", 11),
+            _u16("y", 13),
+            _u16("flags", 15),
+        ),
+        ("skills/dispatch", "combat/delivery"),
+        "Immediate item/proc-triggered skill cast at ground (x, y) (triggered != 0 branch).",
+    ),
+    S2COpcodeSpec(
+        0x9B, "MercDeadInfo", 7, 0x0045EAC0, "sub_0045EAC0_CltPkt9BMercDeadInfo", 7, 0, None,
+        "live", "immediate", ((0x0053E0E0, "sub_0053E0E0_SendMercDeadInfo9B"),),
+        (
+            _u16("merc_name_id", 1),
+            _u32("revive_cost", 3, note="client 0x0045EAC0 reads only low u16 at +3 (stock cap 50000 fits)"),
+        ),
+        ("hirelings", "items/economy"),
+        "Sync dead mercenary name string ID and resurrection gold cost on join/death.",
+    ),
+    S2COpcodeSpec(
+        0x9C, "WorldItemAction", -1, 0x0045EB10, "sub_0045EB10_CltPkt9CWorldItem", -1, 0, None,
+        "live", "immediate", ((0x0053EAE0, "sub_0053EAE0_SendWorldItemAction9C"),),
+        (
+            _u8("action", 1, note="0x00..0x17 world/ground/store/container item actions"),
+            _u8("pkt_len", 2, note="total packet length 8..252 bytes"),
+            _u8("category", 3),
+            _u32("item_guid", 4),
+            FieldSpec("item_bitstream", "bytes", 8, -1, True, "D2S/item bitstream encoded by ITEMS_Serialize"),
+        ),
+        (
+            "items/inventory", "items/quality", "items/affixes", "items/uniques-sets",
+            "items/properties", "items/sockets-runewords", "items/vendors", "save/d2s",
+        ),
+        "Variable-length world/ground/store/stash/cube/belt item creation and placement bitstream.",
+    ),
+    S2COpcodeSpec(
+        0x9D, "OwnedItemAction", -1, 0x0045EC70, "sub_0045EC70_CltPkt9DOwnedItem", -1, 0, None,
+        "live", "immediate", ((0x0053CEF0, "sub_0053CEF0_SendOwnedItemAction9D"),),
+        (
+            _u8("action", 1, note="0x00..0x17 equipped/socket/mercenary/trade owned item actions"),
+            _u8("pkt_len", 2, note="total packet length 13..256 bytes"),
+            _u8("category", 3),
+            _u32("item_guid", 4),
+            _u8("owner_unit_type", 8),
+            _u32("owner_unit_guid", 9),
+            FieldSpec("item_bitstream", "bytes", 13, -1, True, "D2S/item bitstream encoded by ITEMS_Serialize"),
+        ),
+        ("items/inventory", "items/sockets-runewords", "items/trade", "hirelings", "save/d2s"),
+        "Variable-length unit-owned item equip/unequip/swap/socket/mercenary bitstream.",
+    ),
+    S2COpcodeSpec(
+        0x9E, "MercStatByte", 7, 0x0045D540, "sub_0045D540_CltPkt9EA2MercStat", 7, 0, None,
+        "live", "immediate", ((0x0053BEE0, "sub_0053BEE0_SendMercStat9EA0"),),
+        (_u8("stat_id", 1), _u32("merc_guid", 2), _u8("value", 6)),
+        ("hirelings", "stats/aggregate"),
+        "Set mercenary/unit base stat_id to unsigned 8-bit value.",
+    ),
+    S2COpcodeSpec(
+        0x9F, "MercStatWord", 8, 0x0045D540, "sub_0045D540_CltPkt9EA2MercStat", 8, 0, None,
+        "live", "immediate", ((0x0053BEE0, "sub_0053BEE0_SendMercStat9EA0"),),
+        (_u8("stat_id", 1), _u32("merc_guid", 2), _u16("value", 6)),
+        ("hirelings", "stats/aggregate"),
+        "Set mercenary/unit base stat_id to unsigned 16-bit value.",
+    ),
+    S2COpcodeSpec(
+        0xA0, "MercStatDword", 10, 0x0045D540, "sub_0045D540_CltPkt9EA2MercStat", 10, 0, None,
+        "live", "immediate",
+        ((0x0053BEE0, "sub_0053BEE0_SendMercStat9EA0"), (0x0053BFD0, "sub_0053BFD0_SendMercStatDeltaA0A2")),
+        (_u8("stat_id", 1), _u32("merc_guid", 2), _u32("value", 6)),
+        ("hirelings", "stats/aggregate"),
+        "Set mercenary/unit base stat_id to 32-bit value (also fallback of 0x0053BFD0 when delta >= 65536 or < 0).",
+    ),
+    S2COpcodeSpec(
+        0xA1, "MercStatAddByte", 7, 0x0045D540, "sub_0045D540_CltPkt9EA2MercStat", 7, 0, None,
+        "live", "immediate", ((0x0053BFD0, "sub_0053BFD0_SendMercStatDeltaA0A2"),),
+        (_u8("stat_id", 1), _u32("merc_guid", 2), _u8("delta", 6)),
+        ("hirelings", "stats/aggregate"),
+        "Add unsigned 8-bit delta (< 256) to mercenary/unit base stat_id (e.g. merc experience).",
+    ),
+    S2COpcodeSpec(
+        0xA2, "MercStatAddWord", 8, 0x0045D540, "sub_0045D540_CltPkt9EA2MercStat", 8, 0, None,
+        "live", "immediate", ((0x0053BFD0, "sub_0053BFD0_SendMercStatDeltaA0A2"),),
+        (_u8("stat_id", 1), _u32("merc_guid", 2), _u16("delta", 6)),
+        ("hirelings", "stats/aggregate"),
+        "Add unsigned 16-bit delta (256..65535) to mercenary/unit base stat_id.",
+    ),
+    S2COpcodeSpec(
+        0xA3, "AuraStatEffect", 24, 0x0045D5E0, "sub_0045D5E0_CltPktA3AuraSkill", 24, 0, None,
+        "live", "immediate", ((0x0053C0E0, "sub_0053C0E0_SendAuraSkillA3"),),
+        (
+            _u8("aura_state_idx", 1),
+            _i16("skill_id", 2),
+            _i16("skill_level", 4),
+            _u8("unit_type", 6),
+            _u32("unit_guid", 7),
+            _u8("target_type", 11),
+            _u32("target_guid", 12),
+            _u32("target_x", 16),
+            _u32("target_y", 20),
+        ),
+        ("skills/catalogue", "stats/states"),
+        "Trigger client-side aura/curse/skill overlay effect from unit toward target or (x, y).",
+    ),
+    S2COpcodeSpec(
+        0xA4, "MonsterSpecialKill", 3, 0x0045D760, "sub_0045D760_CltPktA4MonSpecialKill", 3, 0, None,
+        "live", "immediate", ((0x0053E1A0, "sub_0053E1A0_SendMonSpecialKillA4"),),
+        (_u16("mon_class_id", 1),),
+        ("quests/progression", "monsters/special"),
+        "Notify client of special/quest monster class kill (< nMonStats).",
+    ),
+    S2COpcodeSpec(
+        0xA5, "StateSkillCharge", 8, 0x0045D6A0, "sub_0045D6A0_CltPktA5ChargeSkillState", 8, 0, None,
+        "live", "immediate", ((0x0053C190, "sub_0053C190_SendChargeSkillStateA5"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u16("skill_id", 6)),
+        ("skills/catalogue", "stats/states"),
+        "Trigger client progressive/charge-up martial-arts or frenzy visual skill state on unit.",
+    ),
+    S2COpcodeSpec(
+        0xA6, "UnknownPacketA6", -1, 0x0045EDC0, "sub_0045EDC0_CltPktA6Unknown", -1, 0, None,
+        "uncalled_builder", "immediate", ((0x0053E1C0, "sub_0053E1C0_SendUnknownA6"),),
+        (
+            _u8("sub_type", 1),
+            _u16("pkt_len", 2, note="total packet length from u16(buf+2)"),
+            FieldSpec("payload", "bytes", 4, -1, True, "uncalled payload (client reads u16 at +4)"),
+        ),
+        (),
+        "Uncalled variable-length packet (0 callers to 0x0053E1C0 in 1.14d; client handler 0x0045EDC0).",
+    ),
+    S2COpcodeSpec(
+        0xA7, "DelayedState", 7, 0x0045EDE0, "sub_0045EDE0_CltPktA7DelayedState", 7, 0, None,
+        "live", "immediate", ((0x0053E260, "sub_0053E260_SendDelayedStateA7"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u8("state_id", 6)),
+        ("stats/states", "skills/dispatch"),
+        "Set single state bit (e.g. skill delay state) on client unit without stat payload.",
+    ),
+    S2COpcodeSpec(
+        0xA8, "SetState", -1, 0x0045EE20, "sub_0045EE20_CltPktA8SetState", -1, 0, None,
+        "live", "immediate",
+        ((0x005712A0, "sub_005712A0_BuildSetStateA8"), (0x0053E8D0, "sub_0053E8D0_SendStatePacketRaw")),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u8("pkt_len", 6, note="total packet length >= 8"),
+            _u8("state_id", 7),
+            FieldSpec("stat_bitstream", "bytes", 8, -1, True, "9-bit stat_id (0x1FF terminator) + SendBits stat values"),
+        ),
+        ("stats/states", "stats/aggregate"),
+        "Set active state_id on client unit and apply bit-packed state StatList entries.",
+    ),
+    S2COpcodeSpec(
+        0xA9, "EndState", 7, 0x0045EF60, "sub_0045EF60_CltPktA9EndState", 7, 0, None,
+        "live", "immediate", ((0x0053E290, "sub_0053E290_SendEndStateA9"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u8("state_id", 6)),
+        ("stats/states",),
+        "Clear state_id and remove its state StatList from client unit.",
+    ),
+    S2COpcodeSpec(
+        0xAA, "AddUnitStates", -1, 0x0045EFA0, "sub_0045EFA0_CltPktAAStateList", -1, 0, None,
+        "live", "immediate",
+        ((0x00570E30, "sub_00570E30_BuildStateListAA"), (0x0053E8D0, "sub_0053E8D0_SendStatePacketRaw")),
+        (
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _u8("pkt_len", 6, note="total packet length >= 7"),
+            FieldSpec("state_bitstream", "bytes", 7, -1, True, "full active-state + StatList bitstream on unit sync"),
+        ),
+        ("stats/states", "stats/aggregate", "drlg/lifecycle"),
+        "Full state-list and stat bitstream synced when a unit enters a client's near-room window.",
+    ),
+    S2COpcodeSpec(
+        0xAB, "NpcHeal", 7, 0x0045F120, "sub_0045F120_CltPktABNpcHeal", 7, 0, None,
+        "live", "immediate", ((0x0053C150, "sub_0053C150_SendNpcHealAB"),),
+        (_u8("unit_type", 1), _u32("unit_guid", 2), _u8("life_pct_128", 6)),
+        ("monsters/stats", "items/vendors"),
+        "Update unit life percentage (0..128) and clear corpse/dead state on heal.",
+    ),
+    S2COpcodeSpec(
+        0xAC, "AssignMonster", -1, 0x0045F190, "sub_0045F190_ClientMonAssign", -1, 0, None,
+        "live", "immediate", ((0x0053E2E0, "sub_0053E2E0_MonUnitPacketBuild"),),
+        (
+            _u32("mon_guid", 1),
+            _u16("mon_class_id", 5),
+            _u16("x", 7),
+            _u16("y", 9),
+            _u8("life_pct_128", 11),
+            _u8("pkt_len", 12, note="total packet length >= 13"),
+            FieldSpec(
+                "mon_bitstream", "bytes", 13, -1, True,
+                "4b mode, optional MonStats2 comp bits, boss flags, superunique id, MonUMod list, 16b name_seed",
+            ),
+        ),
+        ("monsters/spawn", "monsters/special", "monsters/stats", "drlg/lifecycle"),
+        "Variable-length monster creation/assignment packet with fixed 13-byte header and boss/component bitstream.",
+    ),
+    _disabled_s2c(0xAD),
+    S2COpcodeSpec(
+        0xAE, "WardenRequest", -1, 0x0045F5F0, "sub_0045F5F0_CltPktAEWardenGate", -1, 0, None,
+        "uncalled_builder", "immediate", ((0x0053E840, "sub_0053E840_SendWardenAE"),),
+        (
+            _u16("payload_len", 1, note="clamped to 0 by CltPacketGetSize when > 509 (0x01FD)"),
+            FieldSpec("payload", "bytes", 3, -1, False, "out-of-scope Warden payload (ADR-0026; 0 server callers in 1.14d)"),
+        ),
+        (),
+        "Uncalled variable-length Warden packet (0 callers to 0x0053E840; client gates on game mode 2/3, out of scope).",
+    ),
+]
+
+S2C_OPCODES: dict[int, S2COpcodeSpec] = {spec.opcode: spec for spec in _S2C_LIST}
+
+
+def validate_s2c_schema() -> None:
+    """Assert internal invariants across all 175 S2C_OPCODES entries (0x00..0xAE)."""
+    if len(_S2C_LIST) != CLT_PACKET_HANDLERS_COUNT or set(S2C_OPCODES) != set(range(CLT_PACKET_HANDLERS_COUNT)):
+        raise AssertionError("S2C_OPCODES must cover 0x00..0xAE contiguously (175 entries)")
+    for op, spec in S2C_OPCODES.items():
+        if spec.size_rule == 0:
+            if spec.kind != "disabled" or spec.dispatch_stage != "disabled":
+                raise AssertionError(f"S2C 0x{op:02X}: size_rule 0 must be kind/dispatch_stage 'disabled'")
+            continue
+        if spec.size_rule != spec.handler_size:
+            raise AssertionError(
+                f"S2C 0x{op:02X}: framing-enabled slot must have size_rule == handler_size"
+            )
+        if spec.f0_addr == 0 or not spec.f0_symbol:
+            raise AssertionError(f"S2C 0x{op:02X}: missing f0 handler")
+        if spec.f2_addr != 0:
+            if not spec.f2_symbol or spec.dispatch_stage != "deferred_unit":
+                raise AssertionError(f"S2C 0x{op:02X}: f2 != 0 requires f2_symbol and deferred_unit stage")
+        if spec.size_rule > 0:
+            pos = 1
+            for fld in spec.fields:
+                if fld.offset != pos or fld.width <= 0:
+                    raise AssertionError(
+                        f"S2C 0x{op:02X} ({spec.name}) field {fld.name} offset={fld.offset} expected={pos}"
+                    )
+                pos += fld.width
+            if pos != spec.size_rule:
+                raise AssertionError(
+                    f"S2C 0x{op:02X} ({spec.name}) fields end at {pos}, expected size_rule={spec.size_rule}"
+                )
+
+
+validate_s2c_schema()
+
+
+class _LsbBitReader:
+    """LSB-first bit reader matching `BITBUF_ReadUnsigned` (`0x00411020`)."""
+
+    def __init__(self, data: bytes | memoryview) -> None:
+        self._data = bytes(data)
+        self.bit_pos = 0
+
+    @property
+    def bits_remaining(self) -> int:
+        return len(self._data) * 8 - self.bit_pos
+
+    def read(self, nbits: int) -> int:
+        if nbits < 0 or self.bit_pos + nbits > len(self._data) * 8:
+            raise PacketError(f"bitstream underrun reading {nbits} bits at bit {self.bit_pos}")
+        val = 0
+        for i in range(nbits):
+            b_idx = (self.bit_pos + i) >> 3
+            b_off = (self.bit_pos + i) & 7
+            if (self._data[b_idx] >> b_off) & 1:
+                val |= 1 << i
+        self.bit_pos += nbits
+        return val
+
+
+def _decode_signed_vel8(v: int) -> int:
+    """Client velocity byte decode (`v > 0x80 ? v - 0x100 : v` at `0x0045DA2A`; `0x80` stays `+128`)."""
+    return v - 0x100 if v > 0x80 else v
+
+
+def _unpack_pkt3e_bits(bitstream: bytes) -> dict[str, int]:
+    """Decode the 5 LSB-first bitfields written by `0x0053D130` and read by `0x0045E130`."""
+    br = _LsbBitReader(bitstream)
+
+    def _read_var_u32() -> tuple[int, int]:
+        if br.read(1) == 0:
+            return br.read(8), 8
+        if br.read(1) == 0:
+            return br.read(16), 16
+        return br.read(32), 32
+
+    item_guid, guid_bits = _read_var_u32()
+    flag_bit = br.read(1)
+    stat_id = br.read(9)
+    value, val_bits = _read_var_u32()
+    if br.read(1) == 0:
+        param, param_bits = br.read(8), 8
+    else:
+        param, param_bits = br.read(16), 16
+    return {
+        "item_guid": item_guid,
+        "item_guid_bits": guid_bits,
+        "flag_bit": flag_bit,
+        "stat_id": stat_id,
+        "value": value,
+        "value_bits": val_bits,
+        "stat_param": param,
+        "stat_param_bits": param_bits,
+        "bits_consumed": br.bit_pos,
+    }
+
+
+def clt_packet_get_size(buf: bytes | bytearray | memoryview) -> tuple[int, int]:
+    """Exact integer reproduction of `sub_0052B920_CltPacketGetSize(buf, len(buf), &out_size)`.
+
+    Returns `(ret, out_size)` where `ret` is `1` on success and `0` on invalid/disabled/incomplete
+    header, and `out_size` is the 32-bit integer written to `*out_size` (`0` if untouched).
+    """
+    raw = memoryview(buf)
+    avail = len(raw)
+    if avail < 1:
+        return (0, 0)
+    op = raw[0]
+    if op >= 0xB5:
+        return (0, 0)
+    sz = S2C_OPCODES[op].size_rule if op < CLT_PACKET_HANDLERS_COUNT else PREGAME_CLT_PACKET_SIZES[op]
+    if sz == 0:
+        return (0, 0)
+    if sz > 0:
+        return (1, sz)
+
+    # sz < 0: variable-length switch on op - 0x16 (jump table 0x0052BB44)
+    if op == 0x16:
+        if avail < 13:
+            return (0, sz)
+        return (1, struct.unpack_from("<H", raw, 1)[0])
+
+    if op == 0x26:
+        avail_s = _i32(avail)
+        if avail_s < 10:
+            return (0, sz)
+        b = bytes(raw)
+        nul0 = b.find(0, 10)
+        if nul0 == -1:
+            return (0, sz)
+        l0_plus_11 = (nul0 - 10) + 11
+        if avail_s < l0_plus_11:
+            return (0, sz)
+        p1 = nul0 + 1
+        nul1 = b.find(0, p1)
+        if nul1 == -1:
+            return (0, sz)
+        total = l0_plus_11 + (nul1 - p1) + 1
+        if avail_s < total:
+            return (0, sz)
+        return (1, total)
+
+    if op == 0x3E:
+        if avail < 2:
+            return (0, sz)
+        return (1, raw[1])
+
+    if op == 0x5B:
+        if avail < 34:
+            return (0, sz)
+        return (1, struct.unpack_from("<H", raw, 1)[0])
+
+    if op == 0x94:
+        if avail < 9:
+            return (0, sz)
+        return (1, 3 * (raw[1] + 2))
+
+    if op in (0x9C, 0x9D):
+        if avail < 3:
+            return (0, sz)
+        return (1, raw[2])
+
+    if op == 0xA6:
+        if avail < 4:
+            return (0, sz)
+        return (1, struct.unpack_from("<H", raw, 2)[0])
+
+    if op in (0xA8, 0xAA):
+        if avail < 7:
+            return (0, sz)
+        return (1, raw[6])
+
+    if op == 0xAC:
+        if avail < 13:
+            return (0, sz)
+        return (1, raw[12])
+
+    if op == 0xAE:
+        if avail < 3:
+            return (0, sz)
+        pay_len = struct.unpack_from("<H", raw, 1)[0]
+        if pay_len > CLT_PKTAE_MAX_PAYLOAD:
+            pay_len = 0
+        return (1, pay_len + 3)
+
+    if op == 0xAF:
+        if avail < 2:
+            return (0, sz)
+        return (1, 2 if raw[1] == 0 else raw[1] + 1)
+
+    if op == 0xB3:
+        if avail < 8:
+            return (0, sz)
+        return (1, raw[1] + 7)
+
+    return (1, 0)
+
+
+_S2C_VAR_MIN_LENGTHS: dict[int, int] = {
+    0x16: 13,
+    0x26: 12,
+    0x3E: 2,
+    0x5B: 36,
+    0x94: 6,
+    0x9C: 3,
+    0x9D: 3,
+    0xA6: 4,
+    0xA8: 8,
+    0xAA: 7,
+    0xAC: 13,
+    0xAE: 3,
+}
+
+
+def s2c_packet_length(buf: bytes | bytearray | memoryview) -> int:
+    """Compute the framed byte length of an in-game S2C packet (`0x00..0xAE`) at the front of `buf`.
+
+    Raises:
+      IncompletePacketError: `buf` is empty or holds a valid prefix shorter than the full packet.
+      PacketError: opcode is outside `0x00..0xAE`, disabled (`size_rule == 0`), has a header
+                   length smaller than its fixed header, or exceeds `0x0204` (`516` bytes).
+    """
+    raw = memoryview(buf)
+    if len(raw) == 0:
+        raise IncompletePacketError("empty S2C buffer")
+    op = raw[0]
+    if op >= CLT_PACKET_HANDLERS_COUNT:
+        raise PacketError(f"opcode 0x{op:02X} is outside in-game S2C table range 0x00..0xAE")
+    spec = S2C_OPCODES[op]
+    if spec.size_rule == 0:
+        raise PacketError(f"opcode 0x{op:02X} ({spec.name}) has size_rule == 0 and cannot be framed")
+
+    if spec.size_rule > 0:
+        if len(raw) < spec.size_rule:
+            raise IncompletePacketError(
+                f"opcode 0x{op:02X} ({spec.name}) requires {spec.size_rule} bytes, got {len(raw)}"
+            )
+        return spec.size_rule
+
+    ret, out_sz = clt_packet_get_size(raw)
+    if ret == 0:
+        raise IncompletePacketError(
+            f"opcode 0x{op:02X} ({spec.name}) incomplete variable header ({len(raw)} bytes)"
+        )
+    min_len = _S2C_VAR_MIN_LENGTHS[op]
+    if out_sz < min_len or out_sz > CLT_PACKET_FRAME_MAX_BYTES:
+        raise PacketError(
+            f"opcode 0x{op:02X} ({spec.name}) header length {out_sz} outside valid [{min_len}, {CLT_PACKET_FRAME_MAX_BYTES}]"
+        )
+    if len(raw) < out_sz:
+        raise IncompletePacketError(
+            f"opcode 0x{op:02X} ({spec.name}) requires {out_sz} bytes, got {len(raw)}"
+        )
+    return out_sz
+
+
 def decode_s2c(buf: bytes | bytearray | memoryview) -> DecodedPacket:
-    """Decode one in-game server-to-client packet (populated in Plan 0061 Phase 1.2)."""
-    if not S2C_OPCODES:
-        raise NotImplementedError("S2C_OPCODES is populated in Plan 0061 Phase 1.2")
-    raise NotImplementedError("S2C decoder is populated in Plan 0061 Phase 1.2")
+    """Decode one in-game server-to-client packet (`0x00..0xAE`) from the start of `buf`."""
+    pkt_len = s2c_packet_length(buf)
+    raw = bytes(memoryview(buf)[:pkt_len])
+    op = raw[0]
+    spec = S2C_OPCODES[op]
+    fields: dict[str, Any] = {}
+    derived: dict[str, Any] = {}
+
+    if spec.size_rule > 0:
+        for fld in spec.fields:
+            if fld.kind == "u8":
+                fields[fld.name] = raw[fld.offset]
+            elif fld.kind == "i8":
+                fields[fld.name] = struct.unpack_from("<b", raw, fld.offset)[0]
+            elif fld.kind == "u16":
+                fields[fld.name] = struct.unpack_from("<H", raw, fld.offset)[0]
+            elif fld.kind == "i16":
+                fields[fld.name] = struct.unpack_from("<h", raw, fld.offset)[0]
+            elif fld.kind == "u32":
+                fields[fld.name] = struct.unpack_from("<I", raw, fld.offset)[0]
+            elif fld.kind == "bytes":
+                fields[fld.name] = raw[fld.offset : fld.offset + fld.width]
+            else:
+                raise PacketError(f"unsupported fixed field kind {fld.kind!r}")
+    else:
+        if op == 0x16:
+            count = raw[3]
+            ent_end = 4 + 9 * count
+            if ent_end > pkt_len:
+                raise PacketError(f"0x16 count={count} exceeds pkt_len={pkt_len}")
+            fields["pkt_len"] = struct.unpack_from("<H", raw, 1)[0]
+            fields["count"] = count
+            fields["entries_raw"] = raw[4:ent_end]
+            fields["trailing_pad"] = raw[ent_end:pkt_len]
+            units = []
+            for i in range(count):
+                base = 4 + i * 9
+                utype = raw[base]
+                uguid, ux, uy = struct.unpack_from("<IHH", raw, base + 1)
+                units.append({"unit_type": utype, "unit_guid": uguid, "x": ux, "y": uy})
+            derived["units"] = units
+
+        elif op == 0x26:
+            fields["chat_kind"] = raw[1]
+            fields["lang_id"] = raw[2]
+            fields["unit_type"] = raw[3]
+            fields["unit_guid"] = struct.unpack_from("<I", raw, 4)[0]
+            fields["color"] = raw[8]
+            fields["sub_type"] = raw[9]
+            nul0 = raw.index(0, 10)
+            nul1 = raw.index(0, nul0 + 1)
+            sender_bytes = raw[10:nul0]
+            msg_bytes = raw[nul0 + 1 : nul1]
+            fields["sender_name"] = sender_bytes
+            fields["message"] = msg_bytes
+            derived["sender_text"] = sender_bytes.decode("latin1")
+            derived["message_text"] = msg_bytes.decode("latin1")
+
+        elif op == 0x3E:
+            fields["pkt_len"] = raw[1]
+            bitstream = raw[2:pkt_len]
+            fields["bitstream"] = bitstream
+            if len(bitstream) * 8 >= 28:
+                derived.update(_unpack_pkt3e_bits(bitstream))
+
+        elif op == 0x5B:
+            fields["pkt_len"] = struct.unpack_from("<H", raw, 1)[0]
+            fields["player_guid"] = struct.unpack_from("<I", raw, 3)[0]
+            fields["char_class"] = raw[7]
+            fields["char_name_fixed"] = raw[8:24]
+            (
+                fields["char_level"],
+                fields["party_id"],
+                fields["unused_28"],
+                fields["unused_30"],
+                fields["client_flags"],
+            ) = struct.unpack_from("<HHHHH", raw, 24)
+            nul0 = raw.find(0, 34)
+            if nul0 == -1:
+                raise PacketError("0x5B missing NUL terminator on char_name_zstr")
+            nul1 = raw.find(0, nul0 + 1)
+            if nul1 == -1:
+                raise PacketError("0x5B missing NUL terminator on account_zstr")
+            fields["char_name_zstr"] = raw[34:nul0]
+            fields["account_zstr"] = raw[nul0 + 1 : nul1]
+            if nul1 + 1 < pkt_len:
+                fields["trailing_bytes"] = raw[nul1 + 1 : pkt_len]
+            derived["char_name_text"] = fields["char_name_fixed"].split(b"\x00", 1)[0].decode("latin1")
+            derived["account_text"] = fields["account_zstr"].decode("latin1")
+
+        elif op == 0x94:
+            count = raw[1]
+            fields["count"] = count
+            fields["player_guid"] = struct.unpack_from("<I", raw, 2)[0]
+            fields["skills_raw"] = raw[6:pkt_len]
+            skills = []
+            for i in range(count):
+                sid, slvl = struct.unpack_from("<HB", raw, 6 + i * 3)
+                skills.append({"skill_id": sid, "base_level": slvl})
+            derived["skills"] = skills
+
+        elif op == 0x9C:
+            if pkt_len < 8:
+                raise PacketError(f"0x9C pkt_len={pkt_len} shorter than 8-byte header")
+            fields["action"] = raw[1]
+            fields["pkt_len"] = raw[2]
+            fields["category"] = raw[3]
+            fields["item_guid"] = struct.unpack_from("<I", raw, 4)[0]
+            fields["item_bitstream"] = raw[8:pkt_len]
+
+        elif op == 0x9D:
+            if pkt_len < 13:
+                raise PacketError(f"0x9D pkt_len={pkt_len} shorter than 13-byte header")
+            fields["action"] = raw[1]
+            fields["pkt_len"] = raw[2]
+            fields["category"] = raw[3]
+            fields["item_guid"] = struct.unpack_from("<I", raw, 4)[0]
+            fields["owner_unit_type"] = raw[8]
+            fields["owner_unit_guid"] = struct.unpack_from("<I", raw, 9)[0]
+            fields["item_bitstream"] = raw[13:pkt_len]
+
+        elif op == 0xA6:
+            fields["sub_type"] = raw[1]
+            fields["pkt_len"] = struct.unpack_from("<H", raw, 2)[0]
+            fields["payload"] = raw[4:pkt_len]
+
+        elif op == 0xA8:
+            fields["unit_type"] = raw[1]
+            fields["unit_guid"] = struct.unpack_from("<I", raw, 2)[0]
+            fields["pkt_len"] = raw[6]
+            fields["state_id"] = raw[7]
+            fields["stat_bitstream"] = raw[8:pkt_len]
+
+        elif op == 0xAA:
+            fields["unit_type"] = raw[1]
+            fields["unit_guid"] = struct.unpack_from("<I", raw, 2)[0]
+            fields["pkt_len"] = raw[6]
+            fields["state_bitstream"] = raw[7:pkt_len]
+
+        elif op == 0xAC:
+            fields["mon_guid"] = struct.unpack_from("<I", raw, 1)[0]
+            fields["mon_class_id"] = struct.unpack_from("<H", raw, 5)[0]
+            fields["x"] = struct.unpack_from("<H", raw, 7)[0]
+            fields["y"] = struct.unpack_from("<H", raw, 9)[0]
+            fields["life_pct_128"] = raw[11]
+            fields["pkt_len"] = raw[12]
+            fields["mon_bitstream"] = raw[13:pkt_len]
+            if len(fields["mon_bitstream"]) >= 1:
+                br = _LsbBitReader(fields["mon_bitstream"])
+                derived["mon_mode"] = br.read(4)
+
+        elif op == 0xAE:
+            raw_pay_len = struct.unpack_from("<H", raw, 1)[0]
+            fields["payload_len"] = raw_pay_len
+            fields["payload"] = raw[3:pkt_len]
+            derived["clamped"] = raw_pay_len > CLT_PKTAE_MAX_PAYLOAD
+
+    # Bit-packed fixed packets and packed derived fields
+    if op == 0x18:
+        br = _LsbBitReader(raw)
+        _ = br.read(8)
+        hp = br.read(15)
+        mp = br.read(15)
+        stam = br.read(15)
+        hp_reg = br.read(7)
+        mp_reg = br.read(7)
+        x = br.read(16)
+        y = br.read(16)
+        vx_raw = br.read(8)
+        vy_raw = br.read(8)
+        pad_bits = br.read(5)
+        derived.update({
+            "hp": hp, "mp": mp, "stamina": stam,
+            "hp_q8": hp << 8, "mp_q8": mp << 8, "stamina_q8": stam << 8,
+            "hp_regen": hp_reg, "mp_regen": mp_reg,
+            "x": x, "y": y,
+            "vx_raw": vx_raw, "vy_raw": vy_raw,
+            "vx": _decode_signed_vel8(vx_raw), "vy": _decode_signed_vel8(vy_raw),
+            "pad_bits": pad_bits,
+        })
+    elif op == 0x95:
+        br = _LsbBitReader(raw)
+        _ = br.read(8)
+        hp = br.read(15)
+        mp = br.read(15)
+        stam = br.read(15)
+        x = br.read(16)
+        y = br.read(16)
+        vx_raw = br.read(8)
+        vy_raw = br.read(8)
+        pad_bits = br.read(3)
+        derived.update({
+            "hp": hp, "mp": mp, "stamina": stam,
+            "hp_q8": hp << 8, "mp_q8": mp << 8, "stamina_q8": stam << 8,
+            "x": x, "y": y,
+            "vx_raw": vx_raw, "vy_raw": vy_raw,
+            "vx": _decode_signed_vel8(vx_raw), "vy": _decode_signed_vel8(vy_raw),
+            "pad_bits": pad_bits,
+        })
+    elif op == 0x96:
+        br = _LsbBitReader(raw)
+        _ = br.read(8)
+        stam = br.read(15)
+        x = br.read(16)
+        y = br.read(16)
+        vx_raw = br.read(8)
+        vy_raw = br.read(8)
+        pad_bits = br.read(1)
+        derived.update({
+            "stamina": stam, "stamina_q8": stam << 8,
+            "x": x, "y": y,
+            "vx_raw": vx_raw, "vy_raw": vy_raw,
+            "vx": _decode_signed_vel8(vx_raw), "vy": _decode_signed_vel8(vy_raw),
+            "pad_bits": pad_bits,
+        })
+    elif op == 0x7B:
+        w = fields["skill_and_hand"]
+        raw_skill = w & 0x0FFF
+        derived["skill_id"] = 0xFFFFFFFF if raw_skill == 0x0FFF else raw_skill
+        derived["is_left"] = bool(w & 0x8000)
+    elif op == 0x9B:
+        derived["client_revive_cost_u16"] = fields["revive_cost"] & 0xFFFF
+
+    eff_addr = spec.f2_addr if spec.f2_addr else spec.f0_addr
+    eff_sym = spec.f2_symbol if spec.f2_addr else spec.f0_symbol
+    return DecodedPacket(
+        direction="s2c",
+        opcode=op,
+        name=spec.name,
+        length=pkt_len,
+        kind=spec.kind,
+        handler_addr=eff_addr,
+        handler_symbol=eff_sym,
+        mode_gate=spec.dispatch_stage,
+        owning_specs=spec.owning_specs,
+        fields=fields,
+        derived=derived,
+        raw=raw,
+    )
+
+
+def decode_s2c_stream(buf: bytes | bytearray | memoryview) -> list[DecodedPacket]:
+    """Frame and decode a contiguous stream or batch buffer of S2C packets with 0 unread bytes."""
+    mv = memoryview(buf)
+    pos = 0
+    out: list[DecodedPacket] = []
+    while pos < len(mv):
+        pkt = decode_s2c(mv[pos:])
+        out.append(pkt)
+        pos += pkt.length
+    return out
+
+
+def verify_s2c_against_exe(exe_path: str | Path) -> list[str]:
+    """Compare all 175 S2C_OPCODES entries against `g_ClientPktHandlers`, `g_CltPacketSizes`, and `.text` xrefs in Game.exe."""
+    data = Path(exe_path).read_bytes()
+    va_to_off = _pe_va_mapper(data)
+    tbl_off = va_to_off(CLT_PACKET_HANDLERS_VA)
+    sz_off = va_to_off(CLT_PACKET_SIZES_VA)
+    errors: list[str] = []
+
+    # Collect all relative E8/E9 targets in .text and imm32 references across all PE sections
+    e_lfanew = struct.unpack_from("<I", data, 0x3C)[0]
+    nsec = struct.unpack_from("<H", data, e_lfanew + 6)[0]
+    opt_sz = struct.unpack_from("<H", data, e_lfanew + 20)[0]
+    image_base = struct.unpack_from("<I", data, e_lfanew + 24 + 28)[0]
+    sec_off = e_lfanew + 24 + opt_sz
+    _, text_rva, text_raw_sz, text_ptr = struct.unpack_from("<IIII", data, sec_off + 8)
+    text_va = image_base + text_rva
+    text = data[text_ptr : text_ptr + text_raw_sz]
+
+    rel_targets: set[int] = set()
+    for i in range(len(text) - 5):
+        if text[i] in (0xE8, 0xE9):
+            dest = (text_va + i + 5 + struct.unpack_from("<i", text, i + 1)[0]) & 0xFFFFFFFF
+            rel_targets.add(dest)
+
+    for op in range(CLT_PACKET_HANDLERS_COUNT):
+        spec = S2C_OPCODES[op]
+        f0, hsz, f2 = struct.unpack_from("<IiI", data, tbl_off + op * 12)
+        sz = struct.unpack_from("<i", data, sz_off + op * 4)[0]
+        if f0 != spec.f0_addr:
+            errors.append(f"0x{op:02X}: f0 0x{f0:08X} != schema 0x{spec.f0_addr:08X}")
+        if hsz != spec.handler_size:
+            errors.append(f"0x{op:02X}: handler_size {hsz} != schema {spec.handler_size}")
+        if f2 != spec.f2_addr:
+            errors.append(f"0x{op:02X}: f2 0x{f2:08X} != schema 0x{spec.f2_addr:08X}")
+        if sz != spec.size_rule:
+            errors.append(f"0x{op:02X}: size_rule {sz} != schema {spec.size_rule}")
+
+        if sz != 0:
+            eff_fn = f2 if f2 != 0 else f0
+            b6 = data[va_to_off(eff_fn) : va_to_off(eff_fn) + 6]
+            is_ret_stub = b6.startswith(b"\xc3")
+            if not is_ret_stub and b6.startswith(b"\xe9"):
+                jmp_dest = (eff_fn + 5 + struct.unpack_from("<i", b6, 1)[0]) & 0xFFFFFFFF
+                is_ret_stub = data[va_to_off(jmp_dest) : va_to_off(jmp_dest) + 1] == b"\xc3"
+            if spec.kind == "client_stub" and not is_ret_stub:
+                errors.append(f"0x{op:02X}: marked client_stub but handler 0x{eff_fn:08X} is not a ret stub")
+
+        if spec.server_builders:
+            any_called = False
+            for b_addr, _ in spec.server_builders:
+                if b_addr in rel_targets or data.count(struct.pack("<I", b_addr)) > 0:
+                    any_called = True
+            if spec.kind == "live" and not any_called:
+                errors.append(f"0x{op:02X}: marked live but server_builders have 0 callers/xrefs")
+            if spec.kind in ("uncalled_builder", "disabled") and any_called:
+                errors.append(f"0x{op:02X}: marked {spec.kind} but server_builders have active callers/xrefs")
+
+    for op, exp_sz in PREGAME_CLT_PACKET_SIZES.items():
+        sz = struct.unpack_from("<i", data, sz_off + op * 4)[0]
+        if sz != exp_sz:
+            errors.append(f"pregame 0x{op:02X}: size {sz} != expected {exp_sz}")
+
+    return errors
+
+
+def verify_s2c_against_symbols(symbols_csv_path: str | Path) -> list[str]:
+    """Verify every non-null client f0/f2 handler and server builder symbol matches `re/symbols.csv`."""
+    by_addr: dict[int, str] = {}
+    with Path(symbols_csv_path).open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            by_addr[int(row["address"], 16)] = row["name"]
+    errors: list[str] = []
+    for op, spec in S2C_OPCODES.items():
+        if spec.f0_addr != 0:
+            actual = by_addr.get(spec.f0_addr)
+            if actual != spec.f0_symbol:
+                errors.append(
+                    f"0x{op:02X} f0 (0x{spec.f0_addr:08X}): symbols.csv has {actual!r}, schema has {spec.f0_symbol!r}"
+                )
+        if spec.f2_addr != 0:
+            actual = by_addr.get(spec.f2_addr)
+            if actual != spec.f2_symbol:
+                errors.append(
+                    f"0x{op:02X} f2 (0x{spec.f2_addr:08X}): symbols.csv has {actual!r}, schema has {spec.f2_symbol!r}"
+                )
+        for b_addr, b_sym in spec.server_builders:
+            actual = by_addr.get(b_addr)
+            if actual != b_sym:
+                errors.append(
+                    f"0x{op:02X} builder (0x{b_addr:08X}): symbols.csv has {actual!r}, schema has {b_sym!r}"
+                )
+    return errors
+
+
+def s2c_summary_counts() -> dict[str, Any]:
+    """Return exact counts across S2C_OPCODES (0x00..0xAE, 175 slots)."""
+    by_kind: dict[str, int] = {}
+    by_size: dict[int, int] = {}
+    by_stage: dict[str, int] = {}
+    f0_handlers: set[int] = set()
+    f2_handlers: set[int] = set()
+    builders: set[int] = set()
+    opcodes_with_builders = 0
+    disabled_with_builders = 0
+    size_discrepancies = 0
+    for spec in S2C_OPCODES.values():
+        by_kind[spec.kind] = by_kind.get(spec.kind, 0) + 1
+        by_size[spec.size_rule] = by_size.get(spec.size_rule, 0) + 1
+        by_stage[spec.dispatch_stage] = by_stage.get(spec.dispatch_stage, 0) + 1
+        if spec.f0_addr:
+            f0_handlers.add(spec.f0_addr)
+        if spec.f2_addr:
+            f2_handlers.add(spec.f2_addr)
+        if spec.server_builders:
+            opcodes_with_builders += 1
+            if spec.size_rule == 0:
+                disabled_with_builders += 1
+            for b_addr, _ in spec.server_builders:
+                builders.add(b_addr)
+        if spec.size_rule != spec.handler_size:
+            size_discrepancies += 1
+    return {
+        "total_slots": len(S2C_OPCODES),
+        "by_kind": by_kind,
+        "by_dispatch_stage": by_stage,
+        "distinct_f0_handlers": len(f0_handlers),
+        "distinct_f2_handlers": len(f2_handlers),
+        "distinct_client_handlers": len(f0_handlers | f2_handlers),
+        "opcodes_with_server_builders": opcodes_with_builders,
+        "disabled_with_uncalled_builders": disabled_with_builders,
+        "distinct_server_builders": len(builders),
+        "handler_size_discrepancies": size_discrepancies,
+        "by_size_rule": dict(sorted(by_size.items())),
+    }
 
 
 def _pe_va_mapper(exe_bytes: bytes):
@@ -1090,19 +3241,29 @@ def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Diablo II 1.14d in-game message schemas & decoder")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("summary", help="Print C2S opcode table summary counts")
+    sub.add_parser("summary", help="Print C2S and S2C opcode table summary counts")
 
-    p_ver = sub.add_parser("verify-c2s", help="Verify C2S schema against Game.exe and re/symbols.csv")
-    p_ver.add_argument("exe", nargs="?", default="workspace/install/app/game.exe")
-    p_ver.add_argument("symbols", nargs="?", default="re/symbols.csv")
+    p_vc = sub.add_parser("verify-c2s", help="Verify C2S schema against Game.exe and re/symbols.csv")
+    p_vc.add_argument("exe", nargs="?", default="workspace/install/app/game.exe")
+    p_vc.add_argument("symbols", nargs="?", default="re/symbols.csv")
 
-    p_dec = sub.add_parser("decode-c2s", help="Decode a hex-encoded C2S packet")
-    p_dec.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+    p_vs = sub.add_parser("verify-s2c", help="Verify S2C schema against Game.exe and re/symbols.csv")
+    p_vs.add_argument("exe", nargs="?", default="workspace/install/app/game.exe")
+    p_vs.add_argument("symbols", nargs="?", default="re/symbols.csv")
+
+    p_dc = sub.add_parser("decode-c2s", help="Decode a hex-encoded C2S packet")
+    p_dc.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+
+    p_ds = sub.add_parser("decode-s2c", help="Decode a hex-encoded S2C packet")
+    p_ds.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
 
     args = parser.parse_args(argv)
     if args.cmd == "summary":
-        info = c2s_summary_counts()
-        for k, v in info.items():
+        print("=== C2S (0x00..0x66) ===")
+        for k, v in c2s_summary_counts().items():
+            print(f"{k}: {v}")
+        print("=== S2C (0x00..0xAE) ===")
+        for k, v in s2c_summary_counts().items():
             print(f"{k}: {v}")
         return 0
 
@@ -1125,9 +3286,35 @@ def _main(argv: list[str]) -> int:
         print("OK: all 103 C2S opcodes match")
         return 0
 
+    if args.cmd == "verify-s2c":
+        errs = []
+        exe_p = Path(args.exe)
+        sym_p = Path(args.symbols)
+        if exe_p.is_file():
+            errs.extend(verify_s2c_against_exe(exe_p))
+        else:
+            print(f"note: {exe_p} not present, skipping binary check", file=sys.stderr)
+        if sym_p.is_file():
+            errs.extend(verify_s2c_against_symbols(sym_p))
+        else:
+            errs.append(f"symbols file not found: {sym_p}")
+        if errs:
+            for e in errs:
+                print(f"FAIL: {e}", file=sys.stderr)
+            return 1
+        print("OK: all 175 S2C opcodes match")
+        return 0
+
     if args.cmd == "decode-c2s":
         raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
         pkt = decode_c2s(raw)
+        for k, v in pkt.to_dict().items():
+            print(f"{k}: {v}")
+        return 0
+
+    if args.cmd == "decode-s2c":
+        raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
+        pkt = decode_s2c(raw)
         for k, v in pkt.to_dict().items():
             print(f"{k}: {v}")
         return 0
