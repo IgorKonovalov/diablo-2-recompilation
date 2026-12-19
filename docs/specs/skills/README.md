@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, data/calc, combat/overview, stats/states, monsters/spawn, monsters/stats, drlg/collision, path/overview, path/search]
 consumed_by: [combat/overview, combat/delivery, stats/states, items/economy, monsters/stats, rng/seeds, monsters/ai/overview]
-tags: {C: 36, I: 22, L: 1}
-updated: 2026-11-16
+tags: {C: 37, I: 22, L: 1}
+updated: 2026-12-19
 ---
 
 # Skills and missiles: the machinery
@@ -145,7 +145,7 @@ truncate toward zero unless stated; life, mana and damage are in 1/256 points.
 | player against monster | town | a player's missile ends when the player is in town; a monster's only with `SrcTown` | [I] (fn:sub_005ADBB0_MissileDoFrame@0x005ADBB0) |
 | difficulty | Static Field, curse lengths, summon MonLvl stats | the difficulty record's `+0x40`, `+0x1C`; MonLvl by difficulty | [I] (fn:sub_005C9800_SorSkillStaticMin@0x005C9800, fn:sub_005C49E0_SummonSetLevel@0x005C49E0) |
 | difficulty, expansion, player count | the request, checks, start, do, costs, creation, frame and hit as read | none of their own; a monster skill hit's terms are `MonAttackStats`' | [I] (fn:SKILLS_SrvDo@0x0056F7F0, fn:sub_0064B860_MissileDamageBlock@0x0064B860) |
-| two clients | party auras, player against player | not run | [I] (fn:AURA_ApplyToTarget@0x005CEDC0) |
+| two clients | party and hostile auras, player against player | `SkillUnitFilter` reached on Might (`0x10000`) and Conviction (`0x8000`) ([stats/states § F](../stats/states.md#f-auras)); `skills.gdb` not run with two clients | [C] Might's `0x10000` party test and Conviction's `0x8000` hostile test (fn:sub_0056B3E0_SkillUnitFilter@0x0056B3E0, run:2026-10-20-two-clients, run:2026-11-15-sweep8-two-clients); [I] `AURA_ApplyToTarget` and the other two-client skill paths (fn:AURA_ApplyToTarget@0x005CEDC0) |
 
 ## Outputs
 
@@ -186,11 +186,16 @@ run:2026-10-25-skills. [C] (run:2026-10-25-skills, fn:sub_005C49E0_SummonSetLeve
 
 ## Evidence
 
-- Findings: [skills/0001](../../findings/skills/0001-dispatch.md), [skills/0002](../../findings/skills/0002-missiles.md),
+- Findings: [skills/0001](../../findings/skills/0001-dispatch.md), [skills/0002](../../findings/skills/0002-missiles.md)
+  (including [§ 14](../../findings/skills/0002-missiles.md#14-plan-0065-phase-1-the-vellev-term-separated-case-c2-run2026-11-15-sweep8-single-lanen65h)),
   [skills/0003](../../findings/skills/0003-handlers.md), the plan 0046 boundary reproductions
-  [skills/0004](../../findings/skills/0004-missile-do-1-18.md)–[0016](../../findings/skills/0016-monster-8a.md), and
+  [skills/0004](../../findings/skills/0004-missile-do-1-18.md)–[0016](../../findings/skills/0016-monster-8a.md),
   [skills/experiments](../../findings/skills/experiments.md#run2026-10-25-skills) (and
-  [§ run:2026-10-27-skills](../../findings/skills/experiments.md#run2026-10-27-skills)).
+  [§ run:2026-10-27-skills](../../findings/skills/experiments.md#run2026-10-27-skills)),
+  [items/experiments § run:2026-11-15-sweep8-single](../../findings/items/experiments.md#run2026-11-15-sweep8-single), and
+  [multiplayer/0001 §§ 6, 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)
+  ([run:2026-10-20-two-clients](../../findings/multiplayer/experiments.md#run2026-10-20-two-clients),
+  [run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients)).
 - Tables: [Skills](../../tables/Skills.md), [Missiles](../../tables/Missiles.md), [PetType](../../tables/PetType.md).
 - Plan: [0045](../../plans/done/0045-skills-missiles-machinery.md) (Phase 2 accepted 2026-10-27, parts 1 and 2).
 
@@ -199,7 +204,8 @@ run:2026-10-25-skills. [C] (run:2026-10-25-skills, fn:sub_005C49E0_SummonSetLeve
 - ~~Plan 0045 Phase 2 part 2's targets.~~ Re-tagged from its reviewed raises (run:2026-10-27-skills); what stays open
   is in [dispatch](dispatch.md#open-questions) and [missiles](missiles.md#open-questions): the server's handling of a
   refused request, the handlers no session fired, the rest of `MonAttackStats` and of the summon's stats, C2's
-  `VelLev`, the re-seed sites other than `0x005C9290` and `0x005AC040`, and the caster gaps left.
+  `VelLev` in play above level 1 (separated live at level 1 by run:2026-11-15-sweep8-single and emulated above level 1
+  by run:2026-11-16-sweep2-s2ae4), the re-seed sites other than `0x005C9290` and `0x005AC040`, and the caster gaps left.
 - ~~The catalogue of the numbered functions outside tier A.~~ Written: [catalogue](catalogue.md) (plan 0046 Phase 3,
   reviewed); its short floors are its [Open questions](catalogue.md#open-questions).
 - [L] Client-only skills and missiles (`cltmissile*`, the description tables) are presentation and out of scope.

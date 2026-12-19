@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
 tags: {C: 428, I: 119, L: 3}
-updated: 2026-11-17
+updated: 2026-12-19
 ---
 
 # Quirks: the behaviour a faithful reimplementation must keep
@@ -565,7 +565,7 @@ flowchart LR
 | Q401 | Server units do not use the room seed: the room-seed rule is the client's, and a server-side reimplementation seeds monsters, objects, NPCs and items from the game seed. | [C] | fn:sub_00555230_SUnitCreate@0x00555230, run:2026-10-11-seed-tree-p1 | [rng/seeds](../rng/seeds.md#reimplementation-notes) n7 |
 | Q402 | The client copy of a preset room has more units: the river objects are added only with the client flag (`flags` bit 0). | [C] | fn:DRLG_PresetClientObjects@0x006663C0, run:2026-10-13-drlg-preset | [drlg/preset](../drlg/preset.md#reimplementation-notes) n8 |
 | Q403 | The saved map seed survives only in single player, without `-seed`, and only for the difficulty saved in. | [C] | 0x0056A1FC, 0x0056A217, run:2026-10-12-d2s-io | [save/d2s](../save/d2s.md#reimplementation-notes) n4 |
-| Q450 | The party distance is measured from the killed monster, not from the killer or the credited player, and the credited player is tested like every member (the code's map; no logged kill separates it). | [C] | fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, 0x0057E6E7, run:2026-11-03-party-emu, run:2026-10-20-two-clients | [player/party](../player/party.md#reimplementation-notes) n1; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
+| Q450 | The party distance is measured from the killed monster, not from the killer or the credited player (11 of 54 live mercenary kills separate the monster's distance from the credited player's), and the credited player is tested like every member (the code's map; every logged partied credited player was alive and in range). | [C] | fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, fn:sub_0057E7B0_XpCreditPlayer@0x0057E7B0, 0x0057E6E7, run:2026-11-03-party-emu, run:2026-10-20-two-clients, run:2026-11-15-sweep8-two-clients | [player/party](../player/party.md#reimplementation-notes) n1; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
 | Q451 | With one member collected, the award goes to the credited player at its own level, whoever that member was; with none, nobody gets anything (the code's map; no logged kill separates it). | [C] | 0x0057E70D, 0x0057E733, run:2026-11-03-party-emu | [player/party](../player/party.md#reimplementation-notes) n2; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
 | Q452 | What Q450 and Q451 lead to in play: a far hireling's or summon's kill can pay its far owner alone or nobody, and a dead killer can be paid while the living member is not. | [I] | 0x0057E6FB, 0x0057E733, 0x0057E654, 0x0057E65A | [player/party](../player/party.md#reimplementation-notes) n3; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
 | Q453 | A credited player in no party has no alive or distance test; only the party branch has them. | [C] | 0x0057EA64, 0x0057EAA1, run:2026-11-03-party-emu | [player/party](../player/party.md#reimplementation-notes) n4; [player/creation § G](../player/creation.md#g-kill-experience--xp_compute) |

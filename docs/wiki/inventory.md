@@ -1,7 +1,7 @@
 ---
 based_on:
-  - docs/specs/items/use.md 2026-11-16
-  - docs/specs/items/inventory.md 2026-11-17
+  - docs/specs/items/use.md 2026-12-19
+  - docs/specs/items/inventory.md 2026-12-19
   - docs/specs/items/trade.md 2026-11-10
 ---
 
@@ -118,6 +118,14 @@ the code**; no emulated case enters these functions, and the runs logged outcome
 - A belt use shifts the remaining items of that column down. An item used on an item from the belt does not shift its
   column, and a belt scroll used on a target that is not in a grid is removed unused.
 - The mercenary button removes the cursor item whatever the answer was.
+- **Giving a potion to a hireling**, either by setting the belt-use flag on a belt slot or through the mercenary button,
+  is expansion-only, requires a living hireling, and tests three item types in order: healing potions, rejuvenation
+  potions, and antidotes or thawing potions ([§ D](../specs/items/use.md#d-consumption-in-the-callers)). **Seen in a
+  game:** the flagged belt request gave health, rejuvenation, antidote and thawing potions to the hireling and refused a
+  mana potion twice, contradicting a community guide that lists mana potions among a hireling's potions; through the
+  mercenary button those same four potions passed the server's type checks, while clicking a mana potion on the portrait
+  was refused by the client before any mercenary-item request and dropped to the ground (the client's check is read from
+  the code; a forged mana-potion request to the server was not sent).
 - Using the cube never uses it up. A first identify request uses nothing: it only opens the prompt. The second request,
   on an unidentified item in the player's own inventory, identifies it. Unlike the other use requests, the second does
   not clear the "use mark" before it runs, so the mark the first set still stands; it clears the marks only afterwards.
@@ -169,13 +177,15 @@ sequenceDiagram
   the answer was 1.
 - **Seeds around the request. Seen in a game:** the player's seed moved across each of the 12 inventory requests and the 5 of the 6 belt
   requests that used a potion; the game seed moved across none. The sixth belt request was a rejuvenation (`rvs`, below). This bounds those two seeds only, not other units'.
-- **A second potion while the first runs** is the open case. The code is read to reuse the same list, ending at now
-  plus what the first has left plus the duration, with the rate blending the first's undelivered part and the new
-  amount. In the game, **the second use found the first list in 1 of 4 pairs** (33 to 43 frames apart); the other three
-  started a new list. The reading of what decides it is the life or mana meter: the game frees the potion's list when
-  the meter reaches its maximum. In those three pairs the first potion was used at the maximum, and by the second use
-  no potion list was contributing. The free itself was not logged. **The blend of two different amounts was not separated:** the one blended
-  use has the same potion twice, where the blend and a plain division give the same 40. It is [open](#what-is-not-known-yet).
+- **A second potion while the first runs** reuses the running list when the meter has not reached its maximum, ending at
+  now plus what the first has left plus the new duration, with the stored rate blending the first's undelivered
+  remainder and the new amount: `(old rate × remaining + new total) ÷ (new duration + remaining)`, truncated
+  ([§ F](../specs/items/use.md#f-kinds-3-and-4-the-amount-and-the-two-draws)). Reaching the maximum life or mana frees
+  that meter's potion list, so a potion used after the meter hit full starts a fresh list. **Seen in a game:** in a
+  session with the meter kept below its maximum across four pairs of different potion tiers (`hp1` with `hp2` and `mp1`
+  with `mp2`), every pair reused the running list and stored the blended rate (4 of 4 separating the blend from a plain
+  division of the new amount by its duration), and two mana-potion uses at full mana freed the mana-potion list at the
+  maximum before the next use started a fresh list.
 - **A healing or mana potion does not clear states** (no group clear); only kinds 6 and 9 do (read from the code).
 
 A health potion can also feed a Blood Golem: for a positive life amount on a player with a golem, a percentage
@@ -291,10 +301,13 @@ flowchart TD
   and a second reading pins the call.
 - Putting a cursor item into a box (`0x23`) ran under emulation up to the item's removal from the cursor (1 500 cases).
 - Taking an item from the belt shifts its column down; a swap is in place; both **read from the code**.
-- **At a corpse's making** (read from the code, **not run**), a belt moved off the body is treated as the default belt:
-  boxes beyond its four go to the inventory page by the placement search, and to the ground if they do not fit. A community
-  text about the remastered game says the same, and a death with a belt holding items above the fourth box is among the
-  [cases left open](#what-is-not-known-yet).
+- **At a corpse's making** ([§ F](../specs/items/inventory.md#f-belts)), the death loop empties belt boxes 4 to 15 as if
+  no belt were worn (four boxes kept): each item above the fourth box goes in box order to the inventory page by the
+  placement search, and to the ground if it does not fit. **Seen in a game** across two deaths with all 16 boxes of a
+  plated belt full: boxes 0 to 3 kept their four items in each death, and boxes 4 to 15 moved 12 of 12 to an empty
+  inventory page (filling columns 9 down to 7, bottom to top) and 12 of 12 to the ground when the inventory page was
+  full. Moving a belt off the body on another path and dropping a corpse body item that fails placement stay read from
+  the code.
 - **One forced case:** a belt placement to box 12 of a 12-box belt stayed in box 12, after the box field was written into
   the packet by hand. The stock route, and whether a smaller belt's overflow later takes the item, were not run.
 
@@ -718,22 +731,12 @@ how the item itself is made is on the [items page](items.md).
 ## What is not known yet
 
 From the specs' open questions ([use](../specs/items/use.md#open-questions),
-[inventory](../specs/items/inventory.md#open-questions), [trade](../specs/items/trade.md#open-questions)). The first three need a further session in a game, and none is
-planned.
+[inventory](../specs/items/inventory.md#open-questions), [trade](../specs/items/trade.md#open-questions)).
 
-- **The blend of different amounts.** What a second potion of a different strength does while the first runs, with the
-  meter below its maximum both times, is a reading; the one blended use in the game had the same potion twice. The free
-  of a potion's list at the maximum was not logged either.
-- **Potion types for the hireling.** The reading is that a mana potion given to the mercenary by the belt flag or by the
-  mercenary button is refused: only three potion types pass the code's test, and the mana potion's type is not one of
-  them. It was not run. A community text says a hireling takes health, mana and rejuvenation potions; the reading and
-  that text disagree, and 1.14d has not been tried.
-- **A death with a belt holding items above the fourth box.** The reading is that they go to the inventory, then to the
-  ground; not run in 1.14d.
 - **The mana potion's doubled branch** in a game (5 of 5 seen undoubled); every class's factors but the Sorceress's; the greater health potion; a rejuvenation on a maximum above 4 096.
 - **Other use cases never run:** the group clear on the antidote, thawing potion, stamina potion and herb; the Blood
   Golem split; both identify requests; a belt identify scroll and the town portal's column shift; the cube; a usable row
-  with no kind; a key on a chest and a door; a potion to the mercenary; a use while trading; the elixir; the four quest codes.
+  with no kind; a key on a chest and a door; a forged mana-potion mercenary request on the server and the cursor removal when the use returns 0; a use while trading; the elixir; the four quest codes.
   What the items' use does after the first call into another function is unbounded for draws, apart from the 17 uses.
 - **Ground cases never run:** two requests in one batch, requests from a dead player, pickup at the edges of the reach
   and behind a wall, a stack remainder on the ground, a scroll into a tome, auto-equip, a dropped cube and the chest

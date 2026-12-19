@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, items/properties, save/d2s, data/excel]
 consumed_by: [save/d2s, items/cube]
-tags: {C: 129, I: 85, L: 7}
-updated: 2026-10-27
+tags: {C: 130, I: 86, L: 7}
+updated: 2026-12-19
 ---
 
 # Socket filling and runewords
@@ -356,6 +356,14 @@ Step notes:
   interaction target is a player (a trade), the insert is skipped silently. A "not found" from the insert becomes
   error return 3; the other refusals are ignored. [I] (fn:SOCK_PacketInsert@0x0054B650,
   fn:sub_005490E0_PktIsCursorItem@0x005490E0, fn:sub_005491B0_PktIsOwnStoredItem@0x005491B0, 0x0054B6DB–0x0054B6F4)
+  In one open-trade session (`mp18`), clicking a rune onto a socketed cap in the player's own inventory sent `0x19`,
+  `0x1F`, `0x18` and no `0x28` (0 inserts), whereas the same two clicks without a trade open (`mp18c`) sent `0x19` then
+  `0x28` and inserted the rune (1 of 1 reproduced). [C] (fn:SOCK_PacketInsert@0x0054B650,
+  run:2026-11-15-sweep8-two-clients,
+  [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i))
+  That `0x0054B6DB–0x0054B6F4`'s open-trade skip can never be reached from a stock client (other client inputs while a
+  trade is open were not tried) stays inferred. [I] (fn:SOCK_PacketInsert@0x0054B650, 0x0054B6DB–0x0054B6F4,
+  run:2026-11-15-sweep8-two-clients)
 - B2. **Socket order is insertion order.** After each of 350 inserts the parent's child list was its list before plus
   the child at the tail, the count grew by one and the child's mode was 6. `INV_GetFirstItem` → `INV_GetNextItem`
   walks the children in that order, which is the order § D compares with `Rune1..6`. [C] (fn:sub_0063B210_InvPlaceSocketed@0x0063B210,
@@ -894,6 +902,9 @@ Session `rw1` (slot 2, game seed `-seed 2001`, expansion, Normal). The parent is
   `tools/sweep_h6b.py logs`); [run:2026-10-20-sweep-items-chain](../../findings/items/experiments.md#run2026-10-20-sweep-items-chain):
   34 `ITEMS_SetSockets` calls step by step.
 - [run:2026-10-11-d2s-samples](../../formats/experiments.md#run2026-10-11-d2s-samples): the game-written *Steel* save.
+- [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)
+  and [run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  case MP18 (`mp18`, `mp18c`: no `0x28` sent in the open-trade session, 1 insert in the control).
 - [items/properties](properties.md): the block walk, the roll, the handlers per func; [rng](../rng/README.md): `Range`.
 - Tables: [Gems](../../tables/Gems.md), [Runes](../../tables/Runes.md), [Weapons](../../tables/Weapons.md),
   [Armor](../../tables/Armor.md), [Misc](../../tables/Misc.md), [ItemTypes](../../tables/ItemTypes.md),
@@ -903,7 +914,7 @@ Session `rw1` (slot 2, game seed `-seed 2001`, expansion, Normal). The parent is
 ## Open questions
 
 - [L] **The server refusals behind the client test** (cursor, parent identified, parent mode, child type, socketed,
-  `hasinv`, full) were never seen failing. A forged `0x28` packet run (ADR-0010) would raise them; the plan did not
+  `hasinv`, full, and `SOCK_PacketInsert`'s open-trade skip at 0x0054B6DB–0x0054B6F4, B1) were never seen failing. A forged `0x28` packet run (ADR-0010) would raise them; the plan did not
   require it (architect ruling, plan 0029 Phase 2 review).
 - ~~**A child above the player's level.**~~ Answered: § B, step note B1 (a level-1 character inserted runes up to
   `levelreq` 65).

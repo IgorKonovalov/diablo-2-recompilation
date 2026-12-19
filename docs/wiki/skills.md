@@ -1,8 +1,8 @@
 ---
 based_on:
-  - docs/specs/skills/README.md 2026-11-16
+  - docs/specs/skills/README.md 2026-12-19
   - docs/specs/skills/dispatch.md 2026-11-16
-  - docs/specs/skills/missiles.md 2026-11-16
+  - docs/specs/skills/missiles.md 2026-12-19
   - docs/specs/skills/catalogue.md 2026-11-16
 ---
 
@@ -543,8 +543,10 @@ stateDiagram-v2
 - **The missile's seed.** Creating it steps the game seed once and makes the missile's own seed from the result, as
   for every unit ([randomness](randomness.md)). In one skill's action frame the game seed chains from one creation to
   the next (21 860 pairs).
-- **The speed** is the row's `Vel` (or the caster's given speed) times 256, then times 75 ÷ 100; acceleration and
-  maximum speed as the row gives them.
+- **The speed** is the row's `Vel` plus `VelLev × level ÷ 8` (or the caster's given speed) times 256, then times
+  75 ÷ 100; acceleration and maximum speed as the row gives them. At level 1 the `VelLev` term is already non-zero:
+  seen in play on 3 quill-rat `spike1` missiles at level 1 (speed 2 112 against 1 920 if level 1 added nothing), while
+  growth and rounding above level 1 are confirmed under emulation below and stay read from the code in play.
 - **The range** is `LevRange × level + Range` frames, with **no "− 1"**: 271 Blaze missiles at level 2 had 25 × 2 + 90 = 140,
   where a per-level term from level 2 would give 115. The missile runs at most that many frames, and starts hitting
   units once its `Activate` frames have passed (read from the code).
@@ -588,9 +590,11 @@ from the code). Two draws happen at creation:
 - **Collision.** Read from the code: each missile's collide type picks which units it can hit (players, monsters,
   both, or walls only), and the cells it crosses are tested in turn. A unit there is hit; a wall ends the missile with
   its end-of-life hit (its explosion), as does a spent range or a step that does not move it; a blocked cell under the
-  missile itself frees it **without** an explosion. Clouds and blizzards mark their cell as holding a missile (a
-  `0x40` mark in the [collision grid](levels.md#the-collision-grid-and-logic-regions)); no stock missile reads that
-  mark.
+  missile itself frees it **without** an explosion. In a session built to fire Nova across cells whose floor grid held
+  the floor-blocker bit alone (11 546 steps, 156 at such points), the step reader read the path move's cached collision
+  word rather than the raw grid, so no Nova missile was freed there and that own-cell free remains unseparated in play.
+  Clouds and blizzards mark their cell as holding a missile (a `0x40` mark in the
+  [collision grid](levels.md#the-collision-grid-and-logic-regions)); no stock missile reads that mark.
 
 ## Missiles: the hit
 
@@ -727,7 +731,8 @@ From the specs' open questions ([overview](../specs/skills/README.md#open-questi
 - **The skill-level bonus term by term** against a character's item stats, and whether a ranged attack ever raises
   the melee-attack event; which event the curse code registers at run time.
 - **Missiles**: the end of a hit for rows with a hit function, the filters before the build, the "always explode"
-  rows and the end-of-life branch in a run; the speed's per-level term, the slow-missiles scaling, the extra loops and
+  rows and the end-of-life branch in a run; the speed's per-level term above level 1 in play, the bit-0 or bit-2
+  own-cell free without an explosion, the slow-missiles scaling, the extra loops and
   the distance refusal; the re-seed sites other than Firestorm's and the catapult bolts'; the critical
   chain's second and third rolls; how a new missile joins the every-frame list; and the unit filter of a missile used
   as a skill's unit, and the fifth list of the frame pass; and whether a missile ever carries its owner's elemental

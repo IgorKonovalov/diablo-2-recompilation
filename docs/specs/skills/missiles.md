@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, skills/dispatch, combat/overview, combat/to-hit, combat/delivery, drlg/collision, data/calc, path/overview, path/search]
 consumed_by: [combat/overview, combat/delivery, drlg/collision, items/economy, rng/seeds]
-tags: {C: 125, I: 60, L: 6}
-updated: 2026-11-16
+tags: {C: 126, I: 62, L: 6}
+updated: 2026-12-19
 ---
 
 # Missiles: creation, the seed, the per-frame step, collision, the hit and the end of life
@@ -211,8 +211,15 @@ B1. MissileCreate(game, p) → missile:                                [I] (fn:s
   `LevRange · (lvl − 1) + Range` would give 115. [C] (fn:sub_0059FA30_MissileCreate@0x0059FA30,
   tbl:Missiles.txt:LevRange, run:2026-10-27-skills)
 - B1. **The `VelLev` term is `(VelLev · lvl) ÷ 8`, with no `− 1`**: emulated at levels above 1, where the `− 1`
-  reading fails in 853 cases. [C] (0x0059FB18–0x0059FBAB, tbl:Missiles.txt:VelLev, run:2026-11-16-sweep2-s2ae4, [skills/0002 § 20](../../findings/skills/0002-missiles.md#20-plan-0066-batch-s2ae-part-4-the-zig-zag-callback-and-missilecreate-to-its-allocation-emulated-2026-11-16-lanen66sa)) The 22 `spike2`
-  creations of run:2026-10-27-skills were all at level 1, where `(7 · 1) ÷ 8` is 0 either way.
+  reading fails in 853 cases, and separated live at level 1 on 3 `spike1` creations (Missiles row 7, `Vel` 10, `VelLev`
+  8) by `quillrat1` in the Blood Moor, each with velocity `((((8 · 1) ÷ 8 + 10) << 8) · 75) ÷ 100` = 2 112 against
+  `VelLev · (lvl − 1) + Vel`'s 1 920 (3 of 3 separating, 0 mismatches). [C] (fn:sub_0059FA30_MissileCreate@0x0059FA30,
+  0x0059FB18–0x0059FBAB, tbl:Missiles.txt:VelLev, run:2026-11-16-sweep2-s2ae4, run:2026-11-15-sweep8-single,
+  [skills/0002 § 14](../../findings/skills/0002-missiles.md#14-plan-0065-phase-1-the-vellev-term-separated-case-c2-run2026-11-15-sweep8-single-lanen65h),
+  [§ 20](../../findings/skills/0002-missiles.md#20-plan-0066-batch-s2ae-part-4-the-zig-zag-callback-and-missilecreate-to-its-allocation-emulated-2026-11-16-lanen66sa))
+  At level 1 `(8 · lvl) ÷ 8` is 1 under any order of the product and the division, so how the term grows above level 1
+  and rounds is unrun in a game (emulated above; the 22 `spike2` creations of run:2026-10-27-skills were also at level
+  1, where `(7 · 1) ÷ 8` is 0 either way). [I] (fn:sub_0059FA30_MissileCreate@0x0059FA30)
 - B1. Integer semantics: `VelLev` and `Vel` are unsigned bytes and `lvl` the block's dword; `VelLev · lvl` is a 32-bit
   signed product and `÷ 8` truncates toward zero; the slow scaling reads stat 161 as the state-87 list's base stat at
   layer 0, and it and the 75 % scaling are 32-bit products before a signed `÷ 100` toward zero. [C]
@@ -421,9 +428,18 @@ D4. PathVelocityStep(path, k):                                       [C] (fn:sub
   town room without `Town`. Entries 4 and 38..52 of the do table are null, used by no stock row. [I]
   (tbl:Missiles.txt:SrcTown, tbl:Missiles.txt:Town)
 - D3. A cell word with bit 0 or 2 at the missile's own cell frees it **without** the hit function (no explosion); a
-  crossed cell with bit 2 but no unit runs the end-of-life hit. `PathCellCollision` is the path's cached
-  `CollisionTest(room, x, y, size, 0x7FFF)` at its point. [I] (fn:sub_00648EB0_PathCellCollision@0x00648EB0,
-  fn:sub_00648F40_PathStepCells@0x00648F40)
+  crossed cell with bit 2 but no unit runs the end-of-life hit. `PathCellCollision` runs
+  `CollisionTest(room, x, y, size, 0x7FFF)` at the missile's point only when path `+0x7C` is 0; when `+0x7C` is
+  non-zero (`cmp [esi+0x7c], 0; jne 0x00648EDD`) it returns the path's cached word `+0x54`, written by
+  `PathMoveWithMark` (0 at 0x00650957, or `0x0064EE70`'s move-collision return at 0x006509A5) without testing the own
+  cell under `0x7FFF`. [I] (fn:sub_00648EB0_PathCellCollision@0x00648EB0,
+  fn:sub_00650910_PathMoveWithMark@0x00650910, fn:sub_00648F40_PathStepCells@0x00648F40, 0x00648EB7, 0x00650957,
+  0x006509A5) In run:2026-11-15-sweep8-p12, all 11 546 `MMC` calls of Nova (class 90) had path `+0x7C` non-zero and
+  `c & 5` = 0: 10 522 stepped on, 156 of them at a point the session's `CB` grid marks bit-0-only. [C]
+  (fn:sub_005AE1F0_MissileMoveCollide@0x005AE1F0, run:2026-11-15-sweep8-p12,
+  [path/0007](../../findings/path/0007-community-cross-check.md#plan-0065-phase-1-the-p12-session-run2026-11-15-sweep8-p12))
+  Because every logged word was the cached `+0x54`, those 156 steps are what both readings predict and do not separate
+  D3's `c & 5` from a bit-0 pass. [I] (0x00648EB7, 0x00650957, 0x006509A5, run:2026-11-15-sweep8-p12)
 - D4. **Motion, measured.** In 11 413 logged frames of 493 followed missiles the velocity took `Accel` on every fifth
   path step (278 fifth steps over 1 657 accelerating steps), was capped at `MaxVel << 8` with the acceleration
   stopping (60 caps), and the position moved by the step on both 16.16 axes; the frames left fell by 1 per
@@ -792,14 +808,16 @@ cast had 3) is the reading. [I] (fn:sub_005C7160_SkillDo117Firestorm@0x005C7160)
 ## Evidence
 
 - [skills/0002](../../findings/skills/0002-missiles.md): creation, the damage block, the frame, collision, the hit,
-  the packet, the tables; § 11 the run, § 12 part 2.
+  the packet, the tables; § 11 the run, § 12 part 2, § 14 case C2 (`spike1` at level 1).
 - [skills/0003](../../findings/skills/0003-handlers.md) §§ 6, 9, 10, 11: tier-A missile functions, re-seed sites,
   helpers, the frame pass; § 15 the run, § 16 part 2.
 - [skills/0004](../../findings/skills/0004-missile-do-1-18.md)–[0007](../../findings/skills/0007-missile-hit-31-59.md)
   (plan 0046): the boundary reproductions cited in §§ D, G and H.
 - [skills/experiments § run:2026-10-25-skills](../../findings/skills/experiments.md#run2026-10-25-skills),
-  [§ run:2026-10-27-skills](../../findings/skills/experiments.md#run2026-10-27-skills).
-- [path/overview](../path/README.md), [path/search](../path/search.md): the planner the H1 steps run in; [path/0003 § 10](../../findings/path/0003-short-planners.md#10-missiles-h1-and-the-other-callback), [path/0004 § 5](../../findings/path/0004-per-event-reproduction.md#5-draws-on-the-missiles-seed-after-a-type-10-plan), [path/0006](../../findings/path/0006-holdout.md).
+  [§ run:2026-10-27-skills](../../findings/skills/experiments.md#run2026-10-27-skills);
+  [items/experiments § run:2026-11-15-sweep8-single](../../findings/items/experiments.md#run2026-11-15-sweep8-single)
+  (case C2), [§ run:2026-11-15-sweep8-p12](../../findings/items/experiments.md#run2026-11-15-sweep8-p12) (case P12).
+- [path/overview](../path/README.md), [path/search](../path/search.md): the planner the H1 steps run in; [path/0003 § 10](../../findings/path/0003-short-planners.md#10-missiles-h1-and-the-other-callback), [path/0004 § 5](../../findings/path/0004-per-event-reproduction.md#5-draws-on-the-missiles-seed-after-a-type-10-plan), [path/0006](../../findings/path/0006-holdout.md), [path/0007](../../findings/path/0007-community-cross-check.md#plan-0065-phase-1-the-p12-session-run2026-11-15-sweep8-p12) (P12).
 - Tables: [Missiles](../../tables/Missiles.md), [Skills](../../tables/Skills.md).
 
 ## Open questions
@@ -810,10 +828,18 @@ cast had 3) is the reading. [I] (fn:sub_005C7160_SkillDo117Firestorm@0x005C7160)
   function's bit 4 in a run (the `end` call's branch is measured, E1).
 - ~~The `LevRange` term (case C4).~~ By run:2026-10-27-skills (B1); the lead's `− 1` contradicted.
 - ~~**The `VelLev` term (case C2).**~~ The lead src:d2dfg-blizzard's `Vel` plus `VelLev` per caster level beyond 1
-  is contradicted: `MissileCreate` emulated at levels above 1 gives `(VelLev · lvl) ÷ 8 + Vel` (B1,
-  run:2026-11-16-sweep2-s2ae4), with the slow-missiles scaling and the distance refusal. The `SubLoop` loops, past the
-  creation's allocation, wait for harness batch H2a.
-- [L] **A missile over a bit-0 cell:** floor flag 01 "allow missiles pass" (`src:pk-walkable-flags-overview`) against D3's `c & 5`, which frees a do-function-1 missile with a `CollideType` on bit 0. One of the two is wrong for a cell with bit 0 and not bit 2; neither is shown by a run, and D3 stays `[I]`. [Entry](../../backlog/archive/2026-11-04-architect-reverser+spec-writer-0054-p12-missile-own-cell-bit0-vs-floor.md).
+  is contradicted: 3 live `spike1` creations at level 1 give velocity 2 112 against 1 920
+  (run:2026-11-15-sweep8-single; levels above 1 unrun in a game), and `MissileCreate` emulated at levels above 1 gives
+  `(VelLev · lvl) ÷ 8 + Vel` (B1, run:2026-11-16-sweep2-s2ae4), with the slow-missiles scaling and the distance
+  refusal. The `SubLoop` loops, past the creation's allocation, wait for harness batch H2a.
+- [L] **A missile over a bit-0 cell (case P12, not separated):** floor flag 01 "allow missiles pass"
+  (`src:pk-walkable-flags-overview`) against D3's `c & 5`, which frees a do-function-1 missile with a `CollideType` on
+  bit 0. In run:2026-11-15-sweep8-p12 all 11 546 `MMC` of Nova (class 90, 156 at grid bit-0-only points) carried
+  non-zero path `+0x7C`, so `PathCellCollision` returned `PathMoveWithMark`'s cached `+0x54` without testing the own
+  cell under `0x7FFF` (D3, [path/0007](../../findings/path/0007-community-cross-check.md#plan-0065-phase-1-the-p12-session-run2026-11-15-sweep8-p12));
+  whether blank-`Vel` rows (`firestorm`, `fireexplosion`) keep `+0x7C` at 0 and take the fresh test is untested (owner
+  ruling 2026-11-15, option (a)), and D3 stays `[I]`.
+  [Entry](../../backlog/archive/2026-11-04-architect-reverser+spec-writer-0054-p12-missile-own-cell-bit0-vs-floor.md).
 - [L] **The re-seed sites other than `0x005C9290` and `0x005AC040`** in a run (H3). ~~Which of the two callbacks' path
   calls steps the new seed~~: `PathPlan`'s random walk, H1 and H4.
 - ~~The critical chain's second and third steps in a run.~~ Emulated (C2, run:2026-11-16-sweep2-s5fe), with no used

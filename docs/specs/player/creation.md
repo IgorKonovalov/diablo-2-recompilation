@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, data/excel, items/uniques-sets, items/properties, items/affixes, monsters/stats, save/d2s]
 consumed_by: [save/d2s, combat/to-hit, stats/aggregate, player/party]
-tags: {C: 140, I: 54, L: 1}
-updated: 2026-11-10
+tags: {C: 140, I: 55, L: 1}
+updated: 2026-12-19
 ---
 
 # New character, starting items, experience and level-up
@@ -113,7 +113,7 @@ The record index of CharStats is the class id 0..6 (`Expansion` marker row not c
 | level-difference factors, monster above | `256 ×6, 225, 174, 92, 38, 5` (/256) | data:g_XpPenaltyAbove@0x006E1694 | [C] |
 | kill experience clamp | `0x7FFFFF` | 0x0057E480 | [I] |
 | party bonus | `89/256` per extra member | fn:XP_PartyShare@0x0057E6C0 | [C] (run:2026-10-20-two-clients, two members; run:2026-11-03-party-emu, the integer step for n up to 8) |
-| party distance² | 6400, from the killed monster, inclusive, unsigned (J4) | fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, 0x0057E654, 0x0057E65A | [C] the code's map (run:2026-11-03-party-emu) |
+| party distance² | 6400, from the killed monster, inclusive, unsigned (J4) | fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, 0x0057E654, 0x0057E65A | [C] the code's map (run:2026-11-03-party-emu); live monster-vs-owner separation on 11 of 54 mercenary kills (run:2026-11-15-sweep8-two-clients) |
 | party member cap | 8 collected; a ninth that passes every test reaches the fatal path (J4) | 0x0057E662, 0x0057E665, 0x0057E66C | [C] the code's map (run:2026-11-03-party-emu) |
 | starting item creation record | ilvl = level, `+0x18` 4, `+0x28` 1, quality 2, flags `0x0A` | fn:ITEMS_CreateForStore@0x00559CE0 | [C] |
 | starter item flag | `0x20000` (save flag bit 17) | 0x00534DB6 | [C] |
@@ -517,12 +517,24 @@ Step notes:
 - G0. **The credit, in full.** A player killer is credited itself. A monster killer's owner link is, unless a state in
   the `exp` mask (53 `conversion`, 57 `attract`, 59 `confuse`) sits on the killer and then on the victim: the victim's
   test comes last and wins even when it finds no list. The result counts only if it is a player. [C] the code's map,
-  with a mask state outside the three (60) doing nothing; 40 mercenary kills in the game's own logs credit the owner.
-  (fn:sub_0057E7B0_XpCreditPlayer@0x0057E7B0, 0x0057E7E4, 0x0057E7F3, tbl:States.txt:exp, run:2026-11-03-party-emu, run:2026-10-20-two-clients;
-  [player/0002 § 4](../../findings/player/0002-party.md#4-g0-the-credit-sub_0057e7b0_xpcreditplayer))
+  with a mask state outside the three (60) doing nothing; in the game's own logs, 142 partied mercenary kills (40 in
+  run:2026-10-20-two-clients, 102 in run:2026-11-15-sweep8-two-clients) credit the owner, and 3 kills of a converted
+  monster (victim in state 53, killed by a monster with no owner and no killer `exp` state) credit the owner of the
+  victim's `0x800` list, the Paladin who cast Conversion (3 of 3 separating, 0 mismatches).
+  (fn:sub_0057E7B0_XpCreditPlayer@0x0057E7B0, 0x0057E7DF–0x0057E84B, fn:sub_0063A130_UnitHasStateInMask@0x0063A130,
+  tbl:States.txt:exp, run:2026-11-03-party-emu, run:2026-10-20-two-clients, run:2026-11-15-sweep8-single,
+  run:2026-11-15-sweep8-two-clients;
+  [player/0002 §§ 4, 11](../../findings/player/0002-party.md#11-plan-0065-phase-1-the-exp-mask-states-at-a-kill-run2026-11-15-sweep8-single-lanen65h))
+  A converted monster that kills, states 57 and 59, and both units carrying an `exp` state were not reached in play. [I]
+  (fn:sub_0057E7B0_XpCreditPlayer@0x0057E7B0, 0x0057E7DF, run:2026-11-15-sweep8-single)
 - G0. A player as the victim passes this code: its base stat 13 stands for `exp` and its base stat 12 for `mlvl`. [C] the code's
-  map (fn:XP_OnMonsterKill@0x0057E990, run:2026-11-03-party-emu) No log holds such a kill, and whether play reaches it past the
-  gate's flag is not read. [I] (0x0057CD28–0x0057CD51, fn:sub_005A4EF0_KillExpGate@0x005A4EF0, 0x005A4EFE–0x005A4F0A)
+  map (fn:XP_OnMonsterKill@0x0057E990, run:2026-11-03-party-emu) Although bit 26 of `+0xC4` is never set on a player,
+  in a two-client session with an in-session control (`pk2`: 2 monster kills logged `XK0` and `XC0`, then the hostile
+  host killed the joiner to mode 17; also `pk` without the control) the player's death logged 0 `XK0` and 0 `XC0`, so a
+  hostile player's kill does not reach `XP_OnMonsterKill` (0x0057E990); which earlier test stops it (0x0057CD28 or
+  0x005A4EF0) is not traced. [I] (0x0057E990, 0x0057CD28–0x0057CD51, fn:sub_005A4EF0_KillExpGate@0x005A4EF0,
+  0x005A4EFE–0x005A4F0A, run:2026-11-15-sweep8-two-clients,
+  [player/0002 §§ 10, 13](../../findings/player/0002-party.md#13-plan-0065-phase-2-a-player-killing-a-player-and-the-dead-and-far-credited-player-run2026-11-15-sweep8-two-clients-lanen65i))
 - G1. **An input ≤ 0 returns 1, zero included.** `test esi,esi`, `jg`, `mov eax,1`, `ret 8`. Under emulation 90 negative and 93 zero inputs each returned 1. [C] the code's map (0x0057E4A1–0x0057E4AC, run:2026-11-03-party-emu)
   G0 ends before `XP_Compute` at a monster's `exp` ≤ 0, so only a share's input comes here: past the wrap of J4, or a share that truncates to 0, as for a low member beside a high one on a small `exp` (level 1 beside level 99 at `exp` 50: total 67, `q` = 67 / 100, input 0), and that member then gets the 1. No logged kill had one. [I] (0x0057E775–0x0057E778, 0x0057E4A1–0x0057E4AC)
 - G2, G5. **The level cap and stat 85 are met.** At clvl 99 (`≥ MaxLvl`) `XP_Compute` returned 0 on 71 of 71 kills.
@@ -647,7 +659,7 @@ J3. PLAYER_DeathExpLoss (character level lvl > 1):                       [C] (fn
         client.deathLoss ← kept                                          ; client +0x508, before the stat write
         exp ← new
       ; the level never drops
-J4. XP_PartyShare(credit, exp, game, victim, clvl, mlvl), for a credited player in a party:   [C] for n up to 8 as the code's map, every line below not tagged otherwise; no logged kill separates the origin or the n = 1 credit (fn:XP_PartyShare@0x0057E6C0, fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, fn:sub_005405A0_PartyForEachInLevel@0x005405A0, run:2026-11-03-party-emu)
+J4. XP_PartyShare(credit, exp, game, victim, clvl, mlvl), for a credited player in a party:   [C] for n up to 8 as the code's map, every line below not tagged otherwise; the monster origin is separated on 11 of 54 live mercenary kills (run:2026-11-15-sweep8-two-clients), while no logged kill separates the n = 1 credit to a far or dead credited player (fn:XP_PartyShare@0x0057E6C0, fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, fn:sub_005405A0_PartyForEachInLevel@0x005405A0, run:2026-11-03-party-emu)
       n: i32 ← 0;  Σ: i32 ← 0
       if credit has no room: Collect(credit) alone
       else for each node of the first party record of UnitPartyId(credit), in list order:
@@ -685,17 +697,16 @@ Step notes:
   (alive, same level, d² ≤ 6400), and the killer alone in the others, with the other member
   beyond 6400, in another level, dead or not partied;
   each of the 770 share inputs and 264 single inputs was predicted, and `player.py` reproduced every `XP_Compute`,
-  `AddExperience` and `LevelUp`. With the run's 40 mercenary kills the same model holds for 689 of the 690 (the other cut off by the session's end), 844 share and 267 single inputs. Scope: n = 2. [C] (fn:XP_PartyShare@0x0057E6C0,
-  fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, run:2026-10-20-two-clients, run:2026-11-03-party-emu,
-  [multiplayer/0001 § 6](../../findings/multiplayer/0001-cases.md#6-phase-2-results-run2026-10-20-two-clients))
+  `AddExperience` and `LevelUp`. With the run's 40 mercenary kills the same model holds for 689 of the 690 (the other cut off by the session's end), 844 share and 267 single inputs. In run:2026-11-15-sweep8-two-clients, 102 more partied mercenary kills (`kills-a` 54: n = 2 in 23, n = 1 in 31 beyond d² 6400 of the monster; `kills-b` and `kills-b2` 27 and 21: n = 2 in 23 and 17, n = 1 in 4 and 4 in another level) reproduced every member set and input (0 mismatches). Scope: n = 2. [C] (fn:XP_PartyShare@0x0057E6C0,
+  fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, run:2026-10-20-two-clients, run:2026-11-15-sweep8-two-clients, run:2026-11-03-party-emu,
+  [multiplayer/0001 §§ 6, 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i))
 - J4. **The distance is to the killed monster, not to the credited player.** `XP_OnMonsterKill` passes the victim as `XP_PartyShare`'s
   second stack argument (0x0057EA6D–0x0057EA75), which stores it at the collector's block `+0x00` (0x0057E6DA, 0x0057E6E7), and the
-  collector reads that unit's position (0x0057E5BE–0x0057E620). [C] the code's map, separated under emulation (the old reading fails 1 775 cases); no logged kill
-  separates it: the two distances decide all 431 logged pairs alike. The logs do give that the argument is the killed monster and that its X is non-zero there. (run:2026-11-03-party-emu, run:2026-10-20-two-clients,
-  [player/0002](../../findings/player/0002-party.md#answer-summary))
+  collector reads that unit's position (0x0057E5BE–0x0057E620). [C] separated under emulation (the old reading fails 1 775 cases) and in live two-client play: in `kills-a` (54 mercenary kills, 1 pair in `5600 ≤ d² ≤ 6400` and 5 in `6400 < d² ≤ 7200`, 0 mismatches), 11 pairs lie on opposite sides of d² 6400 from the killed monster and from the credited player (in run:2026-10-20-two-clients all 431 pairs fell on the same side). (fn:sub_0057E5A0_PartyXpCollect@0x0057E5A0, fn:sub_0057E7B0_XpCreditPlayer@0x0057E7B0, 0x0057E6E7, run:2026-11-03-party-emu, run:2026-10-20-two-clients, run:2026-11-15-sweep8-two-clients,
+  [player/0002 § 13](../../findings/player/0002-party.md#13-plan-0065-phase-2-a-player-killing-a-player-and-the-dead-and-far-credited-player-run2026-11-15-sweep8-two-clients-lanen65i))
 - J4. **n = 1 pays the credited player, whoever the sole member was.** That arm uses the credited player (0x0057E6D3, 0x0057E726) and the level
   argument (0x0057E718), not the block's slot. n = 0 pays nobody. [C] the code's map (0x0057E70D–0x0057E733, 0x0057E6FB–0x0057E707, run:2026-11-03-party-emu); no logged kill
-  separates it: all 648 partied credited players of the logs were in range, so every sole member there was the credited player.
+  separates it: all 750 partied credited players of the kept logs (648 + 102) were alive and in range, so every sole member there was the credited player (`0058b` did not get the partied host killed in 4 sessions).
 - J4. What follows in play from those two: a partied player whose hireling or summon kills more than 80 sub-tiles from it
   takes the whole award alone when one other member is near the victim, and with no member near nobody gets any, while an unpartied player in the same place
   gets it all; a dead killer with one living member in range is paid and the living member is not. [I] (0x0057E6FB–0x0057E733, 0x0057E654–0x0057E65A,
@@ -925,7 +936,12 @@ the Barbarian has one copy more (the buckler), so only its eighth copy (`isc`) t
 - Upstream: [rng](../rng/README.md), [rng/seeds](../rng/seeds.md) step 7a, [items/uniques-sets § A](../items/uniques-sets.md#a-the-item-seed-at-entry),
   [items/properties §§ A, F](../items/properties.md), [items/affixes §§ H–J](../items/affixes.md),
   [monsters/stats](../monsters/stats.md) (the monster's experience, `MulDiv`).
-- [findings/player/0002-party.md](../../findings/player/0002-party.md), [findings/player/experiments.md § run:2026-11-03-party-emu](../../findings/player/experiments.md#run2026-11-03-party-emu): the credit, the collector, the mercenary's award and the split as the code's map.
+- [findings/player/0002-party.md](../../findings/player/0002-party.md) (§ 11 `xs`, § 13 `pk2` and `kills-a`),
+  [findings/player/experiments.md § run:2026-11-03-party-emu](../../findings/player/experiments.md#run2026-11-03-party-emu),
+  [findings/items/experiments.md § run:2026-11-15-sweep8-single](../../findings/items/experiments.md#run2026-11-15-sweep8-single),
+  [findings/multiplayer/experiments.md § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  the credit (including 3 victim-converted kills), the collector (11 live mercenary kills separating the monster-origin
+  distance from the credited player's), the `pk2` hostile player-kill control, the mercenary's award and the split.
 - Downstream: [save/d2s](../save/d2s.md) (§ D1 bit 0, the first save); [player/party](party.md) composes § G0, § G6 and § J4 with every player-count reader.
 
 ## Open questions

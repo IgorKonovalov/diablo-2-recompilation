@@ -7,8 +7,8 @@ based_on:
   - docs/specs/drlg/maze.md 2026-11-03
   - docs/specs/drlg/warps.md 2026-11-10
   - docs/specs/drlg/outdoor.md 2026-11-10
-  - docs/specs/drlg/lifecycle.md 2026-11-17
-  - docs/specs/monsters/spawn.md 2026-11-16
+  - docs/specs/drlg/lifecycle.md 2026-12-19
+  - docs/specs/monsters/spawn.md 2026-12-19
 ---
 
 # How a level is built
@@ -627,8 +627,11 @@ by several routes at the same distance counts each of them. When a room gains it
 becomes active; at distances 2 and 3 the game only prepares its tile list and map file. A run predicted every one of the
 634 982 callbacks these counts triggered, and every activation: after each move every room of the new room's near list was
 active, 9 944 of 9 944. Each active room also counts the players whose current room's near list holds it; that count drives the
-release and the wanderers below. With several players the counts simply add up, but no multiplayer game was logged, so that part is
-read from the code only.
+release and the wanderers below. In a two-client game that player count matched the active near sets across all 5 996
+release-pass checks (0, 1 or 2 players), keeping 12 shared rooms active while one player stayed after the other left and
+releasing 6 shared rooms once both had left, with room activations following both players' moves. That the four
+per-distance reference counts add up across players, and player counts of three or more, were not recorded and stay
+read from the code.
 
 **Rooms needed at once.** A warp's destination, a waypoint's room, a level point, a preset level build and a unit spawned at
 given coordinates activate their room on demand, ten calls in all (checked by a second reading). Seen in a run: such a call builds the
@@ -846,7 +849,7 @@ section.
     whether the lighter form of a restored minion's mods shows in a game, the wanderer spawn (the roll before it fired once in a later
   run, [spawn § K](../specs/monsters/spawn.md#k-wanderers-the-tick)), a quest item that never expires,
   the dropped-record case for one alignment, which call sets one monster flag before the record is written, several
-  save tests and restore paths, and multiplayer games, none of which a run met.
+  save tests and restore paths, and games with three or more players or per-distance reference counts across players.
 - **Collision** ([collision § Open questions](../specs/drlg/collision.md#open-questions)): runs have now reached the
   one-cell placement tests (sizes 0 and 1), the `sarcophagus` and `evilhut` cell checks, and the NPC footprints. A third
   special-class check has no class that stock data creates, so it cannot be seen. An NPC takes the larger footprint

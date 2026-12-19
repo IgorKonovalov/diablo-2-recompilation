@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [stats/overview, stats/aggregate, rng, combat/delivery, data/calc, objects]
 consumed_by: [combat/delivery, combat/overview, objects]
-tags: {C: 72, I: 48, L: 6}
-updated: 2026-11-16
+tags: {C: 73, I: 49, L: 6}
+updated: 2026-12-19
 ---
 
 # States: the timed apply, expiry, the group clear, the regeneration tick, auras, shrines and wells
@@ -336,11 +336,16 @@ Step notes:
   mode and state 85 (life: +74 1 424, capped 10 657, −74 1 082, no 74 41 556; mana: regenerated 48 433, under state 85
   6 286; stamina in modes 1, 3, 4, 5, 7, 9 and 19, with and without `staminarecoverybonus`). (run:2026-10-17-stats)
 - E2. [C] **The sign of stat 74.** The tick adds stat 74 whatever its sign: a positive value (potions) heals up to
-  the maximum, and a negative one (poison: 1 082 ticks on `StatsPalC`, Act III and Act II fields) bleeds the player,
-  `hp + stat 74`. (fn:sub_00580610_LifeRegenTick@0x00580610, run:2026-10-17-stats)
+  the maximum, and a negative one (poison: 1 082 ticks on `StatsPalC`, Act III and Act II fields; open wounds on a
+  player: 24 applications of state 62 for 200 frames, 3 new and 21 refreshes, 1 857 ticks checked in
+  run:2026-11-15-sweep8-two-clients) bleeds the player, `hp + stat 74`.
+  (fn:sub_00580610_LifeRegenTick@0x00580610, fn:STATE_ApplyTimed@0x0056E970, run:2026-10-17-stats,
+  run:2026-11-15-sweep8-two-clients,
+  [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i))
 - E2. [I] **The floor at 256** (one life point): a poisoned or wounded player's tick never takes life below 256, so
-  poison and open wounds cannot kill a player. No poisoned tick reached it: 0 floored in 1 431 poisoned ticks of
-  the second shortfalls run (run:2026-10-21-shortfalls2) (none in run:2026-10-20-shortfalls), and open wounds never hit the player. The count is
+  poison and open wounds cannot kill a player. No poisoned or wounded tick reached it in play: 0 floored in 1 431
+  poisoned ticks of the second shortfalls run (run:2026-10-21-shortfalls2) (none in run:2026-10-20-shortfalls), and the
+  24 open-wounds applications on a player in run:2026-11-15-sweep8-two-clients (1 857 ticks checked) stayed above 256. The count is
   final (plan 0047): on the staged route (a 30-life character kept alive in Normal by flat damage reduction) the
   stock items that give it also regenerate life or resist and shorten poison; a character with more life drained to
   the floor by poison alone was not tried, so this is no stock-data limit, and that route is out of the plan
@@ -414,9 +419,17 @@ Step notes:
   fn:sub_00554200_UnitsHostile@0x00554200)
 - F3. [C] **`0x10000` passes a player only in the caster's party.** In the two-client run (plan 0044) a Paladin's Might
   (`aurafilter` `0x12003`) passed the filter for the other player 16 times while the two shared a party, and was refused
-  17 times with neither partied and 28 times with the two hostile. Scope: one aura of the `0x12003` group, outside town;
-  the offensive auras (`0x8000`) were not run. (fn:sub_0056B3E0_SkillUnitFilter@0x0056B3E0, run:2026-10-20-two-clients,
+  17 times with neither partied and 28 times with the two hostile. Scope: one aura of the `0x12003` group, outside town.
+  (fn:sub_0056B3E0_SkillUnitFilter@0x0056B3E0, run:2026-10-20-two-clients,
   [multiplayer/0001 § 6](../../findings/multiplayer/0001-cases.md#6-phase-2-results-run2026-10-20-two-clients))
+- F3. [C] **`0x8000` passes a player only when hostile (Conviction).** In run:2026-11-15-sweep8-two-clients (`mp25`), a
+  Paladin's Conviction (`aurafilter` `0xA583`, bit `0x8000`, no `0x10000`) logged 44 filter checks on the other player:
+  all 15 while the two were hostile passed, and all 16 with neither partied nor hostile and 13 while partied were
+  refused (0 mismatches). (fn:sub_0056B3E0_SkillUnitFilter@0x0056B3E0, fn:sub_00554200_UnitsHostile@0x00554200,
+  run:2026-11-15-sweep8-two-clients,
+  [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i))
+  [I] Holy Fire, Holy Shock (`0xA783`) and Holy Freeze (`0x4A283`), whose filters test further `+0xC4` bits beyond
+  Conviction's, were not cast. (fn:sub_0056B3E0_SkillUnitFilter@0x0056B3E0, tbl:Skills.txt:aurafilter)
 - F3. [C] In the Skills table no row has an `aurastat` after a blank one (79 rows with one); the six stats with no
   calc are the `progressive_*` skills', the one calc with no stat is Holy Shield's (a full-table check, [stats/experiments § S4d part 1](../../findings/stats/experiments.md#addendum-2026-11-15-plan-0066-batch-s4d-part-1-of-2-static-second-sources-and-full-table-checks-lanen66i)).
   (tbl:Skills.txt:aurastatcalc1) [I] A run stops at the first blank `aurastat`, and a 0 value is never written, so an
@@ -594,6 +607,10 @@ leaves the cache. (fn:sub_00580610_LifeRegenTick@0x00580610, run:2026-10-17-stat
   [stats/experiments § The stats sessions of run:2026-10-21-shortfalls2](../../findings/stats/experiments.md#the-stats-sessions-of-run2026-10-21-shortfalls2)
   (plan 0047 Phase 2b, 14 logs, 0 mismatches) with its review in the plan 0047 log: the curse resistance cut on the
   player, group 3, the 300 expiries, and the 256 floor and shrines and wells named final.
+- [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i),
+  [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)
+  and [multiplayer/experiments § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  open wounds on a player (24 applications, 1 857 ticks) and Conviction's `0x8000` hostile aura filter (44 checks).
 - `tools/stats.py` (the apply, expiry, tick, aura, well and recharge-shrine models).
 - Tables: [States](../../tables/States.md), [Skills § Passive and aura columns](../../tables/Skills.md#passive-and-aura-columns-plan-0041-phase-0),
   [Shrines § Effects](../../tables/Shrines.md#effects-plan-0041-phase-0), [Objects](../../tables/Objects.md),
@@ -614,7 +631,8 @@ leaves the cache. (fn:sub_00580610_LifeRegenTick@0x00580610, run:2026-10-17-stat
   over three runs against 50; the combat shrine, the re-arm and a cure by a well unreached, `palc-wells2` not run);
   the 256 floor (0; a character with more life drained by poison alone not tried, E2); the curse cut's rounding
   (no length separates `MulDiv` from truncation) and its refusal at `r` ≥ 100 (B1); the caller of group 3's nested
-  clear (D1). Open wounds on the player needs another player's item (plan 0044's case, not run).
+  clear (D1). ~~Open wounds on the player~~: reached by run:2026-11-15-sweep8-two-clients (24 applications, 1 857 ticks,
+  E2).
 - [L] The monster gate's two bits (MonStats `+0x0D` bit 0, MonStats2 `+0x05` bit 1): which columns.
 - [L] The skill shrine's `Arg0` (2): no stat is written, so the +2 skills come from a reader of state 134 not read.
 - ~~Holy Shield, the progressive skills and the timed self-states (armours, shouts): their skill functions; the aura
@@ -625,5 +643,6 @@ leaves the cache. (fn:sub_00580610_LifeRegenTick@0x00580610, run:2026-10-17-stat
 - [L] `SKILLS_ForUnitsInRange`'s monster exclusion flag.
 - [L] Seven States rows (6, 25, 29, 39, 116, 164, 171) have no immediate setter in the scan of stats/0002; whether
   anything sets them is open.
-- [L] Two clients (plan 0044): whether an offensive aura (`0x8000`) reaches a hostile player, and hostile states;
-  the party aura's `0x10000` is F3's (run:2026-10-20-two-clients).
+- [L] Two clients (plan 0044): other hostile states and the offensive auras beyond Conviction (Holy Fire, Holy Shock,
+  Holy Freeze); the party aura's `0x10000` (Might) and Conviction's `0x8000` are F3's (run:2026-10-20-two-clients,
+  run:2026-11-15-sweep8-two-clients).

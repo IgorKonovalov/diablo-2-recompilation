@@ -1,7 +1,7 @@
 ---
 based_on:
   - docs/specs/quests/README.md 2026-11-16
-  - docs/specs/quests/progression.md 2026-11-16
+  - docs/specs/quests/progression.md 2026-12-19
   - docs/specs/quests/travel.md 2026-11-16
 ---
 
@@ -130,7 +130,10 @@ script fills a slot per event kind it cares about:
 The order is fixed and confirmed: an event runs through the scripts from the last one built (the Act V introductions)
 down to the first (Warriv's), so later acts hear an event first. Talk, message, level-change and leave events are
 **forced**: they reach every script with a slot for them, even one that has been switched off for this game. The runs
-logged 503 such dispatches of talks, messages and level changes, with 8 203 calls, and 32 leave events. The other
+logged 503 such dispatches of talks, messages and level changes, with 8 203 calls, and 32 leave events. In a
+two-client game a player leaving while carrying the Scroll of Inifuss ran that item's per-item leave callback on the
+Cain quest script before the general leave dispatch, for the leaving player only (multiple quest items in one leave and
+the callback's scroll-count drop past its early returns stay read from the code). The other
 half, an unforced event skipping a switched-off script, was not logged and is read from the code. The list of special
 deaths that are forced too (four monster classes, Diablo's among them, and a fixed set of superuniques) is confirmed by
 a second reading of the code.

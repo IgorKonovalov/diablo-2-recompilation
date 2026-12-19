@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, combat/overview, player/creation, monsters/stats]
 consumed_by: [combat/overview, combat/damage, combat/delivery]
-tags: {C: 67, I: 19, L: 3}
-updated: 2026-11-17
+tags: {C: 68, I: 20, L: 3}
+updated: 2026-12-19
 ---
 
 # Combat: the hit test, chance to hit and the defence rolls
@@ -365,6 +365,13 @@ C2. DefenceRoll(def, isMissile: bool, useBlock: bool) → u32:                  
   list gives 88 mismatches, all a player block chance of 0 against the formula: 70 on the claw Assassins, whose
   recipes hold no shield, and 18 on `CombatDR`, whose 0 is taken from the logs, so those 18 check nothing about the
   refusal above. [C] (run:2026-10-20-shortfalls, [combat/0001 § 16](../../findings/combat/0001-formulas.md#16-plan-0047-phase-2-the-shortfalls-run2026-10-20-shortfalls))
+  In `combat.gdb` rev 10, `DRB` logs `sh`, `InvItemQuery(inventory, 0)` inside `UnitBlockChance` (0x0062279C), in
+  place of `--no-shield`: in run:2026-11-15-sweep8-two-clients (`wounds`), all 28 `DRB` lines on shieldless player
+  defenders logged `sh` = 0 and block chance 0 (0 mismatches). [C] (fn:sub_00622720_UnitBlockChance@0x00622720,
+  fn:sub_0063C8F0_InvItemQuery@0x0063C8F0, 0x0062279C, run:2026-11-15-sweep8-two-clients,
+  [stats/0002 § 11](../../findings/stats/0002-states.md#11-plan-0065-phase-2-open-wounds-on-a-player-run2026-11-15-sweep8-two-clients-lanen65i))
+  The `sh` ≠ 0 branch on a shield-holding player defender between two clients was not run. [I]
+  (fn:sub_00622720_UnitBlockChance@0x00622720, 0x0062279C)
 - C2. **The dexterity form applies only in an expansion game**; classic uses `stat 20 + BlockFactor`. The divisor is
   `2·level` with level 0 and 1 both counting as 1. [C] (fn:sub_00622720_UnitBlockChance@0x00622720, tbl:CharStats.txt:BlockFactor,
   run:2026-10-16-combat)
@@ -499,7 +506,9 @@ case shows the running defender: no to-hit draw, and a third of the capped block
 - [combat/experiments § run:2026-10-20-shortfalls](../../findings/combat/experiments.md#run2026-10-20-shortfalls)
   (plan 0047 Phase 2, 31 logs, 18 737 events, 0 mismatches) and its review in the
   [plan 0047 log](../../plans/done/0047-simulation-shortfalls.md#implementation-log): the defence rolls by mode, the
-  weapon-block skill values, the mode-2 events, the run without `--no-shield-log`.
+  weapon-block skill values, the mode-2 events, the run without `--no-shield-log`;
+  [multiplayer/experiments § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients)
+  (`wounds`: 28 `DRB` lines with `sh` = 0 logged directly, 0 mismatches).
 - Tables: [CharStats](../../tables/CharStats.md), [MonStats](../../tables/MonStats.md),
   [ItemStatCost](../../tables/ItemStatCost.md), [Skills](../../tables/Skills.md).
 - Upstream: [rng](../rng/README.md), [player/creation](../player/creation.md) (the class's base attributes),

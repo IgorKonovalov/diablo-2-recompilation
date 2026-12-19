@@ -1,10 +1,10 @@
 ---
 based_on:
-  - docs/specs/combat/README.md 2026-11-17
-  - docs/specs/combat/to-hit.md 2026-11-17
+  - docs/specs/combat/README.md 2026-12-19
+  - docs/specs/combat/to-hit.md 2026-12-19
   - docs/specs/combat/damage.md 2026-11-16
   - docs/specs/combat/reductions.md 2026-11-16
-  - docs/specs/combat/delivery.md 2026-11-16
+  - docs/specs/combat/delivery.md 2026-12-19
   - docs/specs/monsters/stats.md 2026-11-04
 ---
 
@@ -181,7 +181,9 @@ flowchart TD
 `BlockFactor`; in an expansion game that is multiplied by `(dexterity − 15)` and divided by `2 × level` (classic games
 skip this step); the result is capped at 75. A monster blocks with its block stat if it has a shield or its class
 allows blocking without one. The formula was checked in 2 523 expansion and 395 classic events, with 2 243 blocks. A
-player holding no shield cannot block: 66 hits between two shieldless players in a two-client game all had chance 0.
+player holding no shield cannot block: 66 hits between two shieldless players in a two-client game all had chance 0,
+and 28 hits in a later two-client session recorded the shield lookup itself returning 0 on shieldless player defenders
+(a shield-holding player defender between two clients was not run).
 A shield the player cannot use counts as no shield: the shield test, confirmed under emulation, takes a shield only
 when it is neither broken nor refused by the item-requirement check. Two such layouts (a shield above the character's
 level, one beside a two-handed weapon) logged chance 0 on every hit; which flag each of them sets is not read, and
@@ -430,9 +432,10 @@ From [delivery § D](../specs/combat/delivery.md#d-stun-cold-freeze-poison-burn)
 
 **The life tick** that carries poison and open wounds is confirmed for monsters: they bleed each frame and can die of
 it, and their natural regeneration is suspended meanwhile (6 181 ticks reproduced). On a player the tick adds the
-life regeneration stat whatever its sign, so poison bleeds a poisoned player every frame; that is confirmed by the
-stats run (1 082 poisoned ticks). The tick never takes a player's life below one point, so poison and open wounds
-cannot kill a player; no poisoned tick reached the floor in play, and the floor is confirmed under emulation
+life regeneration stat whatever its sign, so poison and open wounds bleed the player every frame: confirmed by the
+stats run (1 082 poisoned ticks) and by a two-client run with open wounds on a player (24 applications, 2 055 ticks
+reproduced on the combat side and 1 857 on the stats side). The tick never takes a player's life below one point, so poison and open wounds
+cannot kill a player; no poisoned or open-wounds tick reached the floor in play, and the floor is confirmed under emulation
 ([delivery § E](../specs/combat/delivery.md#e-the-stat-events-crushing-blow-open-wounds-freeze); the tick itself is
 on the [stats and states](stats-and-states.md#regeneration-life-mana-stamina-and-poison) page).
 
@@ -568,10 +571,11 @@ From the specs' open questions ([overview](../specs/combat/README.md#open-questi
   handlers (one telling hit); what the weapon-block skill check means and which flag each unusable shield layout sets;
   the value of Holy Shield's defence term; the mastery crit's place before the critical strike stat. Confirmed under
   emulation but met in no run: open wounds on a champion without the special mark (no such monster exists
-  unmodified) and on players (only another player's item wounds one), freeze from a missile, the floor of one point
+  unmodified), freeze from a missile, the floor of one point
   on the player's life tick, and pierce and conversion, which belong to skills and missiles.
-- **Player against player** beyond physical and lightning damage (fire, cold, magic, poison, a defender standing in
-  town), and the hostile auras, need another two-client run.
+- **Player against player** beyond physical and lightning damage and open wounds (fire, cold, magic, poison, crushing
+  blow, freeze, a shield-holding player defender, a defender standing in town), and the offensive auras beyond
+  Conviction, need another two-client run.
 
 ## Where to read more
 

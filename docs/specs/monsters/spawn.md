@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, monsters/pool, data/excel, drlg/collision, objects]
 consumed_by: [monsters/special, monsters/stats, items/tc, chain, monsters/ai/overview]
-tags: {C: 138, I: 46, L: 5}
-updated: 2026-11-16
+tags: {C: 138, I: 46, L: 4}
+updated: 2026-12-19
 ---
 
 # Random population of a room
@@ -738,11 +738,15 @@ TentacleMinions(head):                                            ; tentaclehead
   leader's seed checked. (fn:sub_004CC790_RandRangeIncl@0x004CC790, tbl:MonStats.txt:PartyMin, run:2026-10-16-sweep-monsters-b)
 - [C] Minions take no box, so their cells skip the region-id test. (fn:sub_005B23C0_SpawnNearUnitNoBox@0x005B23C0,
   run:2026-10-13-mon-spawn)
-- [C] Group size, minions and density do not scale with players: the 342 passes at `/players 3` and 542 at `/players 8`
-  (expansion Normal, Nightmare and Hell, classic Nightmare and Hell) are reproduced by the same model as the 2 005 at 1.
-  (fn:sub_0054EC90_RoomPopulate@0x0054EC90, run:2026-10-15-mon-stats, [monsters/0002 § Plan 0038 batch S3a](../../findings/monsters/0002-room-population.md#plan-0038-batch-s3a-2026-10-16)) No read of the player count, party size or
-  `/players` exists in the code read for this pass; not read: `SUnitCreate`, the mod handlers and the post-create
-  helpers. [I] ([monsters/0002 § 6](../../findings/monsters/0002-room-population.md#6-placement-monspawntry))
+- [C] Group size, minions and density do not scale with players: the 342 passes at `/players 3`, the 542 at `/players 8`
+  (expansion Normal, Nightmare and Hell, classic Nightmare and Hell), and a two-client TCP/IP game (`rooms` in
+  run:2026-11-15-sweep8-two-clients, where 6 of 14 room activations followed client 0's and client 1's room changes, 3
+  each: 1 047 `monspawn.py check` checks, 197 collision checks, 0 mismatches) are reproduced by the same model as the
+  2 005 at 1. (fn:sub_0054EC90_RoomPopulate@0x0054EC90, run:2026-10-15-mon-stats, run:2026-11-15-sweep8-two-clients,
+  [monsters/0002 § Plan 0038 batch S3a](../../findings/monsters/0002-room-population.md#plan-0038-batch-s3a-2026-10-16),
+  [multiplayer/0001 § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i))
+  No read of the player count, party size or `/players` exists in the code read for this pass; not read: `SUnitCreate`,
+  the mod handlers and the post-create helpers. [I] ([monsters/0002 § 6](../../findings/monsters/0002-room-population.md#6-placement-monspawntry))
 
 ### J. Creation and the unit seed
 
@@ -1018,6 +1022,10 @@ draw (leader seed → `219966E1:68C8AB12`).
   (run:2026-10-21-sweep-monsters-a: the wanderer list and roll, the Chaos Sanctuary gate) and
   [H5d](../../findings/monsters/0002-room-population.md#plan-0038-batch-h5d-run2026-10-27-sweep-collision) (run:2026-10-27-sweep-collision: sizes 0 and 1,
   `sarcophagus`).
+- [findings/multiplayer/0001-cases.md § 7](../../findings/multiplayer/0001-cases.md#7-phase-2-of-plan-0065-run2026-11-15-sweep8-two-clients-lanen65i)
+  and [findings/multiplayer/experiments.md § run:2026-11-15-sweep8-two-clients](../../findings/multiplayer/experiments.md#run2026-11-15-sweep8-two-clients):
+  two-client TCP/IP session `rooms`, 1 047 `monspawn.py check` checks (197 collision checks, 0 mismatches) across rooms
+  activated by both clients.
 - `tools/monspawn.py check`: the model behind the confirmed tags and the worked example. Its `guard …` counters
   say which guard exits of §§ B–I the run took; every exit left untagged in a confirmed block has a non-zero count.
 - [findings/monsters/0001-level-pool.md § 6](../../findings/monsters/0001-level-pool.md#6-who-reads-the-pool-named-for-monstersspawn):
@@ -1049,7 +1057,8 @@ draw (leader seed → `219966E1:68C8AB12`).
 - [L] The Chaos Sanctuary gate's closed state (§ B) needs the three seal bosses dead, Lord De Seis among them, whom no
   session created (plan 0038 H4a); the owner-played Chaos Sanctuary session of [special](special.md#open-questions)
   would log it.
-- [L] Multiplayer games were not logged. By the code they take the same path (no read of the player count was found).
+- ~~Multiplayer games were not logged.~~ Checked in a two-client TCP/IP game (`rooms`, run:2026-11-15-sweep8-two-clients:
+  1 047 `monspawn.py check` checks, 197 collision checks, 0 mismatches across rooms activated by both clients; § I).
   Nightmare and classic games were logged in run:2026-10-14-mon-special, whose passes reproduce with 0 mismatches.
 - ~~What room `+0x78` is (it must be 0 for a wanderer), and when `0x0061A4D0` lets a populated room restore its
   inactive units.~~ Answered in [drlg/lifecycle](../drlg/lifecycle.md): `+0x78` is the room's client count

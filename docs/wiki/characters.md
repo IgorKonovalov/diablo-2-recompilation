@@ -1,9 +1,9 @@
 ---
 based_on:
   - docs/specs/player/README.md 2026-11-03
-  - docs/specs/player/creation.md 2026-11-10
+  - docs/specs/player/creation.md 2026-12-19
   - docs/specs/hirelings/README.md 2026-11-10
-  - docs/specs/player/party.md 2026-11-16
+  - docs/specs/player/party.md 2026-12-19
   - docs/specs/save/d2s.md 2026-11-10
 ---
 
@@ -296,24 +296,29 @@ flowchart TD
 ```
 
 - **Who is credited.** A player who kills is credited itself. For a monster killer, its owner is credited, except that
-  three states on the killer or the victim (conversion, attract, confuse) can replace the owner. The 40 mercenary kills
-  in the two-client logs credited the owner (seen in play); the three states and the player-kills-player case are read
-  from the code only, and no log holds a player's award from a player. Read from the code too: a few monsters are marked
+  three states on the killer or the victim (conversion, attract, confuse) can replace the owner. Across the two-client
+  runs 142 mercenary kills credited the owner (seen in play), and in a single-player run 3 kills of a converted monster
+  by another monster credited the Paladin who cast Conversion (seen in play); a converted monster killing another stays
+  confirmed under emulation, and attract and confuse are read from the code. In a two-client session where 2 monster
+  kills reached the kill-experience entry as an in-session control, a hostile player killing the other player did not
+  reach that entry (which earlier check stops a player's death is read from the code). Read from the code too: a few monsters are marked
   to give no experience when killed (a summon replaced by a new one, a released pet, the spawn of some skills and AIs),
   and no player ever carries that mark.
 - **A player in no party** takes the whole award at its own level, with no distance or alive test. This is read from the
   code.
 - **A player in a party.** The game walks the credited player's party list and collects the members who are in the same
   level as the credited player, alive, and within a squared distance of 6400 of **the dead monster** (the edge counts as
-  in; the credited player is tested like any member). The distance is measured from the monster, not from the killer.
-  For two players the collected sets were predicted for 689 of 690 logged kills (the last was cut off by the session's
-  end) (seen in play), but no logged kill separates the monster from the killer as the origin, because the two players
-  were never on opposite sides of the bound. That rule was settled by running the code under emulation (6 166 kills, no
-  mismatch), so it is read from the code.
+  in; the credited player is tested like any member). The distance is measured from the monster, not from the killer or
+  from the credited player. For two players the collected sets were predicted for 689 of 690 kills in the first
+  two-client run (the last cut off by the session's end) and all 102 partied mercenary kills in a second two-client run
+  (seen in play). In that second run's distance session, 11 of 54 mercenary kills placed the other player on opposite
+  sides of the 6400 bound from the dead monster and from the credited player, separating the monster origin in play and
+  matching the emulated map (6 166 kills, no mismatch).
 - **How many were collected decides the payment.**
   - None: nobody is paid.
   - One: the whole award goes to the **credited player**, at its own level, with no bonus, whoever the one member was.
-    The code does this; no logged kill tests it.
+    The code does this; no recorded kill tests it, because in all 750 partied kills across the two-client runs the
+    credited player itself was alive and in range.
   - Two to eight: the kill's experience is raised by 89/256 for each member beyond the first and split in proportion to
     the members' levels; each share then goes through the usual kill formula at that member's level. For two players
     this was seen in play, including that the product of a level and the ratio is truncated from a double-precision

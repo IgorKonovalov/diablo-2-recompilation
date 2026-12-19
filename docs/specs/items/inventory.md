@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, items/use, drlg/collision, drlg/lifecycle, stats/aggregate, items/economy]
 consumed_by: [items/use, player/creation, quests/travel, drlg/lifecycle, drlg/collision, items/economy, items/quest-drops, items/cube, items/trade]
-tags: {C: 145, I: 58, L: 13}
-updated: 2026-11-17
+tags: {C: 147, I: 58, L: 12}
+updated: 2026-12-19
 ---
 
 # Inventory: grids, placement, belts, stacks, pickup, the ground drop and a ground item's life
@@ -92,8 +92,8 @@ The cell mask's constant is J1's note: its value is `[I]` in two bits. (0x00555D
   memory, the code's map from the bytes it reads. **`[C]` (ADR-0021)**: the same up to a named callee's entry; the callee and all code after it are not covered, "after, `[I]`".
   None of these is a run of the game, and none says what the game stores at those offsets or when the code runs. [C] (fn:sub_0063B850_InvSpotFindBySize@0x0063B850, run:2026-11-04-inventory-emu)
 - **`[C]` (ADR-0015, ADR-0029 § a)**, family `drop`: § J only, with its stated hole. (fn:sub_00555DA0_GroundDropCell@0x00555DA0, run:2026-11-04-lock-scan)
-- **`[C]` live**: the first inventory run (run:2026-11-04-inventory) (one fresh process) and the second inventory run (run:2026-11-04-inventory-2) (a fresh process per session, no forced state), seed 6001. Their
-  ground differs by claim (`lane/p60b` check): the **expiry deltas** rest on the a-priori table committed before the kept sessions; the **ground searches and their controls** on a model older than the logs, evaluated per case on the logged collision window; the **restore's write and the save's word** on a predictor written before the kept sessions, on those lines' inputs; the **restored copy's sweep** on a predictor written after a development log. All but the first check the code against its reading on inputs the log gives, and say nothing of which inputs occur. [C] (run:2026-11-04-inventory-2, 0x00558B2B)
+- **`[C]` live**: the first inventory run (run:2026-11-04-inventory) (one fresh process), the second inventory run (run:2026-11-04-inventory-2) (a fresh process per session, no forced state), seed 6001, and the sweep-8 single-client run (run:2026-11-15-sweep8-single, `b8room` and `b8full`, seed 3: the corpse's belt overflow). Their
+  ground differs by claim (`lane/p60b` check): the **expiry deltas** rest on the a-priori table committed before the kept sessions; the **ground searches and their controls** on a model older than the logs, evaluated per case on the logged collision window; the **restore's write and the save's word** on a predictor written before the kept sessions, on those lines' inputs; the **restored copy's sweep** on a predictor written after a development log; **B8's overflow** on predictions committed in Phase 0 before the batch. All but the first and last check the code against its reading on inputs the log gives, and say nothing of which inputs occur. [C] (run:2026-11-04-inventory-2, run:2026-11-15-sweep8-single, 0x00558B2B)
 - **A forced request stays `[I]`.** Two outcomes in § E and § F rest on a packet field written at the handler's entry in the first inventory run (run:2026-11-04-inventory). [I] (fn:sub_0054ABB0_Pkt18CursorToPage@0x0054ABB0, fn:sub_0054B3E0_Pkt23CursorToBelt@0x0054B3E0)
 - **`[I]`**: a code reading no case reaches, with the addresses read. (fn:sub_00563560_PickupToInv@0x00563560)
 
@@ -321,7 +321,7 @@ F4. ItemToBelt(guid, box, 0) (packet 0x23):                          [C] (ADR-00
 F5. Packet 0x24: BeltToCursor;  the box's column shifts down (BeltColumnShift)   [I] (fn:sub_00562250_BeltToCursor@0x00562250, fn:sub_0055EDC0_BeltColumnShift@0x0055EDC0)
     Packet 0x25: BeltSwapCursor, in place, no shift                  [I] (fn:sub_0055EB30_BeltSwapCursor@0x0055EB30)
     Packet 0x63: page 0 and an empty cursor;  returns 0 with no room [I] (fn:sub_0054D520_SrvPacket63Handler@0x0054D520)
-F6. BeltOverflow(new belt or null):                                  [I] (fn:sub_005608C0_BeltOverflow@0x005608C0, 0x0056091B, 0x0056093D, 0x00560C45, 0x00560E18, 0x00561058, 0x00563EE4, 0x0057F47A)
+F6. BeltOverflow(new belt or null):                                  [C] for null from PLAYER_CorpseCreate's slot loop (fn:sub_005608C0_BeltOverflow@0x005608C0, fn:sub_0057F410_CorpseMoveBodyItem@0x0057F410, fn:PLAYER_CorpseCreate@0x0057F700, 0x0057F47A, 0x0057F90E, run:2026-11-15-sweep8-single); [I] for a non-null belt at the three body-move sites and CorpseOverflowDrop's site (0x0056091B, 0x0056093D, 0x00560C45, 0x00560E18, 0x00561058, 0x00563EE4, 0x0057F5D8)
       numboxes ← BeltsRecord(the new belt's +0x130, or row 2)        ; set 0
       for box in 0 ..< 16:
         each item at or above numboxes: removed, page 0, placed by the search
@@ -329,7 +329,17 @@ F6. BeltOverflow(new belt or null):                                  [I] (fn:sub
       ; its 4 direct calls: the body moves' belt-type branches (3), and a corpse's move of a worn belt (1, null)
 ```
 
-- F6. [I] **At a corpse's making:** `PLAYER_CorpseCreate`'s loop over the slots (0x0057F90E) and `CorpseOverflowDrop` (0x0057F5D8) both move a slot's item through the function at `0x0057F410`, which calls `BeltOverflow(null)` when the item's base type is 19 (`belt`), so row 2's `numboxes` 4 applies: boxes 4 and up go to page 0 by the search, then to the ground. Unrun. (0x0057F47A, 0x0057F90E, 0x0057F5D8, fn:PLAYER_CorpseCreate@0x0057F700, fn:sub_0057F540_CorpseOverflowDrop@0x0057F540)
+- F6. [C] **At a corpse's making (B8).** On death with a 16-box belt (`hbl`) full, `PLAYER_CorpseCreate`'s slot loop
+  (0x0057F90E) moves the worn belt through `sub_0057F410_CorpseMoveBodyItem`, which calls `BeltOverflow(null)`
+  (0x0057F47A, row 2 `numboxes` 4): in two sessions (`b8room` with page 0 empty, `b8full` with page 0 holding 40 `isc`;
+  run:2026-11-15-sweep8-single), boxes 0..3 stayed in the belt (4 items in each session) and boxes 4..15 moved out in
+  box order — 12 of 12 to page 0 at `(9, 3), (9, 2), …, (7, 0)` when empty, and 12 of 12 to the ground when full (0
+  mismatches). (fn:sub_005608C0_BeltOverflow@0x005608C0, fn:sub_0057F410_CorpseMoveBodyItem@0x0057F410, 0x0057F47A,
+  0x0057F90E, fn:PLAYER_CorpseCreate@0x0057F700, run:2026-11-15-sweep8-single,
+  [items/0013 § 11](../../findings/items/0013-grids-belts-stacks.md#11-plan-0065-phase-1-b8-the-belt-on-a-death-run2026-11-15-sweep8-single-lanen65h))
+  [I] `CorpseOverflowDrop` (0x0057F5D8) also calls `0x0057F410`, and the three body-move sites (0x00560E18, 0x00561058,
+  0x00563EE4) pass a non-null belt when swapping; those callers were not run.
+  (fn:sub_0057F540_CorpseOverflowDrop@0x0057F540, 0x0057F5D8, 0x00560E18, 0x00561058, 0x00563EE4)
 - F1. [C] (ADR-0015) Each of 2 000 cases to its return; boxes reached 0..12 and 15. Control `walk1` (a column walk by 1) fails 192, `nogroup` 126, `noauto` 337, `defaultbelt` 160, `secondset` 237. (fn:sub_0063C600_BeltFreeSlot@0x0063C600, run:2026-11-04-inventory-emu)
 - F1. [C] A row with `autobelt` 0 (stock `isc`, `tsc`, `yps`, `vps`, `wms` among them) is in no list, so it joins only a column whose bottom box holds its own class. Misc has 22 beltable rows, 8 with `autobelt` 0 (`mpo`, `mpf`, `vps`, `yps`, `wms`, `tsc`, `isc`, `hrb`), none of `hp1..5`, `mp1..5`, `rvl`, `rvs`; the `belt` family's `noauto` control fails 337. (0x0063C731, tbl:Misc.txt:autobelt, run:2026-11-04-inventory-emu, [items/experiments § S4c](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batch-s4c-new-checks-over-the-kept-inventory-logs-and-static-second-sources-lanen66i))
 - F3. [C] (ADR-0015) So the pickup's belt branch always calls `BeltPlace`, and the column search in it decides: `ItemAutoBeltTest` returned 1 for each of the 1 173 type-4 items with an Items row in family `autobelt`, `autobelt` set or not, and ends at the error routine otherwise; the code holds the call, `test eax, eax`, a `je` and the `BeltPlace` call (je 0x563816; 0x00563716, 0x00563728). (run:2026-11-16-sweep2-s4e-emu, [items/0013 § 14](../../findings/items/0013-grids-belts-stacks.md#14-plan-0066-batch-s4e-part-5a-the-search-on-full-pages-and-in-sequence-invgridfree-the-belt-tests-beltputitem-the-ground-expirys-quality-9-and-the-quest-call-run2026-11-16-sweep2-s4e-emu))
@@ -722,13 +732,14 @@ An item's page, cell, mode and location byte; a belt box; a body location; the c
 ## Evidence
 
 - How the statements above were read, by statement: A1: read by r2; A2–A3: objdump, 13 calls; B1: 19 bytes each, r2 beside the first reading; E1: routed to the harness; F3: objdump pins them; G: r2, objdump; J2: walked by objdump against r2's 852 LCG sites; J3: read by r2; the search's direct calls: by r2's pushes; the pair form's sites: r2's pushes give each site's size, masks and fallback, [items/experiments § S4c](../../findings/items/experiments.md#addendum-2026-11-15-plan-0066-batch-s4c-new-checks-over-the-kept-inventory-logs-and-static-second-sources-lanen66i); `ItemPlaceOnGround`'s null-room branch: routed to the harness; the draws beside the search: by objdump and r2 alike; by r2; the move bodies: by objdump and r2.
-- [items/0013](../../findings/items/0013-grids-belts-stacks.md): requests, grids, the search, belts, stacks, the cursor, pickup, the stash.
+- [items/0013](../../findings/items/0013-grids-belts-stacks.md): requests, grids, the search, belts (§ 11: B8 on death), stacks, the cursor, pickup, the stash.
 - [items/0014](../../findings/items/0014-ground-items.md): the ground search with its imports and the ruling on "can reach", lifetime, pickup's reach and line, the remainder, auto-equip, draws.
 - [items/0015](../../findings/items/0015-harness-inventory.md): the monster drop's `+0x24`, the first sweep, the two forced requests, ground searches on open ground.
 - [items/0016](../../findings/items/0016-harness-inventory-run2.md): the restore and the save, the expiry by quality, a wall and a crowd, seeds around `0x17`, `0x19`.
+- [items/0017](../../findings/items/0017-community-cross-check.md): the community cross-check (B8 on death, B3 belt rectangles).
 - [Inventory](../../tables/Inventory.md), [Belts](../../tables/Belts.md), [Misc § Belt and stack columns](../../tables/Misc.md#belt-and-stack-columns), [formats/expfield](../../formats/expfield.md).
 - [ADR-0025](../../adrs/0025-scope-item-use-inventory.md), [ADR-0015](../../adrs/0015-emulated-reproduction.md), [ADR-0021](../../adrs/0021-observed-boundaries-in-emulation.md), [ADR-0029](../../adrs/0029-import-slots-and-import-boundaries-in-emulation.md).
-- run:2026-11-04-inventory-emu, run:2026-11-04-ground-emu, run:2026-11-04-lock-scan, run:2026-11-04-inventory, run:2026-11-04-inventory-2.
+- run:2026-11-04-inventory-emu, run:2026-11-04-ground-emu, run:2026-11-04-lock-scan, run:2026-11-04-inventory, run:2026-11-04-inventory-2, run:2026-11-15-sweep8-single, run:2026-11-16-sweep2-s4e-emu.
 - No `timers` statement of frame/0003 is imported; K3's period is its family `sweep`, not `timers`.
 
 ## Open questions
@@ -744,5 +755,7 @@ An item's page, cell, mode and location byte; a belt box; a body location; the c
 - [L] **A monster's drop in a longer life**, and whether a chest's drop was among the 27: a session that logs the source.
 - [L] The object classes `0x152`, `0x153` behind rows 10 and 11: no code path that creates them was read; no stock DS1 preset or `ObjGroup` row places them ([Objects § Guild Vault and Trophy Case](../../tables/Objects.md#guild-vault-and-trophy-case-rows-338-and-339-plan-0066-s4e-follow-up)).
 - [L] Who writes `0x007A5218`, the client's set: UI, out of scope (ADR-0025).
-- [L] **A death with a belt holding boxes above 3** (F6): src:maxroll-death, of D2R, says the extra rows empty to the inventory, then the ground, which F6's reading gives; not run in 1.14d. ([items/0017 B8](../../findings/items/0017-community-cross-check.md#belts))
+- ~~**A death with a belt holding boxes above 3** (F6).~~ Answered by run:2026-11-15-sweep8-single (`b8room`, `b8full`,
+  F6): boxes 0..3 stay in the belt (their 4 items in each session), and boxes 4..15 move in box order — 12 of 12 to page
+  0 when empty and 12 of 12 to the ground when full ([items/0013 § 11](../../findings/items/0013-grids-belts-stacks.md#11-plan-0065-phase-1-b8-the-belt-on-a-death-run2026-11-15-sweep8-single-lanen65h)).
 - [L] src:d2dfg-blizzard: `belts.txt`'s box rectangles are "for Server verification purposes". That is a D2R text: in 1.14d, by direct calls, no server code reads them (A2, A3), so add no server test. ([items/0017 B3](../../findings/items/0017-community-cross-check.md#belts))
