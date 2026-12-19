@@ -9,7 +9,8 @@ A synthetic git repo stands in for the project, a synthetic set and excel folder
     a malformed candidate is refused and not logged, the first run is logged as the first pass;
   - audit: a planted Read of docs/findings, a Bash cat of re/, a Grep with no path from a project cwd, a Glob under
     tools, a relative `docs/findings` word are flagged; sandbox reads, system paths and `python3 -I .../golden.py check`
-    are not; both transcript shapes (nested message content and bare tool_use) are read; no tool calls is exit 2.
+    are not; `tool_use` (nested and bare) and `tool_calls` (plain and JSON-quoted compact args) transcript shapes are
+    read; no tool calls is exit 2.
 """
 import json
 import os
@@ -279,6 +280,13 @@ def tu(name, **inp):
         {"type": "text", "text": "hi"}, {"type": "tool_use", "id": "x", "name": name, "input": inp}]}}
 
 
+def tc(name, quoted=False, **args):
+    if quoted:
+        args = {k: json.dumps(v) if isinstance(v, str) else v for k, v in args.items()}
+    return {"role": "model", "thought": "ignore /w/docs/findings/in_thought.md",
+            "tool_calls": [{"id": "c", "name": name, "args": args}]}
+
+
 class ScoreSh(unittest.TestCase):
     def test_tool_path_is_main_checkout(self):
         with tempfile.TemporaryDirectory() as t:
@@ -396,6 +404,47 @@ class Audit(unittest.TestCase):
         # a quoted literal is not a path
         self.assertEqual(self.flagged([tu("Bash", command="echo 'see docs/findings/x.md and re/y'")]), [])
 
+    def test_tool_calls_shapes(self):
+        for quoted in (False, True):
+            clean = [
+                tc("read_file", quoted=quoted, Path=self.SB + "/docs/specs/rng.md"),
+                tc("write_file", quoted=quoted, Path=self.SB + "/s1.py", Content="x"),
+                tc("edit_file", quoted=quoted, Path=self.SB + "/s1.py", Target="x", Replacement="y"),
+                tc("run_command", quoted=quoted,
+                   CommandLine="cd %s && ls data/global/excel | head; sh %s/score.sh cand.jsonl" % (self.SB, self.SB)),
+                tc("run_command", quoted=quoted, Cwd=self.SB, CommandLine="python3 -I s1.py > cand.jsonl"),
+                tc("grep_search", quoted=quoted, Query="Init", SearchPath=self.SB + "/docs"),
+                tc("find_by_name", quoted=quoted, Pattern="*.md", SearchDirectory=self.SB),
+                tc("list_dir", quoted=quoted, DirectoryPath=self.SB + "/data"),
+                tc("update_steps", quoted=quoted, Steps=[]),
+                {"role": "tool", "tool_results": [{"id": "c", "name": "read_file", "output": "/w/docs/findings/x.md"}]},
+            ]
+            a = self.run_audit(clean, cwd="/w")
+            self.assertEqual(a.hits, [], quoted)
+            self.assertEqual(a.n_calls, 9, quoted)
+            self.assertEqual(self.flagged([tc("read_file", quoted=quoted, Path="/w/docs/findings/chain/0001.md")], cwd="/w"),
+                             ["/w/docs/findings/chain/0001.md"])
+            self.assertEqual(self.flagged([tc("write_file", quoted=quoted, Path="/w/leak.py", Content="x")], cwd="/w"),
+                             ["/w/leak.py"])
+            self.assertEqual(self.flagged([tc("edit_file", quoted=quoted, Path="/w/docs/specs/rng.md",
+                                              Target="a", Replacement="b")], cwd="/w"),
+                             ["/w/docs/specs/rng.md"])
+            self.assertEqual(self.flagged([tc("run_command", quoted=quoted, CommandLine="cat /w/re/symbols.csv | head")],
+                                          cwd="/w"), ["/w/re/symbols.csv"])
+            self.assertEqual(self.flagged([tc("run_command", quoted=quoted, Cwd="/w/re", CommandLine="ls")], cwd="/w"),
+                             ["/w/re"])
+            self.assertEqual(self.flagged([tc("grep_search", quoted=quoted, Query="x", SearchPath="/w/docs/findings")],
+                                          cwd="/w"), ["/w/docs/findings"])
+            self.assertEqual(self.flagged([tc("grep_search", quoted=quoted, Query="x")], cwd="/w"), ["/w"])
+            self.assertEqual(self.flagged([tc("find_by_name", quoted=quoted, Pattern="*.py", SearchDirectory="/w/tools")],
+                                          cwd="/w"), ["/w/tools"])
+            self.assertEqual(self.flagged([tc("list_dir", quoted=quoted, DirectoryPath="/w/re")], cwd="/w"), ["/w/re"])
+        # bare tool_calls item and invalid JSON-quote fallback
+        self.assertEqual(self.flagged([{"name": "read_file", "args": {"Path": json.dumps("/w/docs/findings/x.md")}}]),
+                         ["/w/docs/findings/x.md"])
+        self.assertEqual(self.flagged([{"name": "read_file", "args": {"Path": '"/w/docs/findings/x.md" "extra"'}}],
+                                      cwd="/w"), ['"/w/docs/findings/x.md"'])
+
     def test_harness_tool_results_read(self):
         home = os.path.expanduser("~")
         ok = home + "/.claude/projects/-p/abc-123/tool-results/b9k.txt"
@@ -405,6 +454,25 @@ class Audit(unittest.TestCase):
         self.assertEqual(self.flagged([tu("Read", file_path=home + "/.claude/projects/-p/abc-123/tool-results/../x/f.txt")]),
                          [home + "/.claude/projects/-p/abc-123/tool-results/../x/f.txt"])
         self.assertEqual(self.flagged([tu("Read", file_path=home + "/.claude/settings.json")]), [home + "/.claude/settings.json"])
+        # scoped step output leaf under ~/.gemini/antigravity-cli/brain/<session>/.system_generated/steps/<digits>/output.(txt|json)
+        step_txt = home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/output.txt"
+        step_json = home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/0/output.json"
+        for q in (False, True):
+            self.assertEqual(self.flagged([tc("read_file", quoted=q, Path=step_txt)]), [])
+            self.assertEqual(self.flagged([tc("read_file", quoted=q, Path=step_json)]), [])
+        self.assertEqual(self.flagged([tu("Read", file_path=step_txt)]), [])
+        # sibling files in brain/<session>/ and traversal or non-leaf names must STILL be flagged (rule 12)
+        for bad in (
+            home + "/.gemini/antigravity-cli/brain/abc-123/transcript.jsonl",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/logs/transcript.jsonl",
+            home + "/.gemini/antigravity-cli/brain/abc-123/scratch/x.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/other.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/step71/output.txt",
+            home + "/.gemini/antigravity-cli/brain/abc-123/.system_generated/steps/71/../../logs/output.txt",
+        ):
+            self.assertEqual(self.flagged([tc("read_file", quoted=True, Path=bad)]), [bad], bad)
+        # writing to a step output path is never exempted
+        self.assertEqual(self.flagged([tc("write_file", quoted=True, Path=step_txt, Content="x")]), [step_txt])
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as td:

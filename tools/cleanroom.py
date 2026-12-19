@@ -21,16 +21,19 @@ make: a plain directory (with an empty git repository of its own: without one gi
   is also passed.
 score: the full set is cut to the slice (its case types, its field prefixes, nothing else), then `tools/golden.py
   check` runs on the cut; every call appends a line to <sandbox>/score-log.jsonl (the first line is the first pass).
-audit: reads a Claude Code subagent transcript and lists every path the lane touched outside its sandbox. Exit 0
-  clean, 1 with violations. Shape assumed (Claude Code session JSONL): one JSON object per line; an assistant line
-  {"type":"assistant","cwd":"...","message":{"content":[{"type":"tool_use","name":T,"input":{...}}]}}; a bare
-  {"type":"tool_use","name":T,"input":{...}} line is read too, and so is a JSON array of lines. Inputs read:
-  Read/Write/Edit/MultiEdit `file_path`, NotebookEdit `notebook_path`, Grep/Glob/LS `path` (absent means the cwd),
-  Glob `pattern` and Grep `glob` when absolute or naming a project folder, Bash `command` (every path-like word,
-  `cd` tracked, `-c` code scanned for absolute paths). A relative word is judged against the line's `cwd`
-  (--cwd when the line has none); it counts only if it exists or starts with a project folder name. Allowed besides
-  the sandbox: system library paths and --allow. Running `python3 .../tools/golden.py check|...` or
-  `.../tools/cleanroom.py score` is allowed (the script word only); reading either is not.
+audit: reads a subagent transcript (`tool_use` or `tool_calls` JSONL) and lists every path the lane touched outside its
+  sandbox. Exit 0 clean, 1 with violations. Shapes read: one JSON object per line (or a JSON array of objects), holding
+  nested or bare `{"type":"tool_use","name":T,"input":{...}}` records or `{"tool_calls":[{"name":T,"args":{...}}]}`
+  records (where string values in `args` may be plain strings or JSON-quoted string literals). Inputs read:
+  Read/Write/Edit/MultiEdit `file_path`, NotebookEdit `notebook_path`, `read_file`/`write_file`/`edit_file` `Path`,
+  Grep/Glob/LS `path` and `grep_search`/`find_by_name`/`list_dir` `SearchPath`/`SearchDirectory`/`DirectoryPath`
+  (absent means the cwd), Glob `pattern` / `find_by_name` `Pattern` and Grep `glob` / `grep_search` `Includes` when
+  absolute or naming a project folder, Bash `command` and `run_command` `CommandLine` (plus `Cwd` if set; every
+  path-like word, `cd` tracked, `-c` code scanned for absolute paths). A relative word is judged against the line's
+  `cwd` (--cwd when the line has none); it counts only if it exists or starts with a project folder name. Allowed
+  besides the sandbox: system library paths, the harness's own persisted step/tool-result output leaf on a read, and
+  --allow. Running `python3 .../tools/golden.py check|...` or `.../tools/cleanroom.py score` is allowed (the script
+  word only); reading either is not.
 reference: writes the project's own candidate for a world slice (S1, S3) from tools/chain.py (via golden.py), to test
   that `score` passes on a correct candidate. Reads the game's excel tables.
 
@@ -407,18 +410,18 @@ class Auditor:
                 i = j + 1
         return "\n".join(out), code
 
-    def scan_code(self, line, text, cwd, is_shell):
+    def scan_code(self, line, text, cwd, is_shell, tool="Bash"):
         """Interpreter input: a shell body is judged as commands; any body's quoted strings as possible paths."""
         if is_shell:
-            self.bash(line, text, cwd)
+            self.bash(line, text, cwd, tool=tool)
         for m in re.finditer(r"""(['"])([^'"\n]+)\1""", text):
             if "/" in m.group(2) and not re.search(r"[\s{}$`]", m.group(2)):
-                self.check_path(line, "Bash", m.group(2), cwd, strict=False)
+                self.check_path(line, tool, m.group(2), cwd, strict=False)
 
-    def bash(self, line, cmd, cwd):
+    def bash(self, line, cmd, cwd, tool="Bash"):
         cmd, bodies = self.split_heredocs(cmd)
         for is_shell, body in bodies:
-            self.scan_code(line, body, cwd, is_shell)
+            self.scan_code(line, body, cwd, is_shell, tool=tool)
         try:
             lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
             lex.whitespace_split = True
@@ -443,14 +446,14 @@ class Auditor:
                 continue
             if seg[0] == "cd":
                 if len(seg) > 1:
-                    self.check_path(line, "Bash", seg[1], cwd, strict=True)
+                    self.check_path(line, tool, seg[1], cwd, strict=True)
                     cwd = self.resolve(seg[1], cwd)
                 continue
             if os.path.basename(seg[0]) == "git":       # `git show REV:docs/findings/x`: a path inside a revision
                 for w in seg[1:]:
                     m = re.match(r"^[^/\s:]*:(?:\./)?(.+)$", w)
                     if m and m.group(1).split("/")[0].lower() in PROJECT_DIRS:
-                        self.hits.append((line, "Bash", w, "a path inside a git revision"))
+                        self.hits.append((line, tool, w, "a path inside a git revision"))
             exempt = self.exempt_script(seg)
             code = False
             for i, w in enumerate(seg):
@@ -458,7 +461,7 @@ class Auditor:
                     continue
                 if code:
                     for m in re.finditer(r"""(?:(?<=^)|(?<=[\s'"=(,\[]))(/[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]*)*)""", w):
-                        self.check_path(line, "Bash", m.group(1), cwd, strict=False)
+                        self.check_path(line, tool, m.group(1), cwd, strict=False)
                     code = False
                     continue
                 if w in ("-c", "-e") and i > 0:
@@ -472,7 +475,7 @@ class Auditor:
                 if re.search(r"[\s{}$`]", v) and not v.startswith(("/", "./", "../", "~")):
                     continue
                 if v.startswith(("/", "~", "./", "../")) or "/" in v or v.lower() in PROJECT_DIRS:
-                    self.check_path(line, "Bash", v, cwd, strict=False)
+                    self.check_path(line, tool, v, cwd, strict=False)
         return cwd
 
     @staticmethod
@@ -494,11 +497,21 @@ class Auditor:
 
     @staticmethod
     def harness_result(p):
-        """The harness's own persisted tool output: ~/.claude/projects/<proj>/<session>/tool-results/<file>."""
+        """The harness's own persisted tool output leaf (and nothing else in the session directory)."""
         r = os.path.realpath(os.path.expanduser(p))
-        base = os.path.join(os.path.realpath(os.path.expanduser("~")), ".claude", "projects") + os.sep
-        parts = r[len(base):].split(os.sep) if r.startswith(base) else []
-        return len(parts) == 4 and parts[2] == "tool-results" and parts[3].endswith((".txt", ".json"))
+        home = os.path.realpath(os.path.expanduser("~"))
+        cbase = os.path.realpath(os.path.join(home, ".claude", "projects")) + os.sep
+        if r.startswith(cbase):
+            parts = r[len(cbase):].split(os.sep)
+            return (len(parts) == 4 and bool(parts[0]) and bool(parts[1])
+                    and parts[2] == "tool-results" and parts[3].endswith((".txt", ".json")))
+        gbase = os.path.realpath(os.path.join(home, ".gemini", "antigravity-cli", "brain")) + os.sep
+        if r.startswith(gbase):
+            parts = r[len(gbase):].split(os.sep)
+            return (len(parts) == 5 and bool(parts[0]) and parts[1] == ".system_generated"
+                    and parts[2] == "steps" and parts[3].isascii() and parts[3].isdigit()
+                    and parts[4] in ("output.txt", "output.json"))
+        return False
 
     def call(self, line, cwd, name, inp):
         self.n_calls += 1
@@ -506,6 +519,32 @@ class Auditor:
             return cwd
         if name == "Bash":
             return self.bash(line, str(inp.get("command", "")), cwd) or cwd
+        if name == "run_command":
+            call_cwd = cwd
+            if inp.get("Cwd"):
+                c = str(inp["Cwd"])
+                self.check_path(line, name, c, cwd, True)
+                call_cwd = self.resolve(c, cwd)
+            return self.bash(line, str(inp.get("CommandLine", "")), call_cwd, tool=name) or cwd
+        if name in ("read_file", "write_file", "edit_file"):
+            p = str(inp.get("Path", ""))
+            if p and name == "read_file" and self.harness_result(self.resolve(p, cwd)):
+                return cwd
+            self.check_path(line, name, p, cwd, True)
+            return cwd
+        if name in ("grep_search", "find_by_name", "list_dir"):
+            sp = inp.get("SearchPath") or inp.get("SearchDirectory") or inp.get("DirectoryPath")
+            self.check_path(line, name, str(sp) if sp else cwd, cwd, True)
+            pat = inp.get("Pattern")
+            if name == "find_by_name" and isinstance(pat, str) and (
+                    pat.startswith(("/", "~")) or pat.split("/")[0].lower() in PROJECT_DIRS):
+                self.check_path(line, name, pat, cwd, True)
+            inc = inp.get("Includes")
+            if name == "grep_search":
+                for g in ([inc] if isinstance(inc, str) else (inc if isinstance(inc, list) else [])):
+                    if isinstance(g, str) and (g.startswith(("/", "~")) or g.split("/")[0].lower() in PROJECT_DIRS):
+                        self.check_path(line, name, g, cwd, True)
+            return cwd
         for k in ("file_path", "notebook_path"):
             if k in inp:
                 if name == "Read" and self.harness_result(self.resolve(str(inp[k]), cwd)):
@@ -520,11 +559,36 @@ class Auditor:
         return cwd
 
 
+def unwrap_arg(v):
+    """Unwrap compact-transcript JSON-quoted string literals (`"\\"/path\\""`) while leaving plain strings as-is."""
+    if isinstance(v, str) and len(v) >= 2 and v[0] == '"' and v[-1] == '"':
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    if isinstance(v, dict):
+        return {k: unwrap_arg(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [unwrap_arg(x) for x in v]
+    return v
+
+
 def iter_calls(obj):
-    """Yield every tool_use dict in a transcript line, whatever its nesting."""
+    """Yield every normalized {"name": ..., "input": ...} call dict in a transcript line (`tool_use` or `tool_calls`)."""
     if isinstance(obj, dict):
         if obj.get("type") == "tool_use" and "name" in obj:
-            yield obj
+            yield {"name": obj["name"], "input": obj.get("input")}
+            return
+        if "tool_calls" in obj and isinstance(obj["tool_calls"], list):
+            for tc in obj["tool_calls"]:
+                if isinstance(tc, dict) and isinstance(tc.get("name"), str) and isinstance(tc.get("args"), dict):
+                    yield {"name": tc["name"], "input": unwrap_arg(tc["args"])}
+            for k, v in obj.items():
+                if k != "tool_calls":
+                    yield from iter_calls(v)
+            return
+        if "args" in obj and isinstance(obj.get("name"), str) and isinstance(obj.get("args"), dict) and "type" not in obj:
+            yield {"name": obj["name"], "input": unwrap_arg(obj["args"])}
             return
         for v in obj.values():
             yield from iter_calls(v)
