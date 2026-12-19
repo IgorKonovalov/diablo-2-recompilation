@@ -650,6 +650,31 @@ Rows B11 (a) and Q14 of [plan 0039](../../plans/done/0039-backlog-sweep-4.md).
   but no static bound excludes it, which is why this is `[I]`. (fn:sub_006423D0_LevelWarpPointsBuild@0x006423D0,
   tbl:Levels.txt:Warp0, run:2026-10-15-drlg-maze, run:2026-10-16-sweep-roomk)
 
+## Plan 0073 Phase 2: `LinkAnchor` `dir` and Outer Steppes flag overwrite (2026-12-19)
+
+Static reading of item `(l)` of the [plan 0064](../../plans/done/0064-clean-room-test.md) S4 backlog entry under
+[plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
+`Game.exe`):
+
+- [C] **`LinkAnchor` leaves `B.dir[i] = −1`.** `sub_006772C0_LevelLinkBuild` initializes all 15 slots of `B.dir`
+  (`B+0xFC`) and `B.dir0` (`B+0x138`) to `−1` (`0x006772FC`–`0x00677319`). On entry `i`, `sub_006760F0_LinkAnchor`
+  (`0x006760F0`–`0x00676142`) tests `B.dir0[i] == −1` (`0x006760F4`–`0x006760F7`), leaves `B.dir0[i]` unchanged, and
+  copies `B.dir[i] = B.dir0[i]` (`0x006760FF`–`0x00676105`), so `B.dir[i]` remains `−1` (never `0`). When
+  `sub_00677180_LinkOutdoorFlags` (`0x00677180`) later inspects `(B.dir[i], B.dir[i + 1])` against
+  `data:g_LinkOutdoorFlags@0x006F1258`, any anchor slot (`0x006F0750` slot 0 Stony Field, `0x006F0840` slot 0 Moo Moo
+  Farm) presents `−1`, matching none of the table's `0..3` direction pairs. (fn:sub_006760F0_LinkAnchor@0x006760F0,
+  fn:sub_006772C0_LevelLinkBuild@0x006772C0, fn:sub_00677180_LinkOutdoorFlags@0x00677180,
+  data:g_LinkOutdoorFlags@0x006F1258, run:2026-10-15-drlg-maze, run:2026-10-15-drlg-outdoor)
+- [I] **A second Outer Steppes pick replaces `g_LinkPickOutdoorFlag`.** `sub_00676C00_LinkPick` (`0x00676C00`–`0x00676DA4`)
+  stores `0x800000` (`lo & 1 ≠ 0`, `mov dword ptr [0x0096D66C], 0x800000` at `0x00676C9C`, `0x00676CB6`, `0x00676CDE`,
+  `0x00676D22`) or `0x400000` (`lo & 1 == 0`, `mov dword ptr [0x0096D66C], 0x400000` at `0x00676D91`) using `mov` rather
+  than `or`. A second call on retry or backtrack would overwrite `g_LinkPickOutdoorFlag` with the new draw's single bit
+  before `sub_00678A20_ActLinkAct4` ORs the global into level 104's `O.flags` at `0x00678A50`. Unreached on stock data:
+  `0x006F0C00` has only anchor 103 at slot 0 and Outer Steppes 104 at slot 1 (followed by the terminator), and
+  `0x006770A0` (`Act4A`) skips `j == anchor == 0`, so slot 1 is never rejected or backtracked into.
+  (fn:sub_00676C00_LinkPick@0x00676C00, fn:sub_00678A20_ActLinkAct4@0x00678A20, 0x006770A0,
+  data:g_LinkPickOutdoorFlag@0x0096D66C)
+
 ## Data touched
 
 - tbl:Levels.txt:Vis0 (`+0x48 + 4k`, the slot's destination), tbl:Levels.txt:Warp0 (`+0x68 + 4k`, the LvlWarp `Id`),

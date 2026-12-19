@@ -2,18 +2,18 @@
 from: spec-writer
 to: reverser
 date: 2026-11-10
-status: open
+status: done
 context:
-  - ../plans/done/0064-clean-room-test.md#implementation-log
-  - ../plans/0064-cleanroom/S4.md
-  - ../specs/drlg/outdoor.md
-  - ../findings/drlg/0008-outdoor.md
-resolution: ""
+  - ../../plans/done/0064-clean-room-test.md#implementation-log
+  - ../../plans/0064-cleanroom/S4.md
+  - ../../specs/drlg/outdoor.md
+  - ../../findings/drlg/0008-outdoor.md
+resolution: "Read and anchored all 13 items (a)-(m) in [drlg/0008-outdoor.md](../../findings/drlg/0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19) (plus § 16.3 zero not1/not2 cells and tools/outdoor_s4_controls.py single-branch separations in [drlg/experiments.md](../../findings/drlg/experiments.md#run2026-10-15-drlg-outdoor)) and [drlg/0007-warps.md](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19) for (l); spec fold scheduled in [plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 3."
 ---
 
 **Steps of drlg/outdoor that no finding states (plan 0064 Phase 4, items 7–11 and 14 of
-[plan-0064-drlg-outdoor](archive/2026-11-10-architect-spec-writer-plan-0064-drlg-outdoor.md); S4 rows 9–12, 17, 21). Static only, no
-slot.** The spec-writer wrote what [drlg/0008](../findings/drlg/0008-outdoor.md) holds and listed the rest under
+[plan-0064-drlg-outdoor](2026-11-10-architect-spec-writer-plan-0064-drlg-outdoor.md); S4 rows 9–12, 17, 21). Static only, no
+slot.** The spec-writer wrote what [drlg/0008](../../findings/drlg/0008-outdoor.md) holds and listed the rest under
 drlg/outdoor *Open questions*; each point below needs a statement in drlg/0008 (address, reading, tag) before the spec can
 say it. The clean-room S4 implementer's guess is given as a lead where it scored right (S4 ledger); it is not evidence.
 
@@ -46,10 +46,10 @@ say it. The clean-room S4 implementer's guess is given as a lead where it scored
 *Architect note (`lane/n64x` review, 2026-11-10):* for (g), r2 `pxw` at 0x006F1258 gives rows 6–14 as
 `{2, 0, 0, dirI, dirNext, flag}`, the zeros the spec writes; only the finding's table needs them printed.
 
-*Annotated 2026-11-10 (spec-writer, `lane/n64y`):* the spec-writer entry these items came from ([drlg-outdoor](archive/2026-11-10-architect-spec-writer-plan-0064-drlg-outdoor.md)) is closed with items 1–4 done; this entry is now the only open record of its routed items (7)–(11), (14) and the insert's before-head case. When it closes, the reverser files a spec-writer entry for drlg/outdoor so they reach the spec.
+*Annotated 2026-11-10 (spec-writer, `lane/n64y`):* the spec-writer entry these items came from ([drlg-outdoor](2026-11-10-architect-spec-writer-plan-0064-drlg-outdoor.md)) is closed with items 1–4 done; this entry is now the only open record of its routed items (7)–(11), (14) and the insert's before-head case. When it closes, the reverser files a spec-writer entry for drlg/outdoor so they reach the spec.
 
 *Annotated 2026-11-10 (architect, plan 0064 close review, `lane/n64z`):* the Phase 5 S4 re-run
-([S4-rerun](../plans/0064-cleanroom/S4-rerun.md)) scored 47 of 1 820 different on its first pass, all from (b), and every
+([S4-rerun](../../plans/0064-cleanroom/S4-rerun.md)) scored 47 of 1 820 different on its first pass, all from (b), and every
 other point above was guessed right (rows 4–8, 11–14, 16). Leads from that run, not evidence:
 - (b): § Worked example 5 (level 111, map seed 3101, a logged window) reproduces only with **no** opening test: 2 376
   draws and seed out `E645993C:40AF44A9`, against 2 361 draws with the test. The logged count separates the readings,

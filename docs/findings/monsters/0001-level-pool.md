@@ -201,7 +201,7 @@ for (p = 0; p < bound; p++) {
 
 ### 4. Variant sets (`sub_005BDB20_MonVariantRoll(R, entry, n = 3)`)
 
-- [C] `m2 = MonStats2(entry.class)` (fn:sub_00451FE0_MonStats2Rec@0x00451FE0: MonStats `+0x18` → `monstats2` record, 0x134 B). If none, it stops.
+- [C] `m2 = MonStats2(entry.class)` (fn:sub_00451FE0_MonStats2Rec@0x00451FE0: MonStats `+0x18` → `monstats2` record, 0x134 B; range checks in [§ Plan 0073 Phase 2](#plan-0073-phase-2-monstats2rec-range-checks-2026-12-19)). If none, it stops.
   `comp[16] = m2+0x15..+0x24` (one count per component: the number of entries in `HDv`, `TRv`, … `S8v` of `monstats2.txt`, by
   data); `cap = (1 << (m2[+0x25] & 31)) − entry.nVariants`; `n = min(n, cap)`; then `n` is clamped so that
   `nVariants + n ≤ 3`.
@@ -526,6 +526,35 @@ Check: `tools/sweep_h4a.py boss` (`SI0`/`SI2` of every `boss`-flag creation) and
   All five are nightmare creations; hell takes the same branch (its only other tests are the expansion word and the
   difficulty index `edi` > 0, 0x00573E23–0x00573E2C), logged for Andariel at `Level(H)` 75 in run:2026-10-16-quest-drops.
   (fn:sub_00573CB0_MonStatsInit@0x00573CB0, tbl:MonStats.txt:boss, tbl:Levels.txt:MonLvl2Ex, run:2026-10-21-sweep-monsters-a)
+
+## Plan 0073 Phase 2: `MonStats2Rec` range checks (2026-12-19)
+
+Static reading of `sub_00451FE0_MonStats2Rec` (`0x00451FE0`–`0x0045201E`, `ECX` = `classId`) for
+[plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
+`Game.exe`):
+
+```c
+// fn:sub_00451FE0_MonStats2Rec@0x00451FE0 (ECX = classId; edx = g_pDataTables @ 0x00744304)
+if (classId < 0 || classId >= edx->nMonStats /*+0xA80*/) return 0;   // 0x00451FE0..0x00451FF0: test/jl, cmp/jge -> 0x0045201C
+i2 = (s16) edx->pMonStats[classId].MonStatsEx;                       // 0x00451FF2..0x00451FFE: [edx+0xA78] + 0x1A8*classId, movsx word [+0x18]
+if (i2 < 0 || i2 >= edx->nMonStats2 /*+0xA98*/) return 0;            // 0x00452003..0x0045200D: test/jl, cmp/jge -> 0x0045201C
+return (uint8_t *)edx->pMonStats2 /*+0xA90*/ + 0x134 * i2;           // 0x0045200F..0x0045201B: imul 0x134; add [edx+0xA90]; ret
+```
+
+- [I] Both range checks are signed 32-bit comparisons (`test` / `jl` and `cmp` / `jge`): first `classId < 0` or
+  `classId >= g_nMonStats` (`[g_pDataTables + 0xA80]`, `0x00451FE0`–`0x00451FF0`), then `i2 < 0` or
+  `i2 >= g_nMonStats2` (`[g_pDataTables + 0xA98]`, `0x00452003`–`0x0045200D`) on the sign-extended `s16` `MonStatsEx`
+  field (`movsx eax, word [eax + ecx + 0x18]`, stride `0x1A8` from `[g_pDataTables + 0xA78]`, `0x00451FF2`–`0x00451FFE`).
+  Either out-of-range test jumps to `0x0045201C` (`xor eax, eax; ret`) and returns null (`0`). In range, the function
+  returns `0x134 * i2 + [g_pDataTables + 0xA90]` directly (`0x0045200F`–`0x0045201B`) with no post-add null check, so a
+  null `[g_pDataTables + 0xA90]` with `0 <= i2 < g_nMonStats2` would return `0x134 * i2`.
+  (fn:sub_00451FE0_MonStats2Rec@0x00451FE0, data:g_pDataTables@0x00744304, tbl:MonStats.txt:MonStatsEx)
+- [C] In stock `patch_d2.mpq` data, `monstats.bin` holds `734` records (`0x1A8` B each), every record's signed 16-bit
+  `MonStatsEx` (`+0x18`) lies in `0..603`, and `monstats2.bin` holds `609` records (`0x134` B each), so every valid stock
+  `classId` in `0..733` satisfies `0 <= i2 < 609` and never reaches the second out-of-range return; S1f's `varroll`
+  emulation (`§ Plan 0038 batch S1f`) exercised the first out-of-range return on `classId == -1` and
+  `classId >= g_nMonStats`. (fn:sub_00451FE0_MonStats2Rec@0x00451FE0, tbl:MonStats.txt:MonStatsEx,
+  run:2026-10-17-sweep-emu2)
 
 ## Open questions
 
