@@ -243,7 +243,7 @@ AiParamsPop(U); Idle(10);
   sets `AiCtl+0x14` (which makes its next melee choice skip the `aip3` draw), drops its head record and steps 12 away
   from `ctx->target` with override parameter 50; a refused step ends the scan. The draw here is `low mod 20`
   (`mul 0xCCCCCCCD; shr 4`), and `< 1` calls `UnitSetEvent(U, 17, 0)` at `0x005F0471` (`Unit+0x6E = 17`, `+0x70 = 0`,
-  `UnitMarkUpdated(U)` at `0x005533B4`, `Unit+0xC4 |= 0x400` at `0x005533B9`, `[C]` on `UnitSetEvent` in
+  `UnitMarkUpdated(U)` at `0x005533B4` `[I]`, `Unit+0xC4 |= 0x400` at `0x005533B9` `[C]` in
   [ai/0013 § 2.1](0013-batch12.md#21-the-town-chain); what the client shows for 17 is not read here).
   (0x005F02C0–0x005F0476, 0x005533B9, fn:sub_0061AFA0_RoomRecordDeath@0x0061AFA0,
   fn:sub_005A6FF0_MonDeathEvent@0x005A6FF0, fn:sub_00553380_UnitSetEvent@0x00553380,
