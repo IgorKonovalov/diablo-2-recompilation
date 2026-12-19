@@ -82,14 +82,14 @@ each row.
 | [`items/affixes`](docs/specs/items/affixes.md) | alvl, prefix/suffix selection, rare affix counts, automagic | reviewed | 2026-11-16 |
 | [`items/uniques-sets`](docs/specs/items/uniques-sets.md) | unique and set candidate selection, fallback rules | reviewed | 2026-10-30 |
 | [`items/properties`](docs/specs/items/properties.md) | stat rolls, sockets, ethereal, durability, defense | reviewed | 2026-10-27 |
-| [`monsters/pool`](docs/specs/monsters/pool.md) | which monster types a level can host ([overview](docs/specs/monsters/README.md), 2026-11-04) | reviewed | 2026-11-10 |
+| [`monsters/pool`](docs/specs/monsters/pool.md) | which monster types a level can host ([overview](docs/specs/monsters/README.md), 2026-11-04) | reviewed | 2026-12-19 |
 | [`monsters/spawn`](docs/specs/monsters/spawn.md) | packs, density, placement, minions | reviewed | 2026-12-19 |
 | [`monsters/special`](docs/specs/monsters/special.md) | champions, uniques, superuniques, mod rolls, unique name rolls | reviewed | 2026-11-03 |
 | [`drlg/overview`](docs/specs/drlg/README.md) | act → level → room hierarchy, generator dispatch, room-type draws ([room tiles](docs/specs/drlg/room-tiles.md), 2026-10-27) | reviewed | 2026-10-21 |
 | [`drlg/preset`](docs/specs/drlg/preset.md) | DS1 preset maps, their unit lists and keep/drop rolls, `LvlPrest` columns | reviewed | 2026-11-03 |
-| [`drlg/maze`](docs/specs/drlg/maze.md) | maze generator (dungeons and caves) | reviewed | 2026-11-03 |
-| [`drlg/outdoor`](docs/specs/drlg/outdoor.md) | wilderness generator, borders, paths, `LvlSub` substitutions | reviewed | 2026-11-10 |
-| [`drlg/warps`](docs/specs/drlg/warps.md) | inter-level links and placement | reviewed | 2026-11-10 |
+| [`drlg/maze`](docs/specs/drlg/maze.md) | maze generator (dungeons and caves) | reviewed | 2026-12-19 |
+| [`drlg/outdoor`](docs/specs/drlg/outdoor.md) | wilderness generator, borders, paths, `LvlSub` substitutions | reviewed | 2026-12-19 |
+| [`drlg/warps`](docs/specs/drlg/warps.md) | inter-level links and placement | reviewed | 2026-12-19 |
 | [`objects`](docs/specs/objects/README.md) | object, shrine and chest placement and operation | reviewed | 2026-10-27 |
 | [`chain`](docs/specs/chain/README.md) | seed to world: the core specs composed from the game seed to a populated level and a drop, with no oracle inside the chain | reviewed | 2026-11-04 |
 
@@ -132,9 +132,9 @@ each row.
 | [`anim/movement`](docs/specs/anim/movement.md) | walk and run speed, the slowing states, the per-frame step along a path | reviewed | 2026-11-17 |
 | [`path/overview`](docs/specs/path/README.md) | the path request: the record, the 17 path types, the dispatch, the draws per type, the grid a planner reads, the aim and the facing step | reviewed | 2026-11-17 |
 | [`path/search`](docs/specs/path/search.md) | every planner as pseudocode: its cell reads, its draws and the most points it can write | reviewed | 2026-11-19 |
-| [`monsters/ai`](docs/specs/monsters/ai/README.md) | the AI event, its clock, the AI table and state, the event kinds and their seeds, and how far each is evidenced | reviewed | 2026-11-17 |
-| [`monsters/ai/machinery`](docs/specs/monsters/ai/machinery.md) | target search, the command, the path request, following, the helpers' draws, and each of the 18 tier AIs as pseudocode | reviewed | 2026-11-16 |
-| [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-11-17 |
+| [`monsters/ai`](docs/specs/monsters/ai/README.md) | the AI event, its clock, the AI table and state, the event kinds and their seeds, and how far each is evidenced | reviewed | 2026-12-19 |
+| [`monsters/ai/machinery`](docs/specs/monsters/ai/machinery.md) | target search, the command, the path request, following, the helpers' draws, and each of the 18 tier AIs as pseudocode | reviewed | 2026-12-19 |
+| [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-12-19 |
 | [`sim/frame`](docs/specs/sim/frame.md) | the server frame: the tick and its passes, the message drain, the ten walks over the unit events, the queue, the periodic timers, rooms in the frame, the draws per pass and the shared seeds, and what the frame windows test | reviewed | 2026-11-17 |
 | `net/messages` | every in-game client-to-server and server-to-client message: opcode, length, fields, handler or send condition, and the spec owning its effect ([plan 0061](docs/plans/0061-message-catalogue.md)) | not started | — |
 

@@ -693,7 +693,7 @@ meaning, *the spec was clear*; every such guess came out right).
   `dir` and a second Outer Steppes pick, J2c–J2d's neighbours outside the grid). Item (f)'s lead and the re-run's
   guess differ (successor or earlier vertex); both unreached, noted in the entry.
 - **S4 row 20** is the one new spec defect: drlg/maze § F's "9: + Coldcrow; 10: + Next" does not say what "+" adds
-  to. Filed: [plan-0064-maze-cave-specials](../../backlog/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
+  to. Filed: [plan-0064-maze-cave-specials](../../backlog/archive/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
   (the entry also asks the spec-writer to square the row's `[C]` with drlg/0006's `I` for levels 10–12).
 
 **First-pass scores, Phase 2 against Phase 5** (fields different / fields compared; the first `score` run of a fresh
@@ -736,7 +736,7 @@ entries). This review filed 1 and annotated 1. Left open, each with its reason:
   logged separation ready. When it closes, the reverser files the spec-writer entry for drlg/outdoor and drlg/warps.
 - [monstats2rec-bound-test](../../backlog/archive/2026-11-10-spec-writer-reverser-monstats2rec-bound-test.md) (reverser): no
   stock class reaches the "none" exit; low priority.
-- [plan-0064-maze-cave-specials](../../backlog/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
+- [plan-0064-maze-cave-specials](../../backlog/archive/2026-11-10-architect-spec-writer-plan-0064-maze-cave-specials.md)
   (spec-writer): wording, filed here.
 - [cleanroom-rerun-sandboxes](../../backlog/archive/2026-11-10-architect-archivist-cleanroom-rerun-sandboxes.md) (archivist):
   needed before any further clean-room run, not before this close.

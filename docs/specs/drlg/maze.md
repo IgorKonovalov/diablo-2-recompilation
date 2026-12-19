@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, rng/seeds, drlg/overview]
 consumed_by: [drlg/overview, drlg/warps, drlg/room-tiles, drlg/collision, monsters/spawn, objects]
 tags: {C: 122, I: 11, L: 2}
-updated: 2026-11-03
+updated: 2026-12-19
 ---
 
 # Maze generator: room growth, `Def`s, special rooms and themes
@@ -455,7 +455,7 @@ E6. FillAround(def, exclude):                                        [C] (fn:sub
 
 | Type | Levels | Start | Growth | Finisher (`r` = `Step(L.seed) & 3` unless stated; specials in order) | Tag |
 |---|---|---|---|---|---|
-| 3 caves | 8–12 | — | yes | `r`; Prev; 8: Den of Evil, else Down; 9: + Coldcrow; 10: + Next | [C] (0x00672550) |
+| 3 caves | 8–12 | — | yes | `r`; 8: Prev, Den of Evil; 9: Prev, Down, Coldcrow; 10: Prev, Down, Next; 11, 12: Prev, Down | [C] (0x00672550) |
 | 4 crypts | 18–24, 133 | — | yes | `r`; Prev; 18: Bonebreak; 19, 133: Chest; 21–24: Next | [C] 18–24 / [I] 133, no stock build (0x00672610) |
 | 7 Barracks | 28 | `Ring(2)` | yes | none; the level 28 placement (§ G2) places its specials | [C] (0x00673120) |
 | 8 Jail | 29–31 | `Ring(2)` | yes | `r`; Prev; 29: Waypoint; 30: Pitspawn; 31: Cath, else Next | [C] (0x006726D0) |
@@ -479,11 +479,14 @@ E6. FillAround(def, exclude):                                        [C] (fn:sub
 fn:sub_006726D0_MazeSpecialsJail@0x006726D0, fn:sub_006727A0_MazeSpecialsCatacombs@0x006727A0, fn:sub_00672DC0_MazeSpecialsLair@0x00672DC0,
 fn:sub_00672E50_MazeSpecialsArcane@0x00672E50, fn:sub_00672EA0_MazeSpecialsDungeon@0x00672EA0, fn:sub_00672F00_MazeSpecialsSewerA3@0x00672F00,
 fn:sub_00672F60_MazeSpecialsDurance@0x00672F60, fn:sub_00673000_MazeSpecialsTemple@0x00673000, fn:sub_00673530_MazeSpecialsIce@0x00673530,
-fn:sub_006730B0_MazeSpecialsBaal@0x006730B0; the tags cite run:2026-10-15-drlg-maze and, for caves 10–12, crypts 21–24,
-Jail 31, tombs 55, 56, 59, 60, 66–68, 70, 71, Lair 63, 64, Dungeon 87, 89, Baal 128, 130 and lava 126, 127,
-run:2026-10-16-sweep-mazes, every window matched room for room with its draws; level 10 in the kept logs of
-run:2026-10-15-drlg-outdoor and run:2026-10-15-acts-3-5, re-run at the H5e review; Jail 31 and lava 126, 127 on the server
-copy only, as a window carries every draw ([drlg/0006 § Plan 0038 batch H5e](../../findings/drlg/0006-maze.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes)). Levels 133 and 135
+fn:sub_006730B0_MazeSpecialsBaal@0x006730B0; the tags cite run:2026-10-15-drlg-maze (caves 8 and 9, with 8 also in
+run:2026-10-12-drlg-gen) and, raising caves 10–12 from [drlg/0006 § 5](../../findings/drlg/0006-maze.md#5-the-per-type-chains)'s
+Phase 1 table alongside crypts 21–24, Jail 31, tombs 55, 56, 59, 60, 66–68, 70, 71, Lair 63, 64, Dungeon 87, 89, Baal 128,
+130 and lava 126, 127, run:2026-10-16-sweep-mazes (caves 11 ×2, 12 ×2, every window matched room for room with its draws;
+cave 10 ×2 Nightmare in run:2026-10-15-drlg-outdoor and ×2 Normal in run:2026-10-15-acts-3-5, re-run at the H5e review;
+Jail 31 and lava 126, 127 on the server copy only, as a window carries every draw;
+[drlg/0006 § 6](../../findings/drlg/0006-maze.md#6-the-special-tables),
+[§ Plan 0038 batch H5e](../../findings/drlg/0006-maze.md#plan-0038-batch-h5e-run2026-10-16-sweep-mazes)). Levels 133 and 135
 have no stock build: stock play does not reach 133–136 on the portal reading and the absence of a code path found ([outdoor.md § Entry points](outdoor.md#entry-points), [ai/0016 § 3](../../findings/ai/0016-uber-event.md#3-levels-133-to-136)))
 
 - F1. [C] The table order is the call order: start shape, then growth, then the finisher draw `r`, then the specials.

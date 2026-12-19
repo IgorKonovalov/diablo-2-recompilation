@@ -1,8 +1,8 @@
 ---
 based_on:
-  - docs/specs/monsters/ai/README.md 2026-11-17
-  - docs/specs/monsters/ai/machinery.md 2026-11-16
-  - docs/specs/monsters/ai/catalogue.md 2026-11-17
+  - docs/specs/monsters/ai/README.md 2026-12-19
+  - docs/specs/monsters/ai/machinery.md 2026-12-19
+  - docs/specs/monsters/ai/catalogue.md 2026-12-19
   - docs/specs/monsters/special.md 2026-11-03
 ---
 
@@ -59,7 +59,7 @@ A stop at any step ends the event. The checks, in order:
 4. **Keep near:** [Following](#following).
 5. **The target search** by the row's kind ([below](#the-table-and-the-state)).
 6. **The walk check**, only with a target. A boss sight pause comes first: class 250, a champion or unique, or a boss, under distance 20
-   from a player target, fires a unit event, idles 20 and ends this event, once only. Then a unique mod's teleport try, which draws up to twice on
+   from a player target, fires a unit event (whose unit-flag write on the monster is seen in a game on a town NPC's call to the same helper; the event code and argument stores before it are read from the code), idles 20 and ends this event, once only. Then a unique mod's teleport try, which draws up to twice on
    the unit's seed: a chance of 15 in 100 before it picks a point, and a second of 25 only when the unit's life is below 30 %. Then, for an
    `isMelee` class whose mode allows it, in a level with `MonSpcWalk` set and the distance above it, an approach test: passing goes on with the
    same target; failing searches for a hostile with a teleport point, which replaces the target, or with none walks a ring of 4 and ends ([overview § F](../specs/monsters/ai/README.md#f-the-pre-checks-and-the-walk-check)).

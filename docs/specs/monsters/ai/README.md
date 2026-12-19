@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, anim/timing, anim/movement, skills/dispatch, monsters/stats, path/overview, path/search, drlg/collision]
 consumed_by: [monsters/ai/machinery, skills/dispatch, monsters/stats, monsters/spawn, hirelings, drlg/lifecycle, path/overview, sim/frame]
-tags: {C: 78, I: 45, L: 11}
-updated: 2026-11-17
+tags: {C: 79, I: 46, L: 11}
+updated: 2026-12-19
 ---
 
 # Monster AI: the tick, the AI state, the event kinds and their seeds
@@ -443,7 +443,7 @@ F2. MonAiOpenDoor:                                                         [I] (
 F3. MonAiBossSightPause:                                                   [I] (fn:sub_005B1140_MonAiBossSightPause@0x005B1140, 0x005B11B8, 0x005B11CB, fn:sub_00553380_UnitSetEvent@0x00553380)
       for class 250, a champion or unique, or a boss,
       at distance below 20 (unsigned) from a player target, with AiCtl flag 0x10 clear:
-        UnitSetEvent(U, 16, 0);  set flag 0x10;  MonAiIdle(20);  stop
+        UnitSetEvent(U, 16, 0);  set flag 0x10;  MonAiIdle(20);  stop   ; U+0xC4 |= 0x400 (F3 note)
 F4. MonSpcWalkCheck, only with a target:                                   [I] (fn:sub_005B13E0_MonSpcWalkCheck@0x005B13E0, fn:sub_005DC640_AiApproachPointTest@0x005DC640, tbl:Levels.txt:MonSpcWalk, tbl:MonStats.txt:isMelee)
       MonAiBossSightPause
       UModTeleportTry                                             ; drlg/lifecycle; up to two draws, machinery § F
@@ -453,6 +453,20 @@ F4. MonSpcWalkCheck, only with a target:                                   [I] (
           a found unit replaces the target and the distance in ctx
           none: MonAiWanderRing(4) and stop
 ```
+
+- F3. [C] **`UnitSetEvent` sets `unit+0xC4 |= 0x400`.** `sub_00553380_UnitSetEvent(unit, event, arg)`
+  (`0x00553380`–`0x005533C5`) ends with `or dword [esi+0xC4], 0x400` (`0x005533B9`), corroborated on
+  [catalogue R32](catalogue.md#r32-row-32-npc-fnsub_005e7130_ainpc0x005e7130) decision 1310 of run:2026-11-03-ai-3
+  (`U+0xC4` `0x0302200B → 0x0302240B` across `0x005E6A1B`; entry calls and arguments also confirmed in
+  run:2026-10-27-sweep-cube). (fn:sub_00553380_UnitSetEvent@0x00553380, 0x005533B9, struct:Unit+0xC4,
+  run:2026-11-03-ai-3, run:2026-10-27-sweep-cube,
+  [ai/0013 § 2.1](../../../findings/ai/0013-batch12.md#21-the-town-chain),
+  [ai/0001 § 5](../../../findings/ai/0001-machinery.md#5-the-pre-checks-stun-doors-following-bosses-and-monspcwalk))
+- F3. [I] Before `0x005533B9`, `UnitSetEvent` asserts `unit ≠ 0` (`0x00553386`–`0x005533A4`), writes `unit+0x6E ← event`
+  (`u16`, `0x005533AD`) and `unit+0x70 ← arg` (`u32`, `0x005533B1`), and calls `UnitMarkUpdated(unit)` (`0x005533B4`);
+  `MonAiBossSightPause` calls `UnitSetEvent(U, 16, 0)` at `0x005B11BD`. (fn:sub_00553380_UnitSetEvent@0x00553380,
+  fn:sub_0064C040_UnitMarkUpdated@0x0064C040, fn:sub_005B1140_MonAiBossSightPause@0x005B1140, 0x005B11BD, 0x005533AD,
+  0x005533B1, 0x005533B4, struct:Unit+0x6E)
 
 ## Outputs
 
