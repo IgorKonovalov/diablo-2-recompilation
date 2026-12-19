@@ -379,16 +379,7 @@ class V2Events(unittest.TestCase):
     def tearDown(self):
         self.d.cleanup()
 
-    def test_sample_v2_fields_audit_and_check(self):
-        h, cases = golden.read_set(SAMPLE_V2)
-        self.assertEqual(h["version"], 1)
-        self.assertEqual(h["scope"], "combat,ai,frame")
-        self.assertEqual(len(cases), 24)
-        self.assertEqual({c["kind"] for c in cases}, {"observed"})
-        self.assertEqual({c["type"] for c in cases}, {"combat", "ai", "frame"})
-        v2_fields = {f for f in golden.FIELDS if f.startswith(("combat.", "ai.", "frame."))}
-        seen_fields = {f for c in cases for f in c["expected"]}
-        self.assertEqual(v2_fields - seen_fields, set())
+    def _audit_v2_case(self, c):
         rx_seed = re.compile(r"^[0-9a-f]{8}:[0-9a-f]{8}$")
         rx_sha = re.compile(r"^[0-9a-f]{64}$")
         allowed_str = {"mas", "melee", "missile", "first", "block", "town", "pack", "maze"}
@@ -405,14 +396,60 @@ class V2Events(unittest.TestCase):
             elif isinstance(obj, int):
                 self.assertFalse(0x00400000 <= obj <= 0x009B9FFF, hex(obj))
 
+        def check_tagged(enc):
+            if isinstance(enc, list) and len(enc) == 2 and enc[0] in (0, 1, 2) and isinstance(enc[1], int):
+                if enc[0] == 0:
+                    u = enc[1] & 0xFFFFFFFF
+                    self.assertFalse((0x00200000 <= u <= 0x7FFFFFFF) or u == 0xDEADDEAD, hex(u))
+
+        audit(c["inputs"])
+        audit(c["expected"])
+        if c["type"] == "ai":
+            inp = c["inputs"]
+            for w in inp.get("param_head") or ():
+                check_tagged(w)
+            for w in (inp.get("ctl_words") or {}).values():
+                check_tagged(w)
+            for rv in (inp.get("rev_words") or {}).values():
+                if isinstance(rv, list) and rv and isinstance(rv[0], list):
+                    for w in rv:
+                        check_tagged(w)
+                else:
+                    check_tagged(rv)
+            for orc in inp.get("oracles") or ():
+                check_tagged(orc[0])
+                for words in (orc[4] or {}).values():
+                    for w in words:
+                        check_tagged(w)
+
+    def test_sample_v2_fields_audit_and_check(self):
+        h, cases = golden.read_set(SAMPLE_V2)
+        self.assertEqual(h["version"], 1)
+        self.assertEqual(h["scope"], "combat,ai,frame")
+        self.assertEqual(len(cases), 24)
+        self.assertEqual({c["kind"] for c in cases}, {"observed"})
+        self.assertEqual({c["type"] for c in cases}, {"combat", "ai", "frame"})
+        v2_fields = {f for f in golden.FIELDS if f.startswith(("combat.", "ai.", "frame."))}
+        seen_fields = {f for c in cases for f in c["expected"]}
+        self.assertEqual(v2_fields - seen_fields, set())
+
         for c in cases:
             self.assertEqual(c["quirks"], [])
             self.assertIn("log", c["source"])
             self.assertTrue(c["source"].get("run", "").startswith("run:"), c["id"])
             for f in c["expected"]:
                 self.assertIsNotNone(golden.pattern(f), f)
-            audit(c["inputs"])
-            audit(c["expected"])
+            self._audit_v2_case(c)
+
+        # Negative controls: planted Win32 stack pointer (0x0026F7CC) or SMemAlloc fill (0xDEADDEAD) in [0, val] fails.
+        ai_blk = copy.deepcopy(next(c for c in cases if c["type"] == "ai" and c["inputs"]["mode"] == "block"))
+        ai_blk["inputs"]["oracles"][0][4] = {"0": [[0, 0x0026F7CC]]}
+        with self.assertRaises(AssertionError):
+            self._audit_v2_case(ai_blk)
+        ai_ph = copy.deepcopy(next(c for c in cases if c["type"] == "ai"))
+        ai_ph["inputs"]["param_head"] = [[0, 0xDEADDEAD]] + [[0, 0]] * 6
+        with self.assertRaises(AssertionError):
+            self._audit_v2_case(ai_ph)
 
         self.assertEqual(golden.main(["x", "check", SAMPLE_V2, SAMPLE_V2]), 0)
         for t_name, field in (("combat", "combat.mas.el_applied"),
@@ -592,14 +629,15 @@ class V2Events(unittest.TestCase):
         ctl13[4:8] = (0x005F1440).to_bytes(4, "little")
         s0 = (0x00000001, 0x0000029A)
         s1 = ai.step(s0)
+        head1_hex = (b"\x01\x00\x00\x00" * 6 + (0xDEADDEAD).to_bytes(4, "little")).hex()
         aid1 = {
             "u": 0x200000, "id": 1, "c": 1, "ai": 13, "st": 0, "th": 0x005F1440,
-            "cx": 0x700000, "g": 0x100000, "mdp": 0x500000, "ctlp": 0x400000, "hp": 0,
+            "cx": 0x700000, "g": 0x100000, "mdp": 0x500000, "ctlp": 0x400000, "hp": 0x800000,
             "md": 0, "m": 1, "c4": 0, "x": 100, "y": 100,
             "s0": "%08x:%08x" % s0, "s": "%08x:%08x" % s0, "fr": 80, "diff": 0,
             "ms": 0x600000, "ms2": 734,
             "ctx": [0x400000, 0, 0x300000, 0, 0, 2, 1, 0x600000, 0],
-            "ctl": bytes(ctl13).hex(), "head": None, "aip": AT.aip_hex(1), "sk": AT.sk_hex(1),
+            "ctl": bytes(ctl13).hex(), "head": head1_hex, "aip": AT.aip_hex(1), "sk": AT.sk_hex(1),
             "ad": [15, 0], "t": [0, 0, 1, 1, 101, 100, 0], "pl": [101, 100], "n": 1,
         }
         aib1 = {"k": 1, "n": 1, "fn": 0x005DDF90, "ra": 0x005F14B3, "ecx": 0x100000, "edx": 0x200000,
@@ -610,14 +648,17 @@ class V2Events(unittest.TestCase):
         ctl15[4:8] = th15.to_bytes(4, "little")
         ctl15[0x14:0x18] = (3).to_bytes(4, "little")
         ctl15[0x18:0x1C] = (50).to_bytes(4, "little")
-        aid2 = dict(aid1, n=2, ai=15, th=th15, fr=100, ctl=bytes(ctl15).hex())
+        aid2 = dict(aid1, n=2, ai=15, th=th15, fr=100, hp=0, head=None, ctl=bytes(ctl15).hex())
         aib2_1 = {"k": 2, "n": 1, "fn": 0x005DDC30, "ra": th15 + 0x20, "ecx": 0x100000, "edx": 0x200000,
                   "a": [0x770000, 0, 0, 0, 0, 0], "s": "%08x:%08x" % s0, "c": [3, 50, 0], "c4": 0}
+        # Include unread caller-stack Saved EBP dwords past word 0 in AIR.bl and unread bl on call 2;
+        # observed_ai must strip both so only the read word {"0": [[0, 4]]} enters oracles.
         air2_1 = {"k": 2, "b": 1, "n": 2, "eax": 0x300000, "s": "%08x:%08x" % s0, "c": [3, 50, 0], "c4": 0,
-                  "bl": {"0": [4]}}
+                  "bl": {"0": [4, 0x0026F7CC, 0x0026F878]}}
         aib2_2 = {"k": 2, "n": 3, "fn": 0x005DEAD0, "ra": th15 + 0x40, "ecx": 0x100000, "edx": 0x200000,
                   "a": [14, 64, 0x300000, 0, 0, 0], "s": "%08x:%08x" % s0, "c": [3, 50, 0], "c4": 0}
-        air2_2 = {"k": 2, "b": 3, "n": 4, "eax": 1, "s": "%08x:%08x" % s1, "c": [3, 50, 0], "c4": 0}
+        air2_2 = {"k": 2, "b": 3, "n": 4, "eax": 1, "s": "%08x:%08x" % s1, "c": [3, 50, 0], "c4": 0,
+                  "bl": {"2": [0x0026F894, 0x005F1840]}}
         aix2 = {"k": 2, "s": "%08x:%08x" % s1, "c": [1, 115, 0], "c4": 0}
 
         lines = [
@@ -641,7 +682,12 @@ class V2Events(unittest.TestCase):
                                                  "run": "run:2026-11-04-ai-r5"}, AT)
         self.assertEqual((len(cs), n_rep, bad), (2, 2, 0))
         self.assertEqual([c["inputs"]["mode"] for c in cs], ["first", "block"])
+        self.assertEqual(cs[0]["inputs"]["param_head"][6], [2, 1])
+        self.assertEqual(cs[1]["inputs"]["oracles"][0][4], {"0": [[0, 4]]})
+        self.assertEqual(cs[1]["inputs"]["oracles"][1][4], {})
         self.assertEqual(cs[1]["expected"]["ai.decision.skills_used"], [[14, 64]])
+        for c in cs:
+            self._audit_v2_case(c)
         ctx = golden.ModelContext(ai_tables=AT)
         h = {"golden": "trace", "version": 1, "set": "t", "scope": "ai",
              "game_exe_sha256": None, "tables_digest": None}

@@ -1436,14 +1436,16 @@ class AiTables:
 
 
 def _encode_ptr(val, ptr_map, dyn_map):
-    if val in ptr_map:
-        return [1, ptr_map[val]]
-    if val in dyn_map:
-        return [2, dyn_map[val]]
-    if isinstance(val, int) and 0x00400000 <= (val & 0xFFFFFFFF) <= 0x7FFFFFFF:
-        k = len(dyn_map) + 1
-        dyn_map[val] = k
-        return [2, k]
+    if isinstance(val, int):
+        u = val & 0xFFFFFFFF
+        if u in ptr_map:
+            return [1, ptr_map[u]]
+        if u in dyn_map:
+            return [2, dyn_map[u]]
+        if (0x00200000 <= u <= 0x7FFFFFFF) or u == 0xDEADDEAD:
+            k = len(dyn_map) + 1
+            dyn_map[u] = k
+            return [2, k]
     return [0, val]
 
 
@@ -1724,6 +1726,17 @@ def observed_ai(path, src, AT, limit=None):
             n, o = amc_match
             top_calls = air.top_level(d)
             compared_slots = []
+            read_outs = []
+
+            class ProbeRet(amc.Ret):
+                def __init__(self, eax, bl, used):
+                    super().__init__(eax, bl)
+                    self._used = used
+
+                def out(self, arg, word=0):
+                    val = super().out(arg, word)
+                    self._used.setdefault(str(arg), set()).add(int(word))
+                    return val
 
             class SlotProbe(amc.Run):
                 def call(self, label, name, blk=None, **kw):
@@ -1744,12 +1757,15 @@ def observed_ai(path, src, AT, limit=None):
                         if v is not amc.SKIP and v is not None:
                             slots.append(("a", k_i))
                     compared_slots.append(slots)
-                    return super().call(label, name, blk=blk, **kw)
+                    used = {}
+                    read_outs.append(used)
+                    ret = super().call(label, name, blk=blk, **kw)
+                    return ProbeRet(ret.eax, ret.bl, used)
 
             sp = SlotProbe(d)
             amc.MODELS[n][1](sp)
             oracles, obs_calls, obs_skills = [], [], []
-            for b, slots in zip(top_calls, compared_slots):
+            for b, slots, used in zip(top_calls, compared_slots, read_outs):
                 r = d["air"][b["n"]]
                 b_args = [_obs_arg(b[kind_s] if idx_s is None else b["a"][idx_s], ptr_map, dyn_map)
                           for kind_s, idx_s in slots]
@@ -1757,8 +1773,14 @@ def observed_ai(path, src, AT, limit=None):
                     obs_skills.append([amc.s32(b["a"][0]), amc.s32(b["a"][1])])
                 elif b["fn"] == 0x005DE000:
                     obs_skills.append([14, amc.s32(b["a"][0])])
-                bl_enc = {arg_i: [_encode_ptr(wv, ptr_map, dyn_map) for wv in words]
-                          for arg_i, words in (r.get("bl") or {}).items()}
+                raw_bl = r.get("bl") or {}
+                bl_enc = {}
+                for arg_i, w_set in sorted(used.items()):
+                    if w_set and arg_i in raw_bl:
+                        words = raw_bl[arg_i]
+                        mx_w = max(w_set)
+                        bl_enc[arg_i] = [_encode_ptr(words[w_i], ptr_map, dyn_map) if w_i in w_set else [0, 0]
+                                         for w_i in range(mx_w + 1)]
                 oracles.append([_encode_ptr(r["eax"], ptr_map, dyn_map), r["s"],
                                 [amc.s32(x) for x in r["c"]], r["c4"], bl_enc])
                 obs_calls.append([to_code[b["fn"]], b_args, b["s"], [amc.s32(x) for x in b["c"]]])
