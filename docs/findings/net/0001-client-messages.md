@@ -19,7 +19,7 @@ How are in-game client-to-server (C2S) messages sized, framed, queued, and dispa
 
 ## Leads used
 
-- No external community documentation or third-party decompilation was fetched or consulted during Phase 1.1; all packet sizes, wire offsets, bitfields, and handler actions below were read directly from the pinned 1.14d `Game.exe` (community cross-check is scheduled separately for Plan 0061 Phase 1.3).
+- No external community documentation or third-party decompilation was fetched or consulted during Phase 1.1; all packet sizes, wire offsets, bitfields, and handler actions below were read directly from the pinned 1.14d `Game.exe` (later cross-checked in Plan 0061 Phase 1.3; see Phase 1.3 verdicts).
 - Internal source-path string `".\\PLAYER\\PlrMsg.cpp"` at `0x006E1050` immediately after `data:g_SrvPacketTable@0x006E0D18` delimited the `PlrMsg.cpp` translation unit (`0x00548A50..0x0054D837`).
 - Existing project findings provided baseline names and confirmed runtime/emulation anchors for specific handlers in `data:g_SrvPacketTable@0x006E0D18`: [frame/0001](../frame/0001-tick-and-messages.md), [skills/0001](../skills/0001-dispatch.md), [items/0007](../items/0007-sockets-runewords.md), [items/0008](../items/0008-cube.md), [items/0009](../items/0009-vendors.md), [items/0011](../items/0011-economy.md), [items/0012](../items/0012-use-inventory.md), [items/0013](../items/0013-grids-belts-stacks.md), [items/0014](../items/0014-ground-items.md), [multiplayer/0003](../multiplayer/0003-trade.md), [quests/0001](../quests/0001-progression.md), [quests/0002](../quests/0002-travel.md), [player/0002](../player/0002-party.md), and [hirelings/0001](../hirelings/0001-hirelings.md).
 
@@ -317,5 +317,5 @@ The remaining **`50` rows** (`11` null slots `0x2B..0x65`, `9` stubs, and `30` u
 
 ## Open questions
 
-- Client-side emitters for the remaining unexercised padded C2S opcodes (`0x1B`, `0x1E`, `0x36`, `0x44`, `0x47`; client padding bytes on `0x15`, `0x1A`, `0x1D`, `0x26`, `0x2F`–`0x31`, `0x33`, `0x35`, and `0x49` are now confirmed by `run:2026-12-20-netmsg` in § 6) and whether any client UI path emits `0x22`, `0x2D`, `0x2E`, `0x39`, `0x42`, `0x43`, `0x45`, `0x4C`, or `0x52` (`0x66` has zero emitters in `D2Client`) belong to the client-side UI emitter pass and Phase 1.3 cross-check.
+- Client-side emitters for the remaining unexercised padded C2S opcodes (`0x1B`, `0x1E`, `0x36`, `0x44`, `0x47`; client padding bytes on `0x15`, `0x1A`, `0x1D`, `0x26`, `0x2F`–`0x31`, `0x33`, `0x35`, and `0x49` are now confirmed by `run:2026-12-20-netmsg` in § 6) and whether any client UI path emits `0x22`, `0x2D`, `0x2E`, `0x39`, `0x42`, `0x43`, `0x45`, `0x4C`, or `0x52` (`0x66` has zero emitters in `D2Client`) stay outside the server-side C2S scope (community claims cross-checked in Plan 0061 Phase 1.3).
 - Stash gold transfer buttons `0x12..0x14` inside `fn:sub_00568060_PktInteractButton@0x00568060` (`0x00564D50`) and `0x4F`'s non-zero `param` big-word packing (`(u16(+3) << 16) | u16(+5)`) remain `[I]`; Phase 3's `docs/specs/net/messages.md` should specify `0x00564D50`'s cap clamp (`[I]`) or cross-link [items/economy](../../specs/items/economy.md).

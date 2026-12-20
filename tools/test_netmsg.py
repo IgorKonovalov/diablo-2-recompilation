@@ -409,13 +409,16 @@ class TestNetMsgS2C(unittest.TestCase):
         self.assertEqual(pkt26.derived["sender_text"], "Cain")
         self.assertEqual(pkt26.derived["message_text"], "Stay awhile")
 
-        # 0x5B PlayerInGame: 36 + len(char) + len(acct)
+        # 0x5B PlayerInGame: 36 + len(guild_tag) + len(guild_name)
         cname_fixed = b"Sorceress\x00" + b"\x00" * 6
-        tail = b"Sorceress\x00LocalAcct\x00"
+        tail = b"TAG\x00GuildName\x00"
         raw5b = struct.pack("<BHIB16sHHHHH", 0x5B, 34 + len(tail), 1, 1, cname_fixed, 85, 0xFFFF, 0, 0, 4) + tail
         pkt5b = netmsg.decode_s2c(raw5b)
-        self.assertEqual(pkt5b.length, 54)
-        self.assertEqual(pkt5b.derived, {"char_name_text": "Sorceress", "account_text": "LocalAcct"})
+        self.assertEqual(pkt5b.length, 48)
+        self.assertEqual(
+            pkt5b.derived,
+            {"char_name_text": "Sorceress", "guild_tag_text": "TAG", "guild_name_text": "GuildName"},
+        )
 
         # 0x94 BaseSkillLevels: 6 + 3 * count
         raw94 = struct.pack("<BBIHBHB", 0x94, 2, 0x11112222, 36, 1, 54, 20)

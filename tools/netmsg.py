@@ -1182,11 +1182,11 @@ _S2C_LIST: list[S2COpcodeSpec] = [
             _u8("unit_type", 1),
             _u32("unit_guid", 2),
             _u8("anim_mode", 6),
-            _u8("life_pct_128", 7),
-            _u8("hit_sound_flag", 8),
+            _u8("hit_class", 7, note="Unit+0xB0 hit class (e.g. 0x2D cold)"),
+            _u8("life_and_flag", 8, note="(flag << 7) | (life_pct_128 & 0x7F)"),
         ),
         ("combat/damage", "monsters/stats", "anim/timing"),
-        "Deferred per-unit monster hit-recovery/death animation, 0..128 life bar byte, and stun/sound flag.",
+        "Deferred per-unit monster hit-recovery/death animation, hit class, and (flag<<7)|(life_pct_128&0x7F).",
     ),
     S2COpcodeSpec(
         0x0D, "PlayerStop", 13, 0x0045C900, "sub_0045C900_CltPktNoop", 13, 0x0045CCC0, "sub_0045CCC0_CltPkt0DPlayerStop",
@@ -1385,7 +1385,7 @@ _S2C_LIST: list[S2COpcodeSpec] = [
             _u16("skill_id", 7),
             _u8("base_level", 9),
             _u8("unused_bonus", 10, read=False, note="written by server 0x0053C4A0, unread by client 0x0045DCD0"),
-            _pad("zero_11", 11, 1),
+            _pad("uninit_11", 11, 1),
         ),
         ("skills/dispatch", "player/creation"),
         "Set or grant single skill base level on unit.",
@@ -1395,11 +1395,11 @@ _S2C_LIST: list[S2COpcodeSpec] = [
         "live", "immediate", ((0x0053C520, "sub_0053C520_SendItemSkillCount22"),),
         (
             _u8("unit_type", 1, read=False, note="client 0x0045DDB0 hardcodes player type 0"),
-            _pad("zero_2", 2, 1),
+            _pad("uninit_2", 2, 1),
             _u32("player_guid", 3),
             _u16("skill_id", 7),
             _u8("amount", 9),
-            _pad("zero_10", 10, 1),
+            _pad("uninit_10", 10, 1),
             _u8("skip_flag", 11, note="client ignores packet if byte +11 != 0"),
         ),
         ("items/use", "skills/dispatch"),
@@ -1732,7 +1732,7 @@ _S2C_LIST: list[S2COpcodeSpec] = [
         0x5B, "PlayerInGame", -1, 0x0045E4E0, "sub_0045E4E0_CltPkt5BPlayerInGame", -1, 0, None,
         "live", "immediate", ((0x0053C940, "sub_0053C940_SendPlayerInGame5B"),),
         (
-            _u16("pkt_len", 1, note="36 + len(char_name_2) + len(account_name); CltPacketGetSize checks avail >= 34"),
+            _u16("pkt_len", 1, note="36 + len(guild_tag) + len(guild_name); CltPacketGetSize checks avail >= 34"),
             _u32("player_guid", 3),
             _u8("char_class", 7),
             _bytes("char_name_fixed", 8, 16, note="16-byte fixed character name"),
@@ -1740,12 +1740,12 @@ _S2C_LIST: list[S2COpcodeSpec] = [
             _u16("party_id", 26),
             _u16("unused_28", 28),
             _u16("unused_30", 30),
-            _u16("client_flags", 32),
-            FieldSpec("char_name_zstr", "zstr", 34, -1, True, "NUL-terminated character name copy"),
-            FieldSpec("account_zstr", "zstr", -1, -1, True, "NUL-terminated account string"),
+            _u16("guild_flags", 32, note="legacy guild flags at client+0x45E"),
+            FieldSpec("guild_tag_zstr", "zstr", 34, -1, True, "NUL-terminated legacy guild tag (<=3 chars, empty in stock)"),
+            FieldSpec("guild_name_zstr", "zstr", -1, -1, True, "NUL-terminated legacy guild name (<=27 chars, empty in stock)"),
         ),
         ("player/party", "player/creation"),
-        "Add/update roster entry for player in game (GUID, class, name, level, party id, flags, account).",
+        "Add/update roster entry for player in game (GUID, class, name, level, party id, legacy guild fields).",
     ),
     S2COpcodeSpec(
         0x5C, "PlayerLeftGame", 5, 0x0045E530, "sub_0045E530_CltPkt5CPlayerLeft", 5, 0, None,
@@ -1790,15 +1790,15 @@ _S2C_LIST: list[S2COpcodeSpec] = [
         "Unlock act travel destination tab on client.",
     ),
     S2COpcodeSpec(
-        0x62, "QuestIntroFlag", 7, 0x0045D390, "sub_0045D390_CltPkt62QuestIntroFlag", 7, 0, None,
+        0x62, "MakeUnitTargetable", 7, 0x0045D390, "sub_0045D390_CltPkt62QuestIntroFlag", 7, 0, None,
         "live", "immediate", ((0x0053D6D0, "sub_0053D6D0_SendQuestIntroFlag62"),),
         (
-            _u8("intro_index", 1),
-            _u32("value_or_guid", 2),
-            _pad("zero_6", 6, 1, "zeroed trailing byte in 0x0053D6D0"),
+            _u8("unit_type", 1),
+            _u32("unit_guid", 2),
+            _pad("zero_6", 6, 1, "zeroed trailing byte in 0x0053D6D0, unread by 0x0045D390"),
         ),
-        ("quests/progression", "save/d2s"),
-        "Sync NPC/act intro state flag on client.",
+        ("quests/progression", "monsters/ai/machinery"),
+        "Set unit->dwFlags1 |= 2 on client unit when unit_type == 1 (0x004B5320).",
     ),
     S2COpcodeSpec(
         0x63, "OpenWaypointMenu", 21, 0x0045E670, "sub_0045E670_CltPkt63WaypointMenu", 21, 0, None,
@@ -2400,15 +2400,15 @@ _S2C_LIST: list[S2COpcodeSpec] = [
         "Trigger client progressive/charge-up martial-arts or frenzy visual skill state on unit.",
     ),
     S2COpcodeSpec(
-        0xA6, "UnknownPacketA6", -1, 0x0045EDC0, "sub_0045EDC0_CltPktA6Unknown", -1, 0, None,
+        0xA6, "RunesTxtPatchDormant", -1, 0x0045EDC0, "sub_0045EDC0_CltPktA6Unknown", -1, 0, None,
         "uncalled_builder", "immediate", ((0x0053E1C0, "sub_0053E1C0_SendUnknownA6"),),
         (
-            _u8("sub_type", 1),
+            _u8("must_be_zero", 1),
             _u16("pkt_len", 2, note="total packet length from u16(buf+2)"),
-            FieldSpec("payload", "bytes", 4, -1, True, "uncalled payload (client reads u16 at +4)"),
+            FieldSpec("runes_payload", "bytes", 4, -1, True, "u16 runes_txt_size at +4 + payload for 0x00639CC0"),
         ),
         (),
-        "Uncalled variable-length packet (0 callers to 0x0053E1C0 in 1.14d; client handler 0x0045EDC0).",
+        "Uncalled variable-length dormant Runes.txt row patcher (0 callers to 0x0053E1C0 in 1.14d; client 0x0045EDC0 -> 0x00639CC0).",
     ),
     S2COpcodeSpec(
         0xA7, "DelayedState", 7, 0x0045EDE0, "sub_0045EDE0_CltPktA7DelayedState", 7, 0, None,
@@ -2823,20 +2823,21 @@ def decode_s2c(buf: bytes | bytearray | memoryview) -> DecodedPacket:
                 fields["party_id"],
                 fields["unused_28"],
                 fields["unused_30"],
-                fields["client_flags"],
+                fields["guild_flags"],
             ) = struct.unpack_from("<HHHHH", raw, 24)
             nul0 = raw.find(0, 34)
             if nul0 == -1:
-                raise PacketError("0x5B missing NUL terminator on char_name_zstr")
+                raise PacketError("0x5B missing NUL terminator on guild_tag_zstr")
             nul1 = raw.find(0, nul0 + 1)
             if nul1 == -1:
-                raise PacketError("0x5B missing NUL terminator on account_zstr")
-            fields["char_name_zstr"] = raw[34:nul0]
-            fields["account_zstr"] = raw[nul0 + 1 : nul1]
+                raise PacketError("0x5B missing NUL terminator on guild_name_zstr")
+            fields["guild_tag_zstr"] = raw[34:nul0]
+            fields["guild_name_zstr"] = raw[nul0 + 1 : nul1]
             if nul1 + 1 < pkt_len:
                 fields["trailing_bytes"] = raw[nul1 + 1 : pkt_len]
             derived["char_name_text"] = fields["char_name_fixed"].split(b"\x00", 1)[0].decode("latin1")
-            derived["account_text"] = fields["account_zstr"].decode("latin1")
+            derived["guild_tag_text"] = fields["guild_tag_zstr"].decode("latin1")
+            derived["guild_name_text"] = fields["guild_name_zstr"].decode("latin1")
 
         elif op == 0x94:
             count = raw[1]
