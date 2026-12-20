@@ -984,6 +984,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | cleanroom S5/S6/S7/S6r | 0075 P2/P5 | cleanroom | 0 | 305 | 55 | — | pass (488327/488327) | S5 0/360129 R1, S7 0/4812 R1, S6r 64/123386 R1 (0 behavioral) -> 0/123386 R3, all audit:clean |
 | 2026-12-20 | lane/s75p5 | 0075 P5 | spec-writer | 0 | 20 | 8 | — | — | — |
 | 2026-12-20 | lane/s75p5 review | 0075 P5 | architect-review | 0 | 3 | 2 | — | accept (Tier A) | 0; closed Plan 0075 |
+| 2026-12-20 | lane/r81p2 | 0081 P2 | reverser | 0 | 52 | 33 | — | — | — |
+| 2026-12-20 | lane/r81p2 review | 0081 P2 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 180/180 emu, 16/16 controls, 1st Tier B since r79p2 audit |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
