@@ -73,8 +73,8 @@ codecs read the columns below (full semantics belong to each opcode's owning spe
 | frame counter & party lock | `i32`, ptr | `struct:Game+0xA8`, `struct:Game+0x1D28` | Tick stamp read by between-tick C2S handlers ([sim/frame § B](../sim/frame.md#b-gametick)); `(+0x1D28)+8` bit `16` locks `C2S 0x5D`/`0x5E` |
 | client message & flush stamps | `u32`, `u32` | `struct:Client+0x3D8`, `struct:Client+0x1B8` | `GetTickCount()` of last drained C2S packet and last S2C batch flush (`>= 5000` ms triggers `0x02` keepalive) |
 | client S2C batch chain & free list | ptrs | `struct:Client+0x1C0` | Active and recycled `0x208`-byte S2C batch nodes (`+0x00 u32 used`, `+0x04 u8 payload[0x200]`, `+0x204 next`) |
-| client `0x16` unit-coord ring | `55 × 9` B | `struct:Client+0x1CC..+0x3BC` | Queued `{u8 type, u32 guid, u16 x, u16 y}` entries flushed by `SendUnitsCoords16` when `g_SrvSendPlayerPosFlag != 0` |
-| client legacy guild metadata | `u16`, `char[4]`, `char[28]` | `struct:Client+0x45E..+0x464` | `guild_flags`, `guild_tag`, and `guild_name` copied into `S2C 0x5B` `+32..` (empty strings in single-player/TCP) |
+| client `0x16` unit-coord ring | `55 × 9` B | `struct:Client+0x1CC` (`..+0x3BC`) | Queued `{u8 type, u32 guid, u16 x, u16 y}` entries flushed by `SendUnitsCoords16` when `g_SrvSendPlayerPosFlag != 0` |
+| client legacy guild metadata | `u16`, `char[4]`, `char[28]` | `struct:Client+0x45E` (`..+0x464`) | `guild_flags`, `guild_tag`, and `guild_name` copied into `S2C 0x5B` `+32..` (empty strings in single-player/TCP) |
 | player unit mode, flags & seed | `u32`, `u32`, `Seed64` | `struct:Unit+0x10`, `+0xC4`/`+0xC8`, `+0x20` | `dwMode` (`0` dying, `0x11` dead) for `SrvPacketDispatch` mode gate; `seed` drawn only by owning handlers (and dormant `0x4C` / type-0 `0x5F` spam penalty) |
 | player interaction & cooldown words | fields | `struct:PlayerData+0x4C`, `+0x60`, `+0x6C`, `+0x94` | Act-change busy flag (`0x48`), NPC intro bits (`0x4D`), last gambled GUID (`0x37`), last waypoint tick (`0x49`, `10,000` ms) |
 | transport mode & `PlayerPos` flag | `u32`, `u32` | `data:g_NetMode@0x00882D10`, `data:g_SrvSendPlayerPosFlag@0x00883D4C` | Selects `CltLoopbackFrame` vs Huffman socket send in `NetSendToClient`; registry `"Diablo II"\"PlayerPos"` (default `0`) gates `S2C 0x16` |
@@ -150,7 +150,7 @@ A1. SrvPacketGetSize(buf: u8[], avail: u32) → (ret: i32, outSize: i32):   [C] 
         case 0x66:                                                        ; [I] 0x0052BCE0..0x0052BCFF
           if avail < 3 (unsigned): return (0, sz)
           payLen: u16 ← u16_le(buf + 1)
-          if payLen > 0x01FD: payLen ← 0                                  ; > 509 clamped to 0 -> 3..512 B
+          if payLen > 0x01FD: payLen ← 0                                  ; > 509 clamped to 0 → 3..512 B
           total: i32 ← (i32) payLen + 3
           return (total, total)
         case 0x6C:                                                        ; [I] pre-game character save chunk, queue 0 (0x0052BD00)
@@ -162,11 +162,11 @@ A2. SrvPacketFrame(buf: u8[], avail: u32) → (code: u32, framedLen: u16):  [C] 
       (ret, outSize) ← SrvPacketGetSize(buf, avail)
       framedLen ← (u16) outSize
       op: u8 ← buf[0]                                                     ; when avail ≥ 1
-      if (op > 0x70 and op ≠ 0xFF) or framedLen > 0x0204: return (4, framedLen)   ; [I] > 516 B or negative-extra wrap -> disconnect (0x0052B12B)
-      if ret = 0 or (i32) framedLen > (i32) avail: return (3, framedLen)  ; [I] incomplete or size_rule = 0 -> wait / drop (0x0052B137)
+      if (op > 0x70 and op ≠ 0xFF) or framedLen > 0x0204: return (4, framedLen)   ; [I] > 516 B or negative-extra wrap → disconnect (0x0052B12B)
+      if ret = 0 or (i32) framedLen > (i32) avail: return (3, framedLen)  ; [I] incomplete or size_rule = 0 → wait / drop (0x0052B137)
       if op = 0xFF: return (0, 16)                                        ; [I] queue 2 (0x0052B149)
-      if op < 0x67: return (1, framedLen)                                 ; [C] 0x01..0x66 -> in-game queue 1 (0x0052B158, run:2026-12-20-netmsg)
-      return (2, framedLen)                                               ; [C] 0x67..0x70 -> pre-game/system queue 0 (0x0052B17A, run:2026-12-20-netmsg)
+      if op < 0x67: return (1, framedLen)                                 ; [C] 0x01..0x66 → in-game queue 1 (0x0052B158, run:2026-12-20-netmsg)
+      return (2, framedLen)                                               ; [C] 0x67..0x70 → pre-game/system queue 0 (0x0052B17A, run:2026-12-20-netmsg)
 
 A3. SrvDrainMessages() → SrvProcessClientMessage(raw: u8[], unclippedLen: u32):   [C] queue-1 lock & dispatch (run:2026-12-20-netmsg); [I] 512 B pop clip & discarded rc (fn:sub_0052CFE0_SrvDrainMessages@0x0052CFE0, fn:sub_0053F3D0_SrvProcessClientMessage@0x0053F3D0)
       ; Queue-0 drain runs first, then queue 1, then queue 2 (sim/frame § C1)
@@ -194,7 +194,7 @@ A4. SrvPacketDispatch(game, player, pkt: u8[], len: u32) → u32:           [C] 
         if PlayerModeAllowed(game, player, 1, 0, 0) = 0: return 0         ; 85 alive-gated opcodes (0 RNG draws on refusal)
       if IsBadCodePtr(fn) ≠ 0: FatalError()                               ; [I] 0x00408090
       if game.dispatchCount > 1: RefreshPerfCounter()                     ; [I] struct:Game+0x1DC4, 0x00410A80 at 0x0054D7E3
-      return fn(game /*ECX*/, player /*EDX*/, pkt, len)                   ; __fastcall, ret 8
+      return fn(game, player, pkt, len)                                   ; game in ECX, player in EDX
 ```
 
 - A1–A2. [I] **Negative `extra_len` wrap on `0x14`/`0x15`.** Because `SrvPacketGetSize` sign-extends `buf[5 + L0 + L1]`
@@ -373,7 +373,7 @@ flowchart TD
 ```
 
 ```
-C1. ClientQueuePacket(client /*EDI*/, pkt: u8[], len: u32):               [C] live batch packing (2,482 calls, 0 null, 697 batches <= 512 B, run:2026-12-20-netmsg); [I] 0x208 node internals & >512 B absence of guard (fn:sub_0053B280_ClientQueuePacket@0x0053B280, fn:sub_005392E0_ClientEnsureBatchSpace@0x005392E0)
+C1. ClientQueuePacket(client, pkt: u8[], len: u32):                       [C] live batch packing (2,482 calls, 0 null, 697 batches <= 512 B, run:2026-12-20-netmsg); [I] 0x208 node internals & >512 B absence of guard (fn:sub_0053B280_ClientQueuePacket@0x0053B280, fn:sub_005392E0_ClientEnsureBatchSpace@0x005392E0)
       if client = NULL: return
       batch ← ClientEnsureBatchSpace(client, len)                         ; pops/allocs 0x208 B node when batch.used + len > 0x200 (or > 510 B overflow flush) [I] (fn:sub_005392E0_ClientEnsureBatchSpace@0x005392E0)
       copy pkt[0 ..< len] into batch.payload[batch.used ..< batch.used + len]
@@ -381,9 +381,9 @@ C1. ClientQueuePacket(client /*EDI*/, pkt: u8[], len: u32):               [C] li
 
 C2. ClientFlushPackets(client, forceAll: u32):                            [C] unbounded drain in gameType 0 & leave flush 0x005304A6 (697 batches, run:2026-12-20-netmsg); [I] steps 1, 2 & 3-batch cap (fn:sub_0052E320_ClientFlushPackets@0x0052E320, fn:sub_0052B330_NetSendToClient@0x0052B330)
       if client.state ≠ 4: return
-  1   if g_SrvSendPlayerPosFlag ≠ 0: FlushSendPlayerPos16(client)         ; [I] data:g_SrvSendPlayerPosFlag@0x00883D4C -> 0x0052DA00 -> 0x0053E130
+  1   if g_SrvSendPlayerPosFlag ≠ 0: FlushSendPlayerPos16(client)         ; [I] data:g_SrvSendPlayerPosFlag@0x00883D4C → 0x0052DA00 → 0x0053E130
   2   if GetTickCount() − client.lastFlushTick ≥ 0x1388 (unsigned):
-        SendKeepalive02(client)                                           ; [I] 5000 ms idle -> 1-byte 0x02 (fn:sub_0052D980_SendKeepalive02@0x0052D980)
+        SendKeepalive02(client)                                           ; [I] 5000 ms idle → 1-byte 0x02 (fn:sub_0052D980_SendKeepalive02@0x0052D980)
   3   sentCount: u32 ← 0
       while (batch ← PopCompletedBatch(client)) ≠ NULL:                   ; 0x00539250
         NetSendToClient(queue: 1, client.id, batch.payload, batch.used)   ; CltLoopbackFrame locally, Huffman + socket remotely
@@ -442,7 +442,7 @@ C5. CltPacketDispatch(batchBuf: u8[], batchLen: u32) & CltDeferredUnitDispatch(u
           u ← ClientFindUnit(uGuid, uType)                                ; 0x00463990
           if u ≠ NULL: CltUnitQueuePush(u, pkt, (u16) sz)                 ; stride 26 B (fn:sub_0045F610_CltUnitQueueGrow@0x0045F610, fn:sub_0045F730_CltUnitQueuePush@0x0045F730)
         ; vestigial 4-case pre-switch on {0x0D, 0x18, 0x95, 0x96} at 0x0045F88F writes unread locals
-        if row.f0 ≠ NULL: row.f0(pkt /*ECX*/)
+        if row.f0 ≠ NULL: row.f0(pkt)
         g_LastCltOpcode ← op                                              ; 0x007A5234
         pkt ← pkt + (u16) sz;  rem ← rem − (u16) sz
 
@@ -451,7 +451,7 @@ C5. CltPacketDispatch(batchBuf: u8[], batchLen: u32) & CltDeferredUnitDispatch(u
         slot ← unit.pktQueue.buf + 26 × i
         (ok, sz) ← CltPacketGetSize(slot, 26)
         row ← g_ClientPktHandlers[slot[0]]
-        row.f2(unit /*ECX*/, slot /*EDX*/)
+        row.f2(unit, slot)
       ZeroMemory(unit.pktQueue.buf, 26 × unit.pktQueue.count)
       unit.pktQueue.count ← 0
 ```
@@ -501,7 +501,7 @@ Across the `175` in-game slots `0x00..0xAE` (`data:g_ClientPktHandlers@0x007114D
 | `0x0A` | `RemoveGroundUnit` | 6 | `immediate` | `fn:sub_0053BDA0_ClientSendUnitPacket6@0x0053BDA0`, `fn:sub_0053A770_ClientSendRoomRemovals@0x0053A770` | `f0`: `fn:sub_0045CC10_CltPkt0ARemoveUnit@0x0045CC10` | `+1 u8 unit_type`, `+2 u32 unit_guid` | `ClientsRoomSync` -> `ClientSendRoomRemovals` (`0x0053A770`) per room removal note and explicit unit removal (type `3` skipped) | [drlg/lifecycle](../drlg/lifecycle.md), [sim/frame](../sim/frame.md) | [C] |
 | `0x0B` | `GameHandshake` | 6 | `immediate` | `fn:sub_0053B3D0_SendUnitPacket6@0x0053B3D0` | `f0`: `fn:sub_0045CC50_CltPkt0BHandshake@0x0045CC50` | `+1 u8 unit_type`, `+2 u32 unit_guid` | `ClientAddPlayerToGame` (`0x00539760` -> `0x00537946`) binding client's player unit | [player/creation](../player/creation.md), [sim/frame](../sim/frame.md) | [C] |
 | `0x0C` | `NpcGetHit` | 9 | `deferred_unit` | `fn:sub_0053B430_SendNpcHit0C@0x0053B430` | `f2`: `fn:sub_0045CC70_CltPkt0CNpcHit@0x0045CC70` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 anim_mode`, `+7 u8 hit_class`, `+8 u8 life_and_flag` | Monster hit-recovery / knockback / death mode broadcast (`0x00597D56`) | [combat/damage](../combat/damage.md), [monsters/stats](../monsters/stats.md), [anim/timing](../anim/timing.md) | [C] |
-| `0x0D` | `PlayerStop` | 13 | `deferred_unit` | `fn:sub_0053B4B0_SendPlayerStop0D@0x0053B4B0` | `f2`: `fn:sub_0045CCC0_CltPkt0DPlayerStop@0x0045CCC0` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 mode_or_hit`, `+7 u16 x`, `+9 u16 y`, `+11 u8 hit_class`, `+12 u8 life_pct` | Player mode stop / hit / death / resync broadcast (`6` callers in `0x00547F00..0x00580000`) | [anim/movement](../anim/movement.md), [combat/damage](../combat/damage.md) | [C] |
+| `0x0D` | `PlayerStop` | 13 | `deferred_unit` | `fn:sub_0053B4B0_SendPlayerStop0D@0x0053B4B0` | `f2`: `fn:sub_0045CCC0_CltPkt0DPlayerStop@0x0045CCC0` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 mode_or_hit`, `+7 u16 x`, `+9 u16 y`, `+11 u8 hit_class`, `+12 u8 life_pct` | Player mode stop / hit / death / resync broadcast (`6` callers, `0x00547F00..0x00580000`) | [anim/movement](../anim/movement.md), [combat/damage](../combat/damage.md) | [C] |
 | `0x0E` | `SetObjectState` | 12 | `deferred_unit` | `fn:sub_0053B470_SendObjectState0E@0x0053B470` | `f2`: `fn:sub_0045CD10_CltPkt0EObjectState@0x0045CD10` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 object_guid`, `+6 u8 cmd_kind`, `+7 u8 portal_or_back_flag`, `+8 u32 target_mode` | Object mode change / door / chest / shrine operation (`0x00581A52`) | [objects](../objects/README.md), [drlg/collision](../drlg/collision.md) | [C] |
 | `0x0F` | `PlayerMove` | 16 | `deferred_unit` | `fn:sub_0053B570_SendPlayerMove0F@0x0053B570` | `f2`: `fn:sub_0045CD40_CltPkt0FPlayerMove@0x0045CD40` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 player_guid`, `+6 u8 move_mode`, `+7 u16 target_x`, `+9 u16 target_y`, `+11 u8 unused_11`, `+12 u16 cur_x`, `+14 u16 cur_y` | Player walk/run ground-target broadcast (`PlayerModeCmd`) | [anim/movement](../anim/movement.md), [path/search](../path/search.md) | [I] |
 | `0x10` | `PlayerMoveToTarget` | 16 | `deferred_unit` | `fn:sub_0053B520_SendPlayerToTarget10@0x0053B520` | `f2`: `fn:sub_0045CD90_CltPkt10PlayerToTarget@0x0045CD90` (`f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900`) | `+1 u8 unit_type`, `+2 u32 player_guid`, `+6 u8 move_mode`, `+7 u8 target_type`, `+8 u32 target_guid`, `+12 u16 cur_x`, `+14 u16 cur_y` | Player walk/run unit-target pursuit broadcast (`PLAYER_ModeCmdUnit`) | [anim/movement](../anim/movement.md), [path/search](../path/search.md) | [I] |
@@ -552,7 +552,7 @@ Across the `175` in-game slots `0x00..0xAE` (`data:g_ClientPktHandlers@0x007114D
 | `0x3D` | `S2C_0x3D_DISABLED` | 0 | `disabled` | none (`0` builders) | `f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900` | — (rejected by `data:g_CltPacketSizes@0x00730AE8`) | Disabled (`g_CltPacketSizes == 0`) | none (disabled) | [I] |
 | `0x3E` | `UpdateItemStat` | var | `immediate` | `fn:sub_0053D130_SendItemStat3E@0x0053D130` | `f0`: `fn:sub_0045E130_CltPkt3EItemStat@0x0045E130` | `+1 u8 pkt_len`, `+2 u8[...] bitstream` | Single item stat mutation (stack quantity, durability, charges) queued to owner client (`0x0053D130`, padded to 34 B) | [items/inventory](../items/inventory.md), [items/use](../items/use.md), [items/economy](../items/economy.md) | [C] |
 | `0x3F` | `UseStackableItem` | 8 | `immediate` | `fn:sub_0053D220_SendUseStackable3F@0x0053D220` | `f0`: `fn:sub_0045E220_CltPkt3FUseStackable@0x0045E220` | `+1 u8 cursor_spell_icon`, `+2 u32 item_guid`, `+6 u16 skill_id` | Targetable scroll/tome identify or dormant transmogrify cursor spell arm/cancel (`0x0053D220`) | [items/use](../items/use.md) | [C] |
-| `0x40` | `SetItemFlagsLegacy` | 13 | `immediate` | `fn:sub_0053D270_SendItemFlags40@0x0053D270` (uncalled) | `f0`: `fn:sub_0045E240_CltPkt40ItemFlags@0x0045E240` | `+1 u32 item_guid`, `+5 u32 flags_mask`, `+9 u32 set_flag` | Never sent in 1.14d (`0` callers/xrefs to `0x0053D270`; superseded by `0x7D`) | [items/inventory](../items/inventory.md) | [I] |
+| `0x40` | `SetItemFlagsLegacy` | 13 | `immediate` | `fn:sub_0053D270_SendItemFlags40@0x0053D270` (uncalled) | `f0`: `fn:sub_0045E240_CltPkt40ItemFlags@0x0045E240` | `+1 u32 item_guid`, `+5 u32 flags_mask`, `+9 u32 set_flag` | Never sent in 1.14d (`0` callers/xrefs, `0x0053D270`; superseded by `0x7D`) | [items/inventory](../items/inventory.md) | [I] |
 | `0x41` | `S2C_0x41_DISABLED` | 0 | `disabled` | none (`0` builders) | `f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900` | — (rejected by `data:g_CltPacketSizes@0x00730AE8`) | Disabled (`g_CltPacketSizes == 0`) | none (disabled) | [I] |
 | `0x42` | `ClearCursor` | 6 | `immediate` | `fn:sub_0053D2E0_SendClearCursor42@0x0053D2E0` | `f0`: `fn:sub_0045E270_CltPkt42ClearCursor@0x0045E270` | `+1 u8 unit_type`, `+2 u32 unit_guid` | Server clears/consumes player cursor item (`0x0053D2E0`) | [items/inventory](../items/inventory.md), [items/trade](../items/trade.md) | [C] |
 | `0x43` | `S2C_0x43_DISABLED` | 0 | `disabled` | none (`0` builders) | `f0`: `fn:sub_0045C900_CltPktNoop@0x0045C900` | — (rejected by `data:g_CltPacketSizes@0x00730AE8`) | Disabled (`g_CltPacketSizes == 0`) | none (disabled) | [I] |
@@ -635,7 +635,7 @@ Across the `175` in-game slots `0x00..0xAE` (`data:g_ClientPktHandlers@0x007114D
 | `0x90` | `PartyMemberCoords` | 13 | `immediate` | `fn:sub_0053CDF0_ClientSendPartyUnit@0x0053CDF0` | `f0`: `fn:sub_0045E9C0_CltPkt90PartyMemberXY@0x0045E9C0` | `+1 u32 unit_guid`, `+5 u32 x`, `+9 u32 y` | Periodic `ClientSendPartyUnit` (`0x0053CDF0`) automap `(x, y)` for a player member with `UnitEdgeDistance > 50` subtiles (`0x0053CEA4`) | [player/party](../player/party.md), [sim/frame](../sim/frame.md) | [I] |
 | `0x91` | `NpcGossipList` | 26 | `immediate` | `fn:sub_0053E060_SendNpcGossipList91@0x0053E060` | `f0`: `fn:sub_0045E580_CltPkt91NpcGossipList@0x0045E580` | `+1 u8 act`, `+2 u8[24] npc_monstats_ids` | Act entry quest NPC gossip roster (`0x00545183` -> `0x0053E060`) | [quests/progression](../quests/progression.md) | [I] |
 | `0x92` | `RemoveUnitDisplay` | 6 | `immediate` | `fn:sub_0053B3D0_SendUnitPacket6@0x0053B3D0` | `f0`: `fn:sub_0045E5B0_CltPkt92RemoveTradeObj@0x0045E5B0` | `+1 u8 unit_type`, `+2 u32 unit_guid` | Trade container unit display clear (`0x0053B3D0` with `DL = 0x92`) | [items/trade](../items/trade.md), [items/inventory](../items/inventory.md) | [I] |
-| `0x93` | `UnknownPlayerAction93` | 8 | `immediate` | `fn:sub_0053C6F0_SendUnknown93@0x0053C6F0` (uncalled) | `f0`: `fn:sub_0045DD10_CltPkt93Unknown@0x0045DD10` | `+1 u32 player_guid`, `+5 u8 signed_arg`, `+6 u8 arg2`, `+7 u8 arg3` | Never sent in 1.14d (`0` callers/xrefs to `0x0053C6F0`) | none (uncalled in 1.14d) | [I] |
+| `0x93` | `UnknownPlayerAction93` | 8 | `immediate` | `fn:sub_0053C6F0_SendUnknown93@0x0053C6F0` (uncalled) | `f0`: `fn:sub_0045DD10_CltPkt93Unknown@0x0045DD10` | `+1 u32 player_guid`, `+5 u8 signed_arg`, `+6 u8 arg2`, `+7 u8 arg3` | Never sent in 1.14d (`0` callers/xrefs, `0x0053C6F0`) | none (uncalled in 1.14d) | [I] |
 | `0x94` | `BaseSkillLevels` | var | `immediate` | `fn:sub_0053C5D0_SendBaseSkills94@0x0053C5D0` | `f0`: `fn:sub_0045DD60_CltPkt94BaseSkills@0x0045DD60` | `+1 u8 count`, `+2 u32 player_guid`, `+6 u8[...] skills_raw` | Full learned base-skill array dump on join / skill reset (`0x0053C5D0`) | [player/creation](../player/creation.md), [skills/dispatch](../skills/dispatch.md), [save/d2s](../save/d2s.md) | [C] |
 | `0x95` | `PlayerLifeManaBits` | 13 | `immediate` | `fn:sub_0053C320_SendLifeMana95@0x0053C320` | `f0`: `fn:sub_0045DB20_CltPkt95LifeMana@0x0045DB20` | `+1 u8[12] packed_bits` | Per-frame player life, mana, stamina and position sync when regen rates are unchanged (`0x0053C320`) | [stats/aggregate](../stats/aggregate.md), [anim/movement](../anim/movement.md), [sim/frame](../sim/frame.md) | [C] |
 | `0x96` | `WalkVerifyBits` | 9 | `immediate` | `fn:sub_0053C3F0_SendWalkVerify96@0x0053C3F0` | `f0`: `fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50` | `+1 u8[8] packed_bits` | Per-frame player walk/run stamina and position verification when life/mana are unchanged (`0x0053C3F0`) | [anim/movement](../anim/movement.md), [stats/aggregate](../stats/aggregate.md), [sim/frame](../sim/frame.md) | [C] |
@@ -654,7 +654,7 @@ Across the `175` in-game slots `0x00..0xAE` (`data:g_ClientPktHandlers@0x007114D
 | `0xA3` | `AuraStatEffect` | 24 | `immediate` | `fn:sub_0053C0E0_SendAuraSkillA3@0x0053C0E0` | `f0`: `fn:sub_0045D5E0_CltPktA3AuraSkill@0x0045D5E0` | `+1 u8 aura_state_idx`, `+2 i16 skill_id`, `+4 i16 skill_level`, `+6 u8 unit_type`, `+7 u32 unit_guid`, `+11 u8 target_type`, `+12 u32 target_guid`, `+16 u32 target_x`, `+20 u32 target_y` | Aura, curse, or client-side skill visual trigger (`0x0053C0E0`) | [skills/catalogue](../skills/catalogue.md), [stats/states](../stats/states.md) | [C] |
 | `0xA4` | `MonsterSpecialKill` | 3 | `immediate` | `fn:sub_0053E1A0_SendMonSpecialKillA4@0x0053E1A0` | `f0`: `fn:sub_0045D760_CltPktA4MonSpecialKill@0x0045D760` | `+1 u16 mon_class_id` | Quest/special monster class kill broadcast (`0x0053E1A0`) | [quests/progression](../quests/progression.md), [monsters/special](../monsters/special.md) | [I] |
 | `0xA5` | `StateSkillCharge` | 8 | `immediate` | `fn:sub_0053C190_SendChargeSkillStateA5@0x0053C190` | `f0`: `fn:sub_0045D6A0_CltPktA5ChargeSkillState@0x0045D6A0` | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u16 skill_id` | Progressive charge-up skill visual state on unit (`0x0053C190`) | [skills/catalogue](../skills/catalogue.md), [stats/states](../stats/states.md) | [I] |
-| `0xA6` | `RunesTxtPatchDormant` | var | `immediate` | `fn:sub_0053E1C0_SendUnknownA6@0x0053E1C0` (uncalled) | `f0`: `fn:sub_0045EDC0_CltPktA6Unknown@0x0045EDC0` | `+1 u8 must_be_zero`, `+2 u16 pkt_len`, `+4 u16 runes_txt_size`, `+6 u8[...] runes_payload` | Never sent in 1.14d (`0` callers/xrefs to `0x0053E1C0`; dormant `Runes.txt` row patcher `0x00639CC0`) | none (uncalled in 1.14d) | [I] |
+| `0xA6` | `RunesTxtPatchDormant` | var | `immediate` | `fn:sub_0053E1C0_SendUnknownA6@0x0053E1C0` (uncalled) | `f0`: `fn:sub_0045EDC0_CltPktA6Unknown@0x0045EDC0` | `+1 u8 must_be_zero`, `+2 u16 pkt_len`, `+4 u16 runes_txt_size`, `+6 u8[...] runes_payload` | Never sent in 1.14d (`0` callers/xrefs, `0x0053E1C0`; dormant `Runes.txt` row patcher, `0x00639CC0`) | none (uncalled in 1.14d) | [I] |
 | `0xA7` | `DelayedState` | 7 | `immediate` | `fn:sub_0053E260_SendDelayedStateA7@0x0053E260` | `f0`: `fn:sub_0045EDE0_CltPktA7DelayedState@0x0045EDE0` | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 state_id` | Single state bit set without stat list (e.g. `SKILLS_SetDelayState`; `0x0053E260`) | [stats/states](../stats/states.md), [skills/dispatch](../skills/dispatch.md) | [C] |
 | `0xA8` | `SetState` | var | `immediate` | `fn:sub_005712A0_BuildSetStateA8@0x005712A0`, `fn:sub_0053E8D0_SendStatePacketRaw@0x0053E8D0` | `f0`: `fn:sub_0045EE20_CltPktA8SetState@0x0045EE20` | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 pkt_len`, `+7 u8 state_id`, `+8 u8[...] stat_bitstream` | Active state + bit-packed state `StatList` delta on unit (`0x005712A0` -> `0x0053E8D0`) | [stats/states](../stats/states.md), [stats/aggregate](../stats/aggregate.md) | [C] |
 | `0xA9` | `EndState` | 7 | `immediate` | `fn:sub_0053E290_SendEndStateA9@0x0053E290` | `f0`: `fn:sub_0045EF60_CltPktA9EndState@0x0045EF60` | `+1 u8 unit_type`, `+2 u32 unit_guid`, `+6 u8 state_id` | Active state clear on unit (`0x0053E290`) | [stats/states](../stats/states.md) | [C] |
@@ -681,11 +681,11 @@ flowchart LR
 
 ```
 E1. BitReadVarU32(br) → u32:                                              [C] writer & reader match + 3 live 0x3E pkts (fn:sub_0053B0E0_BitWriteVarU32@0x0053B0E0, fn:sub_0045E130_CltPkt3EItemStat@0x0045E130, run:2026-12-20-netmsg)
-      if br.ReadUnsigned(1) = 0: return br.ReadUnsigned(8)                ; prefix 0 -> 8-bit unsigned (9 bits)
-      if br.ReadUnsigned(1) = 0: return br.ReadUnsigned(16)               ; prefix 0b01 (read LSB-first: 1 then 0) -> 16-bit (18 bits)
-      return br.ReadUnsigned(32)                                          ; prefix 0b11 (1 then 1) -> 32-bit (34 bits)
+      if br.ReadUnsigned(1) = 0: return br.ReadUnsigned(8)                ; prefix 0 → 8-bit unsigned (9 bits)
+      if br.ReadUnsigned(1) = 0: return br.ReadUnsigned(16)               ; prefix 0b01 (read LSB-first: 1 then 0) → 16-bit (18 bits)
+      return br.ReadUnsigned(32)                                          ; prefix 0b11 (1 then 1) → 32-bit (34 bits)
 
-E2. SendItemStat3E / CltPkt3EItemStat:                                    [C] 5-field codec, pkt[1] = 7..16 & 34 B write -> 34 - pkt[1] trailing 0x00 pkts (fn:sub_0053D130_SendItemStat3E@0x0053D130, 0x0053D1F5, run:2026-12-20-netmsg)
+E2. SendItemStat3E / CltPkt3EItemStat:                                    [C] 5-field codec, pkt[1] = 7..16 & 34 B write → 34 - pkt[1] trailing 0x00 pkts (fn:sub_0053D130_SendItemStat3E@0x0053D130, 0x0053D1F5, run:2026-12-20-netmsg)
       buf[0 ..< 34] ← 0                                                   ; 0x22-byte zeroed stack buffer
       bw ← LsbBitWriter(buf + 2)
   1   BitWriteVarU32(bw, itemGuid)
@@ -694,7 +694,7 @@ E2. SendItemStat3E / CltPkt3EItemStat:                                    [C] 5-
   4   BitWriteVarU32(bw, value)
   5   if statParam < 256: bw.Write(0, 1);  bw.Write(statParam, 8)         ; 9 bits
       else:               bw.Write(1, 1);  bw.Write(statParam, 16)        ; 17 bits
-      bitBytes: u8 ← (u8) ((bw.bitPos + 7) ÷ 8)                           ; 28..110 bits -> 4..14 B (with header: 7..16 B)
+      bitBytes: u8 ← (u8) ((bw.bitPos + 7) ÷ 8)                           ; 28..110 bits → 4..14 B (with header: 7..16 B)
       buf[0] ← 0x3E;  buf[1] ← bitBytes + 2
       ClientQueuePacket(client, buf, len: 34)                             ; ALWAYS pushes 34 B (0x0053D1F5)!
 ```
@@ -724,8 +724,8 @@ packet-beta
 
 ```
 E3. DecodeVel8(v: u8) → i32:                                              [I] asymmetric 0x80 sign boundary (0x0045DA2A, 0x0045DB7C, 0x0045DC82)
-      if v > 0x80: return (i32) v − 0x100                                 ; 0x81..0xFF -> -127..-1
-      return (i32) v                                                      ; 0x00..0x80 -> 0..+128 (0x80 stays +128!)
+      if v > 0x80: return (i32) v − 0x100                                 ; 0x81..0xFF → -127..-1
+      return (i32) v                                                      ; 0x00..0x80 → 0..+128 (0x80 stays +128!)
 
 E4. Unpack 0x18 (15 B = 120 bits), 0x95 (13 B = 104 bits), 0x96 (9 B = 72 bits):   [C] bit widths & live decode across 2 + 75 + 13 = 90 pkts (run:2026-12-20-netmsg); [I] Q8 stat writes & DecodeVel8 (fn:sub_0045D900_UnpackPkt18Bits@0x0045D900, fn:sub_0045DA90_UnpackPkt95Bits@0x0045DA90, fn:sub_0045DBE0_UnpackPkt96Bits@0x0045DBE0)
       br ← LsbBitReader(pkt)

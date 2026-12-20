@@ -56,6 +56,7 @@ order, or jump to the topic you need. The [Glossary](../glossary.md) explains th
 - [Pathing](../wiki/pathing.md)
 - [Monster AI](../wiki/monster-ai.md)
 - [The server frame](../wiki/server-frame.md)
+- [In-game messages: how client and server talk](../wiki/messages.md)
 
 ### Reference
 
