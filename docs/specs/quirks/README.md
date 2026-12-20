@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 428, I: 119, L: 3}
-updated: 2026-12-19
+tags: {C: 436, I: 128, L: 3}
+updated: 2026-12-20
 ---
 
 # Quirks: the behaviour a faithful reimplementation must keep
@@ -61,16 +61,16 @@ flowchart LR
 
 | Class | Entries | C | I |
 |---|---|---|---|
-| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 26 | 20 | 6 |
+| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 29 | 20 | 9 |
 | [2. Rounding and float](#2-rounding-and-float) | 21 | 17 | 4 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 79 | 62 | 17 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 81 | 62 | 19 |
 | [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 | 20 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 135 | 116 | 19 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 28 | 20 | 8 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 136 | 116 | 20 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 | 8 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 72 | 44 | 28 |
-| **Total** | 538 | 423 | 115 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 82 | 51 | 31 |
+| **Total** | 555 | 431 | 124 |
 
 ### 1. Arithmetic width and sign
 
@@ -102,6 +102,9 @@ flowchart LR
 | Q475 | Store the Inventory `gridX` and `gridY` as bytes: the Hireling second-set rows hold 255 from blank cells. | [C] | 0x0065C1F0 | [items/inventory](../items/inventory.md#reimplementation-notes) n7 |
 | Q476 | Row 13's kind-9 bound compares an AI distance with a square, and row 22's bounds are 32-bit signed `imul` squares of an i16. | [I] | fn:sub_005DCDA0_AiDeadMinionCb@0x005DCDA0, 0x005F2C85 | [monsters/ai/machinery](../monsters/ai/machinery.md#reimplementation-notes) n3 |
 | Q477 | `PathDirCell`'s `& 1` is not a sign: it changes the cell only for an even non-zero minor term. | [C] | 0x00678C4C, run:2026-11-03-path-emu-1 | [path/search](../path/search.md#reimplementation-notes) n4 |
+| Q539 | `S2C 0x18`, `0x95` and `0x96` decode 8-bit `vx` and `vy` with `v > 0x80 ? v − 0x100 : v`, so `0x80` is `+128`, not two's-complement `−128`. | [I] | fn:sub_0045D9B0_CltPkt18LifeManaStam@0x0045D9B0, 0x0045DA2A, fn:sub_0045DB20_CltPkt95LifeMana@0x0045DB20, 0x0045DB7C, fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50, 0x0045DC82 | [net/messages](../net/messages.md#reimplementation-notes) n3 |
+| Q540 | `C2S 0x4F` (`InteractButton`) packs its 32-bit parameter in word-swapped order `((u32) u16(pkt+3) << 16) + (u32) u16(pkt+5)`, not as a little-endian `u32` at `+3`. | [I] | fn:sub_0054C7C0_Pkt4FButton@0x0054C7C0, 0x0054C7D6, 0x0054C7E9 | [net/messages](../net/messages.md#reimplementation-notes) n4 |
+| Q541 | `S2C 0x9B` (`MercDeadInfo`) writes `+3 u32 revive_cost` on the server while the client reads only the low `u16` at `+3`, truncating any revive cost above `65,535` mod `65,536`. | [I] | fn:sub_0053E0E0_SendMercDeadInfo9B@0x0053E0E0, fn:sub_0045EAC0_CltPkt9BMercDeadInfo@0x0045EAC0 | [net/messages](../net/messages.md#reimplementation-notes) n17 |
 
 ### 2. Rounding and float
 
@@ -227,6 +230,8 @@ flowchart LR
 | Q480 | AI row 125 uses the constant mode 5 and no sign test on `Skill1`. | [C] | 0x005E3799, 0x005E378C, run:2026-11-16-sweep2-s1ne-p2 | [monsters/ai/machinery](../monsters/ai/machinery.md#reimplementation-notes) n4 |
 | Q481 | Path type 15 reads the byte `+0x91`, not `ctx.limit`, and `lim` is 40 at least under a target unit. | [C] | 0x0067C348, run:2026-11-03-path-emu-3 | [path/search](../path/search.md#reimplementation-notes) n3 |
 | Q482 | The search's `cell(n)` takes `g` before the bound test, and the cells survive between passes, so a later pass can refuse a cell an earlier one wrote. | [C] | 0x0067A7EB, 0x0067A80D, run:2026-11-03-path-emu-2 | [path/search](../path/search.md#reimplementation-notes) n6 |
+| Q542 | `C2S 0x14` and `0x15` sign-extend `extra_len` in `SrvPacketGetSize` (wrapping negative totals through `(u16) outSize > 516` into `SrvPacketFrame`'s disconnect return `4`) and reject any `0xFF` byte in `message` (`rc = 2`, banning pre-1.10 `0xFF 0x63` chat color escapes). | [I] | fn:sub_0052BC20_SrvPacketGetSize@0x0052BC20, 0x0052BCC5, fn:sub_0052B100_SrvPacketFrame@0x0052B100, fn:sub_0054A290_SrvPkt14OverheadChat@0x0054A290, 0x0054A323, fn:sub_0054A5D0_Pkt15ChatMessage@0x0054A5D0 | [net/messages](../net/messages.md#reimplementation-notes) n5 |
+| Q543 | `SrvPacketFrame` admits `516`-byte C2S frames, whereas `SrvDrainMessages` pops queue-1 nodes into a `512`-byte stack buffer (`4`-byte `client_id` + `508` payload bytes) while passing the unclipped length, truncating bytes `508..515` of an overlong `0x15` or `0x66` packet. | [I] | fn:sub_0052B100_SrvPacketFrame@0x0052B100, 0x0052B15D, fn:sub_0052CFE0_SrvDrainMessages@0x0052CFE0, 0x0052D049, fn:sub_006BEAD0_NetQueuePop@0x006BEAD0 | [net/messages](../net/messages.md#reimplementation-notes) n6 |
 
 ### 5. Draw order and dead draws
 
@@ -516,6 +521,7 @@ flowchart LR
 | Q496 | The two copies of the grid mark a corpse differently: a server model takes the 3×3 at the death and keeps the record's pattern and mask; the plus at pattern 5 is the client's. | [C] | 0x005A65D9, 0x004B05E3, run:2026-11-04-path-2 | [drlg/collision](../drlg/collision.md#reimplementation-notes) n9 |
 | Q497 | The skill-tab bonus (stat 188) reaches a skill through its SkillDesc `SkillPage`, not through any Skills column. | [I] | 0x006441F5, 0x00644217, tbl:SkillDesc.txt:SkillPage | [skills/dispatch](../skills/dispatch.md#reimplementation-notes) n10 |
 | Q528 | An empty link slot is not a seam: `LevelBorderAdj` makes an adjacency node only for `Vis` ≠ 0 and `Warp` −1, and an empty slot also has `Warp` −1. | [C] | fn:sub_00677680_LevelBorderAdj@0x00677680, run:2026-10-15-drlg-outdoor | [drlg/outdoor](../drlg/outdoor.md#reimplementation-notes) n13 |
+| Q544 | `C2S 0x4C` (`TransmogrifyItem`) targets a type-`4` item (`UNIT_ITEM` or `0xFFFFFFFF` cancel) for dormant `Misc.txt:Transmogrify`, not an object or quest reward (Charsi, Larzuk, and Anya run through `C2S 0x38` action `0`). | [I] | fn:sub_0054C760_Pkt4CTransmogrifyItem@0x0054C760, 0x0054C782, 0x00563FE0, tbl:Misc.txt:Transmogrify, fn:NPC_MenuAction@0x00579D60 | [net/messages](../net/messages.md#reimplementation-notes) n9 |
 
 ### 7. Timing and frame edges
 
@@ -549,6 +555,7 @@ flowchart LR
 | Q504 | An event slot holds records of later multiples of 64: a walk passes over a record whose frame is not the current one and keeps it. | [C] | fn:sub_00541060_MonEventsRun@0x00541060, run:2026-10-30-frame-emu-2 | [sim/frame](../sim/frame.md#reimplementation-notes) n4 |
 | Q505 | So a record due at `F`, queued in frame `q`, is passed over `(F − q − 1) ÷ 64` times in the frames after `q`, and once more in frame `q` itself when `F ≡ q (mod 64)` and that frame's walk reaches it. | [I] | fn:sub_005416B0_EventQueueAt@0x005416B0, 0x005414EC, 0x00541589 | [sim/frame](../sim/frame.md#reimplementation-notes) n5 |
 | Q506 | The new-rooms flag is cleared after the walk, so a room created during its own act's walk waits; do not re-walk. | [C] | 0x0052D21D | [sim/frame](../sim/frame.md#reimplementation-notes) n6 |
+| Q545 | On client exit, `SrvLeaveGame` flushes `0x05` and `0x06` via `ClientFlushPackets` before mercenary cleanup queues `S2C 0x7A` (`SendSummonChange7A`), leaving `13` unflushed bytes in `client`'s batch buffer when `client` is freed (`1` unflushed `0x7A` packet in `run:2026-12-20-netmsg`). | [C] | fn:sub_0052E320_ClientFlushPackets@0x0052E320, 0x005304A6, 0x0057443D, fn:sub_0053CB30_SendSummonChange7A@0x0053CB30, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n15 |
 
 ### 8. Multiplayer edges
 
@@ -656,6 +663,16 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q527 | Events 4 and 8 never fire: keep stat 195's `domissileattack` registration inert; dispatching it on a missile attack adds casts the game does not make. | [I] | fn:UNIT_DispatchEvent@0x005C0C30, 0x0057D606 | [skills/dispatch](../skills/dispatch.md#reimplementation-notes) n9 |
 | Q530 | The trade's room test fills scratch grids in the non-player FIRST order, the moves place in the player's BEST order: a test that passes can be followed by a move that fails, and the snapshots then undo the side that already moved. | [C] | fn:sub_0063E370_TradeRoomTest@0x0063E370, fn:sub_005670E0_TradeMoveItems@0x005670E0, run:2026-11-10-trade | [items/trade](../items/trade.md#reimplementation-notes) n1 |
 | Q531 | The trade's FIRST room test can refuse an offer the BEST moves would place; keep the test, do not replace it with a trial of the real placement. | [I] | fn:sub_0063E370_TradeRoomTest@0x0063E370, 0x0063E3B4 | [items/trade](../items/trade.md#reimplementation-notes) n2 |
+| Q546 | `S2C 0x3E` (`UpdateItemStat`) frames `pkt[1]` bytes (`7..16`) yet always pushes `34` bytes to `ClientQueuePacket`, emitting `34 − pkt[1]` trailing 1-byte `0x00` no-op packets (`3` 7-byte `0x3E` calls + `81` trailing `0x00` packets in `run:2026-12-20-netmsg`). | [C] | fn:sub_0053D130_SendItemStat3E@0x0053D130, 0x0053D1F5, fn:sub_0052B920_CltPacketGetSize@0x0052B920, 0x0052B9FF, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n1 |
+| Q547 | `S2C 0x16` (`MultipleUnitCoords`) writes `u16(pkt+1) = 9 × count + 13`, embedding `9` trailing zero pad bytes inside every frame rather than `4 + 9 × count`. | [I] | fn:sub_0053E130_SendUnitsCoords16@0x0053E130, 0x0053E148, fn:sub_0052B920_CltPacketGetSize@0x0052B920, 0x0052B97D, fn:sub_0045D2E0_CltPkt16UnitsCoords@0x0045D2E0 | [net/messages](../net/messages.md#reimplementation-notes) n2 |
+| Q548 | `C2S 0x35` (`NpcRepair`) carries the repair-all flag in bit 31 (`0x80000000`) of `+13 u32 repair_flags`, contradicting community tables that mark `+13` unused. | [C] | fn:sub_0054BB60_Pkt35NpcRepair@0x0054BB60, fn:sub_00578050_NpcRepair@0x00578050, 0x005780EF, run:2026-10-17-economy, run:2026-10-19-economy2, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n7 |
+| Q549 | `C2S 0x35` (`NpcRepair`) reads `+9` as `u16 tab` (ignoring `+11..12`), not as a `bRepairOne` boolean. | [I] | fn:sub_0054BB60_Pkt35NpcRepair@0x0054BB60, 0x0054BB76, fn:sub_00578050_NpcRepair@0x00578050 | [net/messages](../net/messages.md#reimplementation-notes) n8 |
+| Q550 | `C2S 0x58` (`QuestLogSeen`) sets quest bit `12` ("seen in the log"), not bit `0` ("completed"), across `53` logged packets in `run:2026-10-17-quests` and `3` in `run:2026-12-20-netmsg`. | [C] | fn:sub_0054C9C0_Pkt58QuestSeen@0x0054C9C0, 0x0054C9EB, run:2026-10-17-quests, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n10 |
+| Q551 | In 1.14d, `C2S 0x64` and `S2C 0xAD` are disabled (`size == 0`), and `S2C 0x8F` (`Pong`) zeroes all `32` payload bytes (`53` all-zero pongs in `run:2026-12-20-netmsg`). | [C] | data:g_SrvPacketSizes@0x00730DC0, data:g_SrvPacketTable@0x006E0D18, data:g_CltPacketSizes@0x00730AE8, fn:sub_0053E020_SendPong8F@0x0053E020, 0x0053E026, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n11 |
+| Q552 | `S2C 0x1C` (`SetExpDword`) carries and sets the full `u32` experience (stat `13`) via `STATS_SetUnitStat`, whereas `0x1A` (`u8`) and `0x1B` (`u16`) add positive deltas. | [C] | fn:sub_0053BDD0_SendExpGain1A1C@0x0053BDD0, fn:sub_0045D780_CltPkt191FPlayerStat@0x0045D780, 0x0045D823, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n12 |
+| Q553 | Uncalled `S2C 0x40` (`ItemFlags`, superseded by `0x7D`) sets flags when `+9 u32 set_flag != 0` and clears when `0`, opposite to community `bRemove` tables. | [I] | fn:sub_0053D270_SendItemFlags40@0x0053D270, fn:sub_0045E240_CltPkt40ItemFlags@0x0045E240, fn:ITEMS_SetFlag@0x006280D0, 0x006280E6, fn:sub_0053D440_SendSetItemFlags7D@0x0053D440 | [net/messages](../net/messages.md#reimplementation-notes) n13 |
+| Q554 | `S2C 0x6B` (`NpcActionXY`) and `0x6C` (`NpcAttackTarget`) carry live target coordinates, GUIDs and attack modes across `+5..11`, not padding (`2` `0x6B` and `5` `0x6C` packets in `run:2026-12-20-netmsg`). | [C] | fn:sub_0053BB00_SendMonActionXY6B@0x0053BB00, 0x0053BB1A, fn:sub_0045CF40_CltPkt6BMonActionXY@0x0045CF40, fn:sub_0053BAA0_SendMonAttackUnit6C@0x0053BAA0, 0x0053BABD, fn:sub_0045CFB0_CltPkt6CMonAttackUnit@0x0045CFB0, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n14 |
+| Q555 | Unread wire padding slots on `S2C 0x21` (`+10..11`), `0x22` (`+2`, `+10`), `0x2A` (`+3..6`), and `0x7E` (`+1..4`) carry live uninitialized server stack bytes (`run:2026-12-20-netmsg`), and 9-byte `C2S 0x1A`/`0x1B`/`0x1D`/`0x1E` read only `u8` at `+5` (`+6..8` unread); decoders must ignore unread slots. | [C] | fn:sub_0053C4A0_SendUnitSkill21@0x0053C4A0, fn:sub_0053C520_SendItemSkillCount22@0x0053C520, fn:sub_0053D740_SendNpcTransact2A@0x0053D740, fn:sub_0053DB70_SendLogonCheck7E@0x0053DB70, fn:sub_0054AD90_Pkt1AEquip@0x0054AD90, run:2026-11-16-sweep2-s4e-emu, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n16 |
 
 ## Crash and hang paths
 
@@ -770,6 +787,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [monsters/spawn](../monsters/spawn.md#reimplementation-notes) | 13 | 13 | — | — | — | — | — |
 | [monsters/special](../monsters/special.md#reimplementation-notes) | 12 | 11 | n1 | — | — | — | — |
 | [monsters/stats](../monsters/stats.md#reimplementation-notes) | 11 | 11 | — | — | — | — | — |
+| [net/messages](../net/messages.md#reimplementation-notes) | 17 | 17 | — | — | — | — | — |
 | [objects/README](../objects/README.md#reimplementation-notes) | 16 | 16 | — | — | — | — | — |
 | [path/README](../path/README.md#reimplementation-notes) | 8 | 8 | — | — | — | — | — |
 | [path/search](../path/search.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
@@ -787,7 +805,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 522 | 490 | — | — | — | — | — |
+| **Total** | 539 | 507 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states

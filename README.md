@@ -136,7 +136,7 @@ each row.
 | [`monsters/ai/machinery`](docs/specs/monsters/ai/machinery.md) | target search, the command, the path request, following, the helpers' draws, and each of the 18 tier AIs as pseudocode | reviewed | 2026-12-19 |
 | [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-12-19 |
 | [`sim/frame`](docs/specs/sim/frame.md) | the server frame: the tick and its passes, the message drain, the ten walks over the unit events, the queue, the periodic timers, rooms in the frame, the draws per pass and the shared seeds, and what the frame windows test | reviewed | 2026-11-17 |
-| `net/messages` | every in-game client-to-server and server-to-client message: opcode, length, fields, handler or send condition, and the spec owning its effect ([plan 0061](docs/plans/0061-message-catalogue.md)) | not started | — |
+| [`net/messages`](docs/specs/net/messages.md) | every in-game client-to-server and server-to-client message: opcode, length, fields, handler or send condition, and the spec owning its effect ([overview](docs/specs/net/README.md), 2026-12-20) | reviewed | 2026-12-20 |
 
 **Game rules** ([ADR-0017](docs/adrs/0017-scope-quests-travel-economy.md), [ADR-0025](docs/adrs/0025-scope-item-use-inventory.md), [ADR-0033](docs/adrs/0033-scope-player-trade.md))
 
@@ -152,7 +152,7 @@ each row.
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (538 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-19 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (555 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-19 |
 
 ### Plans
@@ -272,7 +272,7 @@ and widget checks). The runtime harness also needs a rootful Xwayland display fo
 | `tools/hirelings.py`, `tools/player.py`, `tools/calc.py` | hirelings, new characters and level-ups, calc formulas |
 | `tools/chain.py` | seed-to-world model and end-to-end log checker (game seed → populated levels and drops) |
 | `tools/combat.py`, `tools/stats.py`, `tools/skills.py`, `tools/anim.py`, `tools/animdata.py`, `tools/path.py`, `tools/ai.py`, `tools/ai_model_check.py`, `tools/frame.py`, `tools/frame_corpus.py` | simulation models and per-event log checkers: combat formulas, stats and states, skills and missiles, animation and `animdata.d2`, path planners, monster AI, and server-frame windows |
-| `tools/quests.py`, `tools/economy.py`, `tools/item_inventory.py`, `tools/trade_check.py`, `tools/mp_check.py` | game-rules and multiplayer models and checkers: quests and travel, item economy, item use and inventory, player trade, and two-client branches |
+| `tools/quests.py`, `tools/economy.py`, `tools/item_inventory.py`, `tools/trade_check.py`, `tools/mp_check.py`, `tools/netmsg.py` | game-rules, multiplayer and message-layer models and checkers: quests and travel, item economy, item use and inventory, player trade, two-client branches, and in-game C2S/S2C packet framing and decoding |
 | `tools/quirks.py`, `tools/golden.py`, `tools/cleanroom.py` | quirks-index checker and listing, golden-trace generator and conformance checker, and clean-room sandbox builder ([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)) |
 | `tools/ghidra.sh` | headless Ghidra: build, symbol import/export, decompile, xrefs, searches, emulation |
 | `tools/d2run.py`, `tools/xdrive.py`, `tools/slots.py`, `tools/harness_runner.py`, `tools/ufwcheck.sh`, `tools/gdb/` | runtime harness ([ADR-0003](docs/adrs/0003-runtime-experiments.md), [ADR-0008](docs/adrs/0008-two-client-harness.md), [ADR-0011](docs/adrs/0011-harness-slots.md)): the game under wine and gdb on its own X display, one per slot, shared batch runner, and port-4000 firewall check |
