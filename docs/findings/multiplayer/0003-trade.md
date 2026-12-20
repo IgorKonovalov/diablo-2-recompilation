@@ -127,11 +127,11 @@ this finding as evidence now.
 | `0x0055FCC0` | `sub_0055FCC0_InvDetachWorn` | detaches worn items and active charms, then `InvUnlinkAll` (fn:sub_0055FCC0_InvDetachWorn@0x0055FCC0) | I |
 | `0x00557FD0` | `sub_00557FD0_ItemFreeNotify` | tells every player, then frees the unit (fn:sub_00557FD0_ItemFreeNotify@0x00557FD0) | I |
 | `0x00463720` | `sub_00463720_UnitTestFlags` | `Unit+0xC8 & EDX ≠ 0` (fn:sub_00463720_UnitTestFlags@0x00463720) | I |
-| `0x0053CAB0` | `sub_0053CAB0_SendTrade77` | packet `0x77`, 2 bytes, `DL` the code (fn:sub_0053CAB0_SendTrade77@0x0053CAB0) | I |
+| `0x0053CAB0` | `sub_0053CAB0_SendTrade77` | packet `0x77`, 2 bytes, `DL` the code (fn:sub_0053CAB0_SendTrade77@0x0053CAB0) | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x0053CAD0` | `sub_0053CAD0_SendTrade78` | packet `0x78`, 21 bytes: the partner's name and unit id (fn:sub_0053CAD0_SendTrade78@0x0053CAD0) | I |
 | `0x0053CBE0` | `sub_0053CBE0_SendGold79` | packet `0x79`, 6 bytes: which side, the amount (fn:sub_0053CBE0_SendGold79@0x0053CBE0) | I |
-| `0x0053B3D0` | `sub_0053B3D0_SendUnitPacket6` | a 6-byte packet, opcode in `DL`, a unit id (fn:sub_0053B3D0_SendUnitPacket6@0x0053B3D0) | I |
-| `0x0053C850` | `sub_0053C850_SendEvent5A` | packet `0x5A`, 40 bytes (fn:sub_0053C850_SendEvent5A@0x0053C850) | I |
+| `0x0053B3D0` | `sub_0053B3D0_SendUnitPacket6` | a 6-byte packet, opcode in `DL`, a unit id (fn:sub_0053B3D0_SendUnitPacket6@0x0053B3D0) | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
+| `0x0053C850` | `sub_0053C850_SendEvent5A` | packet `0x5A`, 40 bytes (fn:sub_0053C850_SendEvent5A@0x0053C850) | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x00621000` | `sub_00621000_UnitMarkChanged` | `Unit+0xC8` bits 0 (and 1 for a player) (fn:sub_00621000_UnitMarkChanged@0x00621000) | I |
 | `0x00628170` | `sub_00628170_ItemDataFlags14` | sets or clears bits of ItemData `+0x14` (fn:sub_00628170_ItemDataFlags14@0x00628170) | I |
 | `0x0063CC70` | `sub_0063CC70_InvQueueItemUpdate` | appends an item id to the inventory's update list (fn:sub_0063CC70_InvQueueItemUpdate@0x0063CC70) | I |

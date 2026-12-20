@@ -1,0 +1,272 @@
+{
+  "game": "expansion",
+  "class": "Sorceress",
+  "seed": 6102001,
+  "name": "NetMsgSor",
+  "progression": 15,
+  "difficulty": [
+    131,
+    131,
+    131
+  ],
+  "waypoints": {
+    "normal": "all",
+    "nightmare": "all",
+    "hell": "all"
+  },
+  "quests": "all",
+  "stats": {
+    "strength": 250,
+    "energy": 300,
+    "dexterity": 200,
+    "vitality": 400,
+    "statpts": 5,
+    "newskills": 2,
+    "hitpoints": 4000,
+    "maxhp": 4000,
+    "mana": 3000,
+    "maxmana": 3000,
+    "stamina": 1200,
+    "maxstamina": 1200,
+    "level": 80,
+    "experience": 742730244,
+    "gold": 250000,
+    "goldbank": 500000
+  },
+  "skills": {
+    "Charged Bolt": 5,
+    "Static Field": 5,
+    "Telekinesis": 5,
+    "Nova": 20,
+    "Lightning": 10,
+    "Chain Lightning": 10,
+    "Teleport": 5,
+    "Thunder Storm": 5,
+    "Energy Shield": 10,
+    "Lightning Mastery": 20,
+    "Warmth": 20,
+    "Fire Bolt": 5,
+    "Inferno": 5,
+    "Frozen Armor": 5
+  },
+  "mouse": {
+    "left": "Teleport",
+    "right": "Nova",
+    "swap_left": "Attack",
+    "swap_right": "Energy Shield"
+  },
+  "hotkeys": [
+    "Nova",
+    "Energy Shield",
+    "Thunder Storm",
+    "Frozen Armor",
+    "Static Field",
+    "Inferno",
+    "left:Teleport",
+    "left:Attack"
+  ],
+  "belt_fill": [
+    "hp3",
+    "mp3",
+    "rvs",
+    "rvl"
+  ],
+  "merc": {
+    "id": 24,
+    "seed": 610201,
+    "name": 3,
+    "exp": 40000000,
+    "dead": false,
+    "items": [
+      {
+        "code": "pik",
+        "equip": "rarm"
+      },
+      {
+        "code": "brs",
+        "equip": "tors"
+      },
+      {
+        "code": "hlm",
+        "equip": "head"
+      }
+    ]
+  },
+  "items": [
+    {
+      "unique": "Eschuta's temper",
+      "equip": "rarm"
+    },
+    {
+      "unique": "Lidless Wall",
+      "equip": "larm"
+    },
+    {
+      "code": "crs",
+      "equip": "rarm2"
+    },
+    {
+      "code": "buc",
+      "equip": "larm2"
+    },
+    {
+      "unique": "Rockstopper",
+      "equip": "head",
+      "roll": "max"
+    },
+    {
+      "unique": "Skin of the Vipermagi",
+      "equip": "tors"
+    },
+    {
+      "unique": "Chance Guards",
+      "equip": "glov",
+      "roll": "max"
+    },
+    {
+      "unique": "Goldwrap",
+      "equip": "belt",
+      "roll": "max"
+    },
+    {
+      "unique": "Wartraveler",
+      "equip": "feet",
+      "roll": "max"
+    },
+    {
+      "unique": "Mara's Kaleidoscope",
+      "equip": "neck"
+    },
+    {
+      "unique": "Raven Frost",
+      "equip": "rrin",
+      "roll": "max"
+    },
+    {
+      "unique": "Manald Heal",
+      "equip": "lrin",
+      "roll": "max"
+    },
+    {
+      "code": "box",
+      "store": "inventory",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "code": "tbk",
+      "quantity": 10,
+      "store": "inventory",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "code": "ibk",
+      "quantity": 10,
+      "store": "inventory",
+      "x": 1,
+      "y": 2
+    },
+    {
+      "code": "tsc",
+      "store": "inventory",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "code": "isc",
+      "store": "inventory",
+      "x": 2,
+      "y": 1
+    },
+    {
+      "code": "gcv",
+      "store": "inventory",
+      "x": 2,
+      "y": 2
+    },
+    {
+      "code": "gcg",
+      "store": "inventory",
+      "x": 2,
+      "y": 3
+    },
+    {
+      "code": "hp1",
+      "store": "inventory",
+      "x": 3,
+      "y": 0
+    },
+    {
+      "code": "mp1",
+      "store": "inventory",
+      "x": 3,
+      "y": 1
+    },
+    {
+      "code": "rin",
+      "suffix": 112,
+      "store": "inventory",
+      "x": 3,
+      "y": 2
+    },
+    {
+      "code": "amu",
+      "suffix": 16,
+      "store": "inventory",
+      "x": 3,
+      "y": 3
+    },
+    {
+      "code": "cap",
+      "sockets": 2,
+      "store": "inventory",
+      "x": 4,
+      "y": 0
+    },
+    {
+      "code": "rvs",
+      "store": "inventory",
+      "x": 4,
+      "y": 2
+    },
+    {
+      "code": "hp2",
+      "store": "inventory",
+      "x": 4,
+      "y": 3
+    },
+    {
+      "code": "key",
+      "quantity": 4,
+      "store": "inventory",
+      "x": 5,
+      "y": 2
+    },
+    {
+      "code": "key",
+      "quantity": 4,
+      "store": "inventory",
+      "x": 5,
+      "y": 3
+    },
+    {
+      "code": "gcy",
+      "store": "cube",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "code": "gcy",
+      "store": "cube",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "code": "gcy",
+      "store": "cube",
+      "x": 2,
+      "y": 0
+    }
+  ]
+}

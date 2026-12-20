@@ -211,8 +211,8 @@ No struct in `re/types/` exists yet.
 | `0x0053AC70` | `sub_0053AC70_ActCreate` | creates act `EBX` with seed `game+0x7C`, stores it at `game+0xBC+4*act` | I |
 | `0x006194A0` | `DUNGEON_ActCreate` | 0x60-byte act object, calls `DRLG_ActCreate`; seed at `+0x0C`, arg 3 at `+0x50`; room list `+0x10`, new-rooms flag `+0x54` | I |
 | `0x0044E100` | `sub_0044E100_ClientActLoad` | client side: creates the client act from the server's map seed, stores it in `0x007A0634` | C |
-| `0x0045C8E0` | `sub_0045C8E0_PktLoadAct` | handler 3 of the client message table: `(act u8 +1, seed u32 +2, u16 +6, u32 +8)` → `0x0044E100` | I |
-| `0x007114D0` | `g_ClientPktHandlers` | client message-handler table, `{handler, size, 0}` 12-byte records | I |
+| `0x0045C8E0` | `sub_0045C8E0_PktLoadAct` | handler 3 of the client message table: `(act u8 +1, seed u32 +2, u16 +6, u32 +8)` → `0x0044E100` | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
+| `0x007114D0` | `g_ClientPktHandlers` | client message-handler table, `{handler, size, 0}` 12-byte records | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x00642DA0` | `DRLG_ActCreate` | 0x48C-byte DRLG act, act seed and act-specific draws | C |
 | `0x00642AE0` | `DRLG_LevelCreate` | 0x230-byte level, seed `+0x1C4`, generator dispatch | C |
 | `0x0066B3E0` | `DRLG_RoomCreate` | 0xEC-byte DRLG room, seed `+0x14` | C |

@@ -133,8 +133,8 @@ The core functions are below. The per-quest functions (about 530) are named in `
 | `0x00543D10` / `0x00543D50` | `QUESTS_RaiseNpcTalk` / `QUESTS_RaiseNpcTalkEnd` | e0 / e2 | I |
 | `0x00543D80` / `0x00543DB0` | `QUESTS_RaiseItemPlaced` / `QUESTS_RaiseItemDropped` | e4 / e5 | I |
 | `0x005443B0` | `QUESTS_RaiseNpcMessage` | e11 | I |
-| `0x0054BA90` | `sub_0054BA90_Pkt31NpcMessage` | packet `0x31` (9 bytes) | I |
-| `0x0054C9C0` | `sub_0054C9C0_Pkt58QuestSeen` | packet `0x58`: bit 12 of a word < 42 | I |
+| `0x0054BA90` | `sub_0054BA90_Pkt31NpcMessage` | packet `0x31` (9 bytes) | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
+| `0x0054C9C0` | `sub_0054C9C0_Pkt58QuestSeen` | packet `0x58`: bit 12 of a word < 42 | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
 | `0x00545780` | `QUESTS_RedispatchNpcTalk` | e0 again, then the game record is sent | I |
 | `0x00544720` | `sub_00544720_GameQuestSet` | sets (word EDX, pushed bit) on the game record (`QuestControl +0x0C`); 40 call sites | C (§ 19: 518 logged writes, each on the `QI1` game record) |
 | `0x00543E10` / `0x00543F10` | `QUESTS_TimersRun` / `QUESTS_TimerAdd` | quest timers (§ 5) | C (§ 17; the cadence and caller [§ 18](#18-plan-0066-batch-s3a-the-kept-quest-logs-re-checked-2026-11-15-lanen66g)) |

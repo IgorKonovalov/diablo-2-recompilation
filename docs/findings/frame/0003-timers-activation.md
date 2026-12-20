@@ -144,7 +144,7 @@ run:2026-11-04-lock-scan)
 |---|---|---|---|
 | `0x0052D310` | `sub_0052D310_ExpirySweepTick` | every frame: when `frame % 1500 = 0`, for acts 0..4 the item free and the record expiry (§ 1.4) | I |
 | `0x00534AD0` | `sub_00534AD0_PlrPlaceEventsInit` | a placed player's mode command, kind 3 at frame + 1 and kind 11 at frame + 250 | I |
-| `0x0053CDF0` | `sub_0053CDF0_ClientSendPartyUnit` | packet 0x7F (life, guid, level) to a client and, for a player farther than 50, 0x90 (position) | I |
+| `0x0053CDF0` | `sub_0053CDF0_ClientSendPartyUnit` | packet 0x7F (life, guid, level) to a client and, for a player farther than 50, 0x90 (position) | C (0x7F arm [net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg; 0x90 arm I) |
 | `0x00542AC0` | `sub_00542AC0_ActInactiveItemRecsExpire` | an act's inactive-record lists (`Game+0xD8 + 4a`): free item records with `0 < expiry < frame` | I |
 | `0x005406A0` | `sub_005406A0_PlrPartyStatusSend` | player kind 11, first call: the party's other members get 0x7F/0x90 | I |
 | `0x0054A290` | `sub_0054A290_SrvPkt14OverheadChat` | packet 0x14: the unit's chat record replaced, kind 6 at `max(frame + 1, end)` | I |

@@ -282,7 +282,7 @@ Both read as in § 3 and § 6, so nothing is corrected and the tags stay `[I]`.
 | `0x0054E2A0` | `sub_0054E2A0_PresetFallenVariant` | `fallen1`/`fallenshaman1` → act-1 variant by level id | I |
 | `0x0063EC70` | `sub_0063EC70_LevelClassVariant` | the level's version of a base class (its `mon` list, else `NextInClass` by `Level`) | C (H4a and lane/rbd: 453 → 458 in level 124, logged and chained) |
 | `0x0054E090` | `sub_0054E090_PresetGroupSpawn` | normal-difficulty MonPlace `0x18`/`0x1A`: a group in the preset's box | I |
-| `0x0053E2E0` | `sub_0053E2E0_MonUnitPacketBuild` | server → client monster record: flags, superunique id, mods, name seed | I |
+| `0x0053E2E0` | `sub_0053E2E0_MonUnitPacketBuild` | server → client monster record: flags, superunique id, mods, name seed | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x004AD020` | `sub_004AD020_ClientMonModsApply` | client: handlers of mods 1–4 and of the list from `0x00724D78` | I |
 | `0x004AC870` | `sub_004AC870_ClientMonNameBuild` | client handler of mods 1, 12, 16, 36–39: the display name | C |
 | `0x004AE320` | `sub_004AE320_ClientMonIsChampion` | flag `0x04` test | I |

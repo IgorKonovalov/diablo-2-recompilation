@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 import struct
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -481,6 +482,119 @@ class TestNetMsgS2C(unittest.TestCase):
             netmsg.decode_s2c(b"\x9c\x00\x05\x00\x00")
         with self.assertRaises(netmsg.PacketError):
             netmsg.s2c_packet_length(struct.pack("<BHB", 0x16, 0x0205, 1) + b"\x00" * 20)
+
+
+class TestNetMsgCheckLog(unittest.TestCase):
+    def test_byte_accounting_covers_every_fixed_and_variable_opcode(self) -> None:
+        # Every fixed-size C2S opcode (size_rule > 0) has 0 unaccounted offsets
+        for op, spec in netmsg.C2S_OPCODES.items():
+            if spec.size_rule > 0:
+                pkt = netmsg.decode_c2s(bytes([op]) + b"\x00" * (spec.size_rule - 1))
+                acct = netmsg.packet_byte_accounting(pkt)
+                self.assertEqual(acct["unaccounted_offsets"], (), f"C2S 0x{op:02X}")
+                self.assertEqual(
+                    len(acct["read_offsets"]) + len(acct["unread_offsets"]),
+                    spec.size_rule,
+                )
+        # Variable C2S opcodes (0x14, 0x15, 0x66)
+        pkt15 = netmsg.decode_c2s(b"\x15\x01\x00hello\x00Akara\x00\x02XY")
+        acct15 = netmsg.packet_byte_accounting(pkt15)
+        self.assertEqual(acct15["unaccounted_offsets"], ())
+        self.assertIn(1, acct15["unread_offsets"])  # +1 unused_1
+
+        pkt1a = netmsg.decode_c2s(struct.pack("<BIB3s", 0x1A, 42, 4, b"\xaa\xbb\xcc"))
+        acct1a = netmsg.packet_byte_accounting(pkt1a)
+        self.assertEqual(acct1a["unaccounted_offsets"], ())
+        self.assertEqual(acct1a["unread_offsets"], (6, 7, 8))
+
+        pkt66 = netmsg.decode_c2s(struct.pack("<BH", 0x66, 3) + b"abc")
+        acct66 = netmsg.packet_byte_accounting(pkt66)
+        self.assertEqual(acct66["unaccounted_offsets"], ())
+
+        # Every fixed-size S2C opcode (size_rule > 0) has 0 unaccounted offsets
+        for op, sspec in netmsg.S2C_OPCODES.items():
+            if sspec.size_rule > 0:
+                pkt = netmsg.decode_s2c(bytes([op]) + b"\x00" * (sspec.size_rule - 1))
+                acct = netmsg.packet_byte_accounting(pkt)
+                self.assertEqual(acct["unaccounted_offsets"], (), f"S2C 0x{op:02X}")
+                self.assertEqual(
+                    len(acct["read_offsets"]) + len(acct["unread_offsets"]),
+                    sspec.size_rule,
+                )
+        # Variable S2C opcodes (0x16, 0x26, 0x3E, 0x5B, 0x94, 0x9C, 0x9D, 0xA8, 0xAA, 0xAC)
+        raw16 = struct.pack("<BHBBIHH", 0x16, 22, 1, 0, 101, 5000, 5010) + (b"\x00" * 9)
+        acct16 = netmsg.packet_byte_accounting(netmsg.decode_s2c(raw16))
+        self.assertEqual(acct16["unaccounted_offsets"], ())
+        self.assertEqual(len(acct16["unread_offsets"]), 9)
+
+        raw26 = struct.pack("<BBBBIBB", 0x26, 1, 0, 0, 77, 4, 0) + b"Cain\x00Hi\x00"
+        self.assertEqual(
+            netmsg.packet_byte_accounting(netmsg.decode_s2c(raw26))["unaccounted_offsets"], ()
+        )
+
+    def test_check_capture_logs_valid_and_34byte_0x3e_stream(self) -> None:
+        raw_c2s_03 = struct.pack("<BHH", 0x03, 5100, 5040)
+        raw_c2s_1a = struct.pack("<BIB3s", 0x1A, 77, 4, b"\x00\x00\x00")
+        raw_s2c_03 = struct.pack("<BBIHI", 0x03, 3, 0x12345678, 103, 0x87654321)
+        raw_s2c_67 = struct.pack("<BIBHHBBBhB", 0x67, 1001, 0x17, 5100, 5040, 1, 2, 0, 0, 0)
+        bs_3e = _pack_lsb_bits(
+            [(1, 1), (0, 1), (0x1234, 16), (1, 1), (70, 9), (0, 1), (19, 8), (0, 1), (0, 8)],
+            6,
+        )
+        pkt3e_8 = bytes([0x3E, 8]) + bs_3e
+        queued_34 = pkt3e_8 + (b"\x00" * 26)
+        batch_bytes = raw_s2c_03 + raw_s2c_67 + queued_34
+
+        lines = [
+            "# d2run seed=6101",
+            "RDY",
+            f"CSZ 1 5 5 5 {raw_c2s_03.hex()}",
+            f"C2S 1 5 {raw_c2s_03.hex()} f=10 ret=0x0053f45e plr=0x04001000",
+            "C2SR 1 0x03 rc=0 f=10",
+            f"CSZ 2 9 9 9 {raw_c2s_1a.hex()}",
+            f"C2S 2 9 {raw_c2s_1a.hex()} f=12 ret=0x0053f45e plr=0x04001000",
+            "C2SR 2 0x1a rc=0 f=12",
+            f"S2C 1 12 {raw_s2c_03.hex()} f=10 cli=0x05000000 ret=0x0053b3b5 caller=0x0053ac27",
+            f"S2C 2 16 {raw_s2c_67.hex()} f=11 cli=0x05000000 ret=0x0053b770 caller=0x005a1000",
+            f"S2C 3 34 {queued_34.hex()} f=12 cli=0x05000000 ret=0x0053d205 caller=0x0055f000",
+            f"CLF 1 {len(batch_bytes)} {batch_bytes.hex()} ns_ret=0x0052e3ba",
+            f"CPD 1 12 1 12 {raw_s2c_03.hex()}",
+            f"CPD 2 16 1 16 {raw_s2c_67.hex()}",
+            f"CPD 3 8 1 8 {pkt3e_8.hex()}",
+            *(f"CPD {4 + i} 1 1 1 00" for i in range(26)),
+            f"CDU 1 16 {raw_s2c_67.hex()} f2=0x0045cde0 ut=1 uid=1001 stride=26",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            lp = Path(td) / "test.log"
+            lp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            rep = netmsg.check_capture_logs([lp], symbols_csv_path=ROOT / "re" / "symbols.csv")
+            self.assertTrue(rep["ok"], rep["errors"])
+            t = rep["totals"]
+            self.assertEqual(t["c2s_packets"], 2)
+            self.assertEqual(t["c2s_bytes"], 14)
+            self.assertEqual(t["c2s_declared_unread_pad_bytes"], 3)
+            self.assertEqual(t["c2s_unaccounted_bytes"], 0)
+            self.assertEqual(t["s2c_queue_calls"], 3)
+            self.assertEqual(t["s2c_framed_packets"], 2 + 1 + 26)
+            self.assertEqual(t["s2c_bytes"], 12 + 16 + 34)
+            self.assertEqual(t["s2c_0x3e_calls_34b"], 1)
+            self.assertEqual(t["s2c_0x3e_trailing_0x00_packets"], 26)
+            self.assertEqual(t["decode_errors"], 0)
+            txt = netmsg.format_check_log_report(rep)
+            self.assertIn("RESULT OK", txt)
+            self.assertIn("sub_0053D130_SendItemStat3E", txt)
+
+    def test_check_capture_logs_rejects_trailing_bytes_and_errors(self) -> None:
+        bad_lines = [
+            "C2S 1 6 03ec13b01399 f=10 ret=0x0053f45e",  # 0x03 is 5B, logged_len 6B -> unconsumed byte!
+            "LOGERR netmsg RuntimeError('boom')",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            lp = Path(td) / "bad.log"
+            lp.write_text("\n".join(bad_lines) + "\n", encoding="utf-8")
+            rep = netmsg.check_capture_logs([lp])
+            self.assertFalse(rep["ok"])
+            self.assertEqual(len(rep["errors"]), 2)
 
 
 if __name__ == "__main__":

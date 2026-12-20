@@ -153,7 +153,8 @@ code windows R1–R7; `p45b-rows.txt` `cbf9c64a…`, the stock-row values compar
 
 | Address | Name | Role | Tag |
 |---|---|---|---|
-| `0x00549D00`…`0x0054A200` | `sub_00549D00_Pkt05LeftSkillXY` … `sub_0054A200_Pkt11RightSkillUnitAlt2` | client packets 0x05–0x11 (table below) | I |
+| `0x00549D00`, `0x00549E00`, `0x00549FC0`, `0x0054A140` | `sub_00549D00_Pkt05LeftSkillXY`, `sub_00549E00_Pkt07LeftSkillUnitNoWalk`, `sub_00549FC0_Pkt0CRightSkillXY`, `sub_0054A140_Pkt0FRightSkillXYAlt` | client packets `0x05`, `0x07`, `0x0C`, `0x0F` (table below) | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
+| `0x00549D80`, `0x00549E80`…`0x00549FA0`, `0x0054A040`…`0x0054A0C0`, `0x0054A1A0`…`0x0054A200` | `sub_00549D80_Pkt06LeftSkillUnit`, `sub_00549E80_Pkt08LeftSkillXYAlt` … `sub_00549FA0_Pkt0BSkillNoop`, `sub_0054A040_Pkt0DRightSkillUnit`, `sub_0054A0C0_Pkt0ERightSkillUnitNoWalk`, `sub_0054A1A0_Pkt10RightSkillUnitAlt`, `sub_0054A200_Pkt11RightSkillUnitAlt2` | client packets `0x06`, `0x08`–`0x0B`, `0x0D`–`0x0E`, `0x10`–`0x11` (table below) | I |
 | `0x005496F0` | `sub_005496F0_PktReadXY` | reads the 5-byte location form, validates the point | I |
 | `0x00549830` | `sub_00549830_PktReadUnit` | reads the 9-byte unit form (type ≤ 5, guid), validates the unit | I |
 | `0x00549AD0` | `PLRMSG_SkillAtXY` | request at a location: `CanUse`, mode command | I |

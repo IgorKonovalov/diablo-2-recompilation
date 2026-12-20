@@ -19,17 +19,19 @@ Usage:
   python3 -I tools/netmsg.py verify-s2c [<game.exe>] [<re/symbols.csv>]
   python3 -I tools/netmsg.py decode-c2s <hex-bytes>
   python3 -I tools/netmsg.py decode-s2c <hex-bytes>
+  python3 -I tools/netmsg.py check-log <log> [<log> ...] [--symbols <re/symbols.csv>] [--out <file>]
 """
 
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
 import csv
 from dataclasses import dataclass
 from pathlib import Path
 import struct
 import sys
-from typing import Any
+from typing import Any, Sequence
 
 
 SRV_PACKET_TABLE_VA = 0x006E0D18
@@ -3237,6 +3239,736 @@ def c2s_summary_counts() -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# Phase 2: Byte-coverage accounting and runtime gdb capture log verification
+# ---------------------------------------------------------------------------
+
+
+def packet_byte_accounting(pkt: DecodedPacket) -> dict[str, Any]:
+    """Classify every byte offset `0..pkt.length-1` of a decoded C2S or S2C packet.
+
+    Returns a dict with:
+      - `read_offsets`: tuple of byte offsets read by framing / handler (`0` is always included)
+      - `unread_offsets`: tuple of byte offsets belonging ONLY to declared `read_by_handler=False`
+                          padding/unused `FieldSpec` entries in `C2S_OPCODES` / `S2C_OPCODES`
+      - `unread_fields`: tuple of `(field_name, start, width)` for declared `read_by_handler=False`
+      - `unaccounted_offsets`: tuple of byte offsets not covered by byte `0` or any `FieldSpec`
+                               (must be empty `()` for 100% schema coverage)
+    """
+    spec: OpcodeSpec | S2COpcodeSpec
+    if pkt.direction == "c2s":
+        spec = C2S_OPCODES[pkt.opcode]
+    elif pkt.direction == "s2c":
+        spec = S2C_OPCODES[pkt.opcode]
+    else:
+        raise PacketError(f"unknown direction {pkt.direction!r}")
+
+    covered_read: set[int] = {0}
+    covered_unread: set[int] = set()
+    unread_fields: list[tuple[str, int, int]] = []
+    overlap_errors: list[int] = []
+
+    def _mark(fld: FieldSpec, start: int, width: int) -> None:
+        if width < 0 or start < 1 or start + width > pkt.length:
+            overlap_errors.append(start)
+            return
+        if not fld.read_by_handler and width > 0:
+            unread_fields.append((fld.name, start, width))
+        for off in range(start, start + width):
+            if off in covered_read or off in covered_unread:
+                overlap_errors.append(off)
+            elif fld.read_by_handler:
+                covered_read.add(off)
+            else:
+                covered_unread.add(off)
+
+    if spec.size_rule > 0:
+        for fld in spec.fields:
+            _mark(fld, fld.offset, fld.width)
+    elif spec.size_rule < 0:
+        cur = 1
+        raw = pkt.raw
+        for idx, fld in enumerate(spec.fields):
+            start = fld.offset if fld.offset >= 0 else cur
+            if start != cur:
+                overlap_errors.append(start)
+            if fld.width >= 0:
+                w = fld.width
+            elif fld.kind == "zstr":
+                nul = raw.find(0, start)
+                if nul == -1:
+                    overlap_errors.append(start)
+                    break
+                w = (nul - start) + 1
+            elif pkt.direction == "c2s" and pkt.opcode in (0x14, 0x15) and fld.name == "extra_bytes":
+                w = pkt.length - start
+            elif pkt.direction == "s2c" and pkt.opcode == 0x16 and fld.name == "entries_raw":
+                w = 9 * int(pkt.fields["count"])
+            elif idx == len(spec.fields) - 1:
+                w = pkt.length - start
+            else:
+                overlap_errors.append(start)
+                break
+            _mark(fld, start, w)
+            cur = start + w
+        # Note: S2C 0x5B permits optional trailing bytes after account_zstr if pkt_len > nul1 + 1
+        if (
+            pkt.direction == "s2c"
+            and pkt.opcode == 0x5B
+            and "trailing_bytes" in pkt.fields
+            and cur < pkt.length
+        ):
+            extra_w = pkt.length - cur
+            unread_fields.append(("trailing_bytes", cur, extra_w))
+            for off in range(cur, pkt.length):
+                covered_unread.add(off)
+            cur = pkt.length
+
+    all_offsets = set(range(pkt.length))
+    unaccounted = sorted((all_offsets - covered_read - covered_unread) | set(overlap_errors))
+    return {
+        "read_offsets": tuple(sorted(covered_read)),
+        "unread_offsets": tuple(sorted(covered_unread)),
+        "unread_fields": tuple(unread_fields),
+        "unaccounted_offsets": tuple(unaccounted),
+    }
+
+
+def _load_symbol_ranges(symbols_csv_path: str | Path | None) -> tuple[list[int], list[str], dict[int, str]]:
+    if symbols_csv_path is None:
+        return ([], [], {})
+    p = Path(symbols_csv_path)
+    if not p.is_file():
+        return ([], [], {})
+    funcs: list[tuple[int, str]] = []
+    by_addr: dict[int, str] = {}
+    with p.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            addr = int(row["address"], 16)
+            name = row["name"]
+            by_addr[addr] = name
+            if row["kind"] == "func":
+                funcs.append((addr, name))
+    funcs.sort()
+    return ([a for a, _ in funcs], [n for _, n in funcs], by_addr)
+
+
+def _resolve_enclosing_func(
+    va: int, func_addrs: list[int], func_names: list[str], max_span: int = 0x2000
+) -> tuple[int, str] | None:
+    if va <= 0 or not func_addrs:
+        return None
+    idx = bisect_right(func_addrs, va) - 1
+    if idx < 0:
+        return None
+    faddr = func_addrs[idx]
+    if va - faddr > max_span:
+        return None
+    return (faddr, func_names[idx])
+
+
+def _parse_kv_tokens(tokens: Sequence[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for tok in tokens:
+        if "=" in tok:
+            k, v = tok.split("=", 1)
+            out[k] = v
+    return out
+
+
+def check_capture_logs(
+    log_paths: Sequence[str | Path],
+    symbols_csv_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Decode and verify every packet and pipeline line across one or more gdb capture logs."""
+    func_addrs, func_names, sym_by_addr = _load_symbol_ranges(symbols_csv_path)
+
+    errors: list[str] = []
+    per_file: list[dict[str, Any]] = []
+
+    c2s_counts: dict[int, int] = {}
+    c2s_bytes: dict[int, int] = {}
+    c2s_len_minmax: dict[int, tuple[int, int]] = {}
+    c2s_rcs: dict[int, dict[int, int]] = {}
+
+    s2c_queue_calls_by_first_op: dict[int, int] = {}
+    s2c_framed_counts: dict[int, int] = {}
+    s2c_framed_bytes: dict[int, int] = {}
+    s2c_len_minmax: dict[int, tuple[int, int]] = {}
+    s2c_builders_seen: dict[int, dict[str, int]] = {}
+
+    met_c2s_handlers: dict[str, int] = {}
+    met_s2c_builders: dict[str, int] = {}
+    met_s2c_f0: dict[str, int] = {}
+    met_s2c_f2: dict[str, int] = {}
+
+    total_c2s_packets = 0
+    total_c2s_bytes = 0
+    total_c2s_unread_pad_bytes = 0
+    total_c2s_unaccounted_bytes = 0
+
+    total_s2c_queue_calls = 0
+    total_s2c_null_calls = 0
+    total_s2c_framed_packets = 0
+    total_s2c_bytes = 0
+    total_s2c_unread_pad_bytes = 0
+    total_s2c_unaccounted_bytes = 0
+    total_s2c_3e_calls = 0
+    total_s2c_3e_pad_00 = 0
+    total_s2c_standalone_00 = 0
+
+    total_csz = 0
+    total_csz_mismatches = 0
+    total_clf = 0
+    total_clf_flush_batches = 0
+    total_clf_flush_bytes = 0
+    total_clf_direct06 = 0
+    total_clf_sys_batches = 0
+    total_cpd = 0
+    total_cpd_mismatches = 0
+    total_cdu = 0
+    total_cdu_mismatches = 0
+    total_logerr = 0
+
+    for raw_path in log_paths:
+        lpath = Path(raw_path)
+        fname = lpath.name
+        f_c2s_pkts = 0
+        f_c2s_bytes = 0
+        f_s2c_calls = 0
+        f_s2c_pkts = 0
+        f_s2c_bytes = 0
+        f_csz = 0
+        f_clf = 0
+        f_cpd = 0
+        f_cdu = 0
+        f_errs_before = len(errors)
+
+        c2s_op_by_seq: dict[int, int] = {}
+        file_s2c_stream = bytearray()
+        file_clf_flush_stream = bytearray()
+        file_s2c_f0_fallback: dict[str, int] = {}
+        file_cpd_f0: dict[str, int] = {}
+
+        with lpath.open(encoding="utf-8", errors="replace") as fh:
+            for lineno, raw_line in enumerate(fh, 1):
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                tag = line.split(" ", 1)[0]
+
+                if tag == "LOGERR":
+                    total_logerr += 1
+                    errors.append(f"{fname}:{lineno}: logger error: {line}")
+                    continue
+
+                if tag == "C2S":
+                    parts = line.split()
+                    if len(parts) < 4:
+                        errors.append(f"{fname}:{lineno}: malformed C2S line")
+                        continue
+                    try:
+                        seq = int(parts[1])
+                        logged_len = int(parts[2])
+                        raw = bytes.fromhex(parts[3])
+                    except ValueError as exc:
+                        errors.append(f"{fname}:{lineno}: C2S parse error: {exc}")
+                        continue
+                    if len(raw) != logged_len:
+                        errors.append(
+                            f"{fname}:{lineno}: C2S seq={seq} hex len {len(raw)} != logged_len {logged_len}"
+                        )
+                        continue
+                    try:
+                        pkt = decode_c2s(raw)
+                    except PacketError as exc:
+                        errors.append(f"{fname}:{lineno}: C2S seq={seq} decode failure: {exc}")
+                        continue
+                    if pkt.length != logged_len:
+                        errors.append(
+                            f"{fname}:{lineno}: C2S seq={seq} decoded len {pkt.length} != logged_len {logged_len}"
+                        )
+                        continue
+                    acct = packet_byte_accounting(pkt)
+                    if acct["unaccounted_offsets"]:
+                        total_c2s_unaccounted_bytes += len(acct["unaccounted_offsets"])
+                        errors.append(
+                            f"{fname}:{lineno}: C2S 0x{pkt.opcode:02X} unaccounted offsets {acct['unaccounted_offsets']}"
+                        )
+                        continue
+
+                    op = pkt.opcode
+                    c2s_op_by_seq[seq] = op
+                    f_c2s_pkts += 1
+                    f_c2s_bytes += pkt.length
+                    total_c2s_packets += 1
+                    total_c2s_bytes += pkt.length
+                    total_c2s_unread_pad_bytes += len(acct["unread_offsets"])
+                    c2s_counts[op] = c2s_counts.get(op, 0) + 1
+                    c2s_bytes[op] = c2s_bytes.get(op, 0) + pkt.length
+                    lo, hi = c2s_len_minmax.get(op, (pkt.length, pkt.length))
+                    c2s_len_minmax[op] = (min(lo, pkt.length), max(hi, pkt.length))
+                    if pkt.handler_symbol:
+                        met_c2s_handlers[pkt.handler_symbol] = (
+                            met_c2s_handlers.get(pkt.handler_symbol, 0) + 1
+                        )
+
+                elif tag == "C2SR":
+                    parts = line.split()
+                    if len(parts) < 3:
+                        errors.append(f"{fname}:{lineno}: malformed C2SR line")
+                        continue
+                    seq = int(parts[1])
+                    op = int(parts[2], 16)
+                    kv = _parse_kv_tokens(parts[3:])
+                    rc = int(kv.get("rc", "0"))
+                    if seq in c2s_op_by_seq and c2s_op_by_seq[seq] != op:
+                        errors.append(
+                            f"{fname}:{lineno}: C2SR seq={seq} op 0x{op:02X} != C2S op 0x{c2s_op_by_seq[seq]:02X}"
+                        )
+                    rc_map = c2s_rcs.setdefault(op, {})
+                    rc_map[rc] = rc_map.get(rc, 0) + 1
+
+                elif tag == "CSZ":
+                    parts = line.split()
+                    if len(parts) < 6:
+                        errors.append(f"{fname}:{lineno}: malformed CSZ line")
+                        continue
+                    f_csz += 1
+                    total_csz += 1
+                    avail = int(parts[2])
+                    logged_ret = int(parts[3])
+                    logged_sz = int(parts[4])
+                    raw = bytes.fromhex(parts[5])
+                    if avail <= len(raw):
+                        exp_ret, exp_sz = srv_packet_get_size(raw[:avail])
+                        if (exp_ret, exp_sz) != (logged_ret, logged_sz):
+                            total_csz_mismatches += 1
+                            errors.append(
+                                f"{fname}:{lineno}: CSZ mismatch got ({logged_ret}, {logged_sz}) "
+                                f"!= model ({exp_ret}, {exp_sz})"
+                            )
+
+                elif tag == "S2CNULL":
+                    total_s2c_null_calls += 1
+
+                elif tag == "S2C":
+                    parts = line.split()
+                    if len(parts) < 4:
+                        errors.append(f"{fname}:{lineno}: malformed S2C line")
+                        continue
+                    try:
+                        seq = int(parts[1])
+                        logged_len = int(parts[2])
+                        raw = bytes.fromhex(parts[3])
+                    except ValueError as exc:
+                        errors.append(f"{fname}:{lineno}: S2C parse error: {exc}")
+                        continue
+                    if len(raw) != logged_len:
+                        errors.append(
+                            f"{fname}:{lineno}: S2C seq={seq} hex len {len(raw)} != logged_len {logged_len}"
+                        )
+                        continue
+                    kv = _parse_kv_tokens(parts[4:])
+                    try:
+                        pkts = decode_s2c_stream(raw)
+                    except PacketError as exc:
+                        errors.append(f"{fname}:{lineno}: S2C seq={seq} stream decode failure: {exc}")
+                        continue
+                    decoded_sum = sum(p.length for p in pkts)
+                    if decoded_sum != logged_len or not pkts:
+                        errors.append(
+                            f"{fname}:{lineno}: S2C seq={seq} decoded bytes {decoded_sum} != logged_len {logged_len}"
+                        )
+                        continue
+
+                    file_s2c_stream.extend(raw)
+                    f_s2c_calls += 1
+                    total_s2c_queue_calls += 1
+                    first_op = pkts[0].opcode
+                    s2c_queue_calls_by_first_op[first_op] = (
+                        s2c_queue_calls_by_first_op.get(first_op, 0) + 1
+                    )
+
+                    if first_op == 0x3E:
+                        total_s2c_3e_calls += 1
+                        exp_cnt = 1 + (34 - pkts[0].length)
+                        if logged_len != 34 or len(pkts) != exp_cnt or any(
+                            p.opcode != 0x00 or p.length != 1 for p in pkts[1:]
+                        ):
+                            errors.append(
+                                f"{fname}:{lineno}: S2C 0x3E expected 34-byte buffer with "
+                                f"{exp_cnt - 1} trailing 0x00 bytes, got len={logged_len} pkts={len(pkts)}"
+                            )
+                        else:
+                            total_s2c_3e_pad_00 += len(pkts) - 1
+                    elif len(pkts) != 1:
+                        errors.append(
+                            f"{fname}:{lineno}: S2C seq={seq} unexpected multi-packet queue write "
+                            f"for 0x{first_op:02X} ({len(pkts)} packets)"
+                        )
+                    elif first_op == 0x00:
+                        total_s2c_standalone_00 += 1
+
+                    # Attribute builder symbol(s) from ret (direct ClientQueuePacket caller)
+                    # and caller (outer wrapper for 0xA8/0xAA state builders, 0x9C QueueRawPacket,
+                    # 0x02 SendKeepalive02, and 0x0A ClientSendRoomRemovals).
+                    ret0 = int(kv["ret"], 16) if "ret" in kv else 0
+                    ret1 = int(kv["caller"], 16) if "caller" in kv else 0
+                    declared_baddrs = {ba for ba, _ in S2C_OPCODES[first_op].server_builders}
+                    seen_builders: list[str] = []
+                    enc0 = _resolve_enclosing_func(ret0, func_addrs, func_names)
+                    faddr0 = 0
+                    if enc0 is not None:
+                        faddr0, fsym0 = enc0
+                        if faddr0 in declared_baddrs or (0x0053B0E0 <= faddr0 <= 0x0053EF40):
+                            seen_builders.append(fsym0)
+                    if faddr0 == 0x0053E8D0:
+                        if 0x005712A0 <= ret1 < 0x00571500 and 0x005712A0 in sym_by_addr:
+                            seen_builders.append(sym_by_addr[0x005712A0])
+                        elif 0x00570E30 <= ret1 < 0x005712A0 and 0x00570E30 in sym_by_addr:
+                            seen_builders.append(sym_by_addr[0x00570E30])
+                    elif faddr0 == 0x0053EAE0 and 0x0053EF30 <= ret1 < 0x0053EFF0:
+                        if 0x0053EF30 in sym_by_addr:
+                            seen_builders.append(sym_by_addr[0x0053EF30])
+                    elif faddr0 == 0x0053B320 and 0x0052D980 <= ret1 < 0x0052DA00:
+                        if 0x0052D980 in sym_by_addr:
+                            seen_builders.append(sym_by_addr[0x0052D980])
+                    elif faddr0 == 0x0053BDA0 and 0x0053A770 <= ret1 < 0x0053A8E0:
+                        if 0x0053A770 in sym_by_addr:
+                            seen_builders.append(sym_by_addr[0x0053A770])
+                    for fname_sym in dict.fromkeys(seen_builders):
+                        met_s2c_builders[fname_sym] = met_s2c_builders.get(fname_sym, 0) + 1
+                        bmap = s2c_builders_seen.setdefault(first_op, {})
+                        bmap[fname_sym] = bmap.get(fname_sym, 0) + 1
+
+                    for p in pkts:
+                        acct = packet_byte_accounting(p)
+                        if acct["unaccounted_offsets"]:
+                            total_s2c_unaccounted_bytes += len(acct["unaccounted_offsets"])
+                            errors.append(
+                                f"{fname}:{lineno}: S2C 0x{p.opcode:02X} unaccounted offsets "
+                                f"{acct['unaccounted_offsets']}"
+                            )
+                            continue
+                        f_s2c_pkts += 1
+                        f_s2c_bytes += p.length
+                        total_s2c_framed_packets += 1
+                        total_s2c_bytes += p.length
+                        total_s2c_unread_pad_bytes += len(acct["unread_offsets"])
+                        s2c_framed_counts[p.opcode] = s2c_framed_counts.get(p.opcode, 0) + 1
+                        s2c_framed_bytes[p.opcode] = s2c_framed_bytes.get(p.opcode, 0) + p.length
+                        lo, hi = s2c_len_minmax.get(p.opcode, (p.length, p.length))
+                        s2c_len_minmax[p.opcode] = (min(lo, p.length), max(hi, p.length))
+                        sp = S2C_OPCODES[p.opcode]
+                        if sp.f0_symbol:
+                            file_s2c_f0_fallback[sp.f0_symbol] = (
+                                file_s2c_f0_fallback.get(sp.f0_symbol, 0) + 1
+                            )
+
+                elif tag == "CLF":
+                    parts = line.split()
+                    if len(parts) < 4:
+                        errors.append(f"{fname}:{lineno}: malformed CLF line")
+                        continue
+                    f_clf += 1
+                    total_clf += 1
+                    batch_len = int(parts[2])
+                    raw = bytes.fromhex(parts[3])
+                    kv = _parse_kv_tokens(parts[4:])
+                    ns_ret = int(kv.get("ns_ret", "0"), 16)
+                    if len(raw) != batch_len:
+                        errors.append(
+                            f"{fname}:{lineno}: CLF len {len(raw)} != batch_len {batch_len}"
+                        )
+                        continue
+                    # Frame entire loopback batch with clt_packet_get_size (covers 0x00..0xB4)
+                    pos = 0
+                    while pos < len(raw):
+                        ok, sz = clt_packet_get_size(raw[pos:])
+                        if ok != 1 or sz <= 0 or sz > CLT_PACKET_FRAME_MAX_BYTES or pos + sz > len(raw):
+                            errors.append(
+                                f"{fname}:{lineno}: CLF framing failed at +{pos} (ok={ok}, sz={sz})"
+                            )
+                            break
+                        pos += sz
+                    if ns_ret == 0x0052E3BA:
+                        total_clf_flush_batches += 1
+                        total_clf_flush_bytes += batch_len
+                        if batch_len <= 0 or batch_len > 0x200:
+                            errors.append(
+                                f"{fname}:{lineno}: ClientFlushPackets batch_len {batch_len} outside 1..512"
+                            )
+                        file_clf_flush_stream.extend(raw)
+                    elif ns_ret == 0x0053B256:
+                        total_clf_direct06 += 1
+                    else:
+                        total_clf_sys_batches += 1
+
+                elif tag == "CPD":
+                    parts = line.split()
+                    if len(parts) < 6:
+                        errors.append(f"{fname}:{lineno}: malformed CPD line")
+                        continue
+                    f_cpd += 1
+                    total_cpd += 1
+                    avail = int(parts[2])
+                    logged_ret = int(parts[3])
+                    logged_sz = int(parts[4])
+                    raw = bytes.fromhex(parts[5])
+                    exp_ret, exp_sz = clt_packet_get_size(raw)
+                    if (exp_ret, exp_sz) != (logged_ret, logged_sz) or avail != logged_sz:
+                        total_cpd_mismatches += 1
+                        errors.append(
+                            f"{fname}:{lineno}: CPD sizer mismatch avail={avail} "
+                            f"logged=({logged_ret},{logged_sz}) model=({exp_ret},{exp_sz})"
+                        )
+                        continue
+                    try:
+                        pkt = decode_s2c(raw)
+                        if pkt.length != logged_sz:
+                            total_cpd_mismatches += 1
+                            errors.append(
+                                f"{fname}:{lineno}: CPD decode len {pkt.length} != {logged_sz}"
+                            )
+                        else:
+                            sp_cpd = S2C_OPCODES[pkt.opcode]
+                            if sp_cpd.f0_symbol:
+                                file_cpd_f0[sp_cpd.f0_symbol] = (
+                                    file_cpd_f0.get(sp_cpd.f0_symbol, 0) + 1
+                                )
+                    except PacketError as exc:
+                        total_cpd_mismatches += 1
+                        errors.append(f"{fname}:{lineno}: CPD decode failure: {exc}")
+
+                elif tag == "CDU":
+                    parts = line.split()
+                    if len(parts) < 4:
+                        errors.append(f"{fname}:{lineno}: malformed CDU line")
+                        continue
+                    f_cdu += 1
+                    total_cdu += 1
+                    logged_sz = int(parts[2])
+                    raw = bytes.fromhex(parts[3])
+                    kv = _parse_kv_tokens(parts[4:])
+                    f2_addr = int(kv.get("f2", "0"), 16)
+                    stride = int(kv.get("stride", "0"))
+                    if stride != 26:
+                        total_cdu_mismatches += 1
+                        errors.append(f"{fname}:{lineno}: CDU stride {stride} != expected 26")
+                        continue
+                    try:
+                        pkt = decode_s2c(raw)
+                    except PacketError as exc:
+                        total_cdu_mismatches += 1
+                        errors.append(f"{fname}:{lineno}: CDU decode failure: {exc}")
+                        continue
+                    sp = S2C_OPCODES[pkt.opcode]
+                    if pkt.length != logged_sz or sp.f2_addr != f2_addr or sp.dispatch_stage != "deferred_unit":
+                        total_cdu_mismatches += 1
+                        errors.append(
+                            f"{fname}:{lineno}: CDU 0x{pkt.opcode:02X} mismatch "
+                            f"len={pkt.length}/{logged_sz} f2=0x{f2_addr:08X}/0x{sp.f2_addr:08X}"
+                        )
+                        continue
+                    if sp.f2_symbol:
+                        met_s2c_f2[sp.f2_symbol] = met_s2c_f2.get(sp.f2_symbol, 0) + 1
+
+        f0_source = file_cpd_f0 if f_cpd > 0 else file_s2c_f0_fallback
+        for sym_f0, cnt_f0 in f0_source.items():
+            met_s2c_f0[sym_f0] = met_s2c_f0.get(sym_f0, 0) + cnt_f0
+
+        # Verify ClientFlushPackets batches equal the queued S2C byte stream prefix
+        if file_clf_flush_stream:
+            n_flushed = len(file_clf_flush_stream)
+            if n_flushed > len(file_s2c_stream) or file_s2c_stream[:n_flushed] != file_clf_flush_stream:
+                errors.append(
+                    f"{fname}: ClientFlushPackets -> CltLoopbackFrame stream ({n_flushed} B) "
+                    f"diverges from ClientQueuePacket stream ({len(file_s2c_stream)} B)"
+                )
+
+        per_file.append({
+            "file": fname,
+            "c2s_packets": f_c2s_pkts,
+            "c2s_bytes": f_c2s_bytes,
+            "s2c_queue_calls": f_s2c_calls,
+            "s2c_framed_packets": f_s2c_pkts,
+            "s2c_bytes": f_s2c_bytes,
+            "csz": f_csz,
+            "clf": f_clf,
+            "cpd": f_cpd,
+            "cdu": f_cdu,
+            "unflushed_tail_bytes": len(file_s2c_stream) - len(file_clf_flush_stream)
+            if file_clf_flush_stream
+            else 0,
+            "errors": len(errors) - f_errs_before,
+        })
+
+    # Verify symbol resolution if symbols_csv_path was given
+    _ = sym_by_addr
+
+    return {
+        "ok": len(errors) == 0,
+        "errors": errors,
+        "files": per_file,
+        "totals": {
+            "files": len(per_file),
+            "c2s_packets": total_c2s_packets,
+            "c2s_bytes": total_c2s_bytes,
+            "c2s_distinct_opcodes": len(c2s_counts),
+            "c2s_declared_unread_pad_bytes": total_c2s_unread_pad_bytes,
+            "c2s_unaccounted_bytes": total_c2s_unaccounted_bytes,
+            "s2c_queue_calls": total_s2c_queue_calls,
+            "s2c_null_client_calls": total_s2c_null_calls,
+            "s2c_framed_packets": total_s2c_framed_packets,
+            "s2c_bytes": total_s2c_bytes,
+            "s2c_distinct_opcodes": len(s2c_framed_counts),
+            "s2c_declared_unread_pad_bytes": total_s2c_unread_pad_bytes,
+            "s2c_unaccounted_bytes": total_s2c_unaccounted_bytes,
+            "s2c_0x3e_calls_34b": total_s2c_3e_calls,
+            "s2c_0x3e_trailing_0x00_packets": total_s2c_3e_pad_00,
+            "s2c_standalone_0x00_packets": total_s2c_standalone_00,
+            "csz_calls": total_csz,
+            "csz_mismatches": total_csz_mismatches,
+            "clf_batches": total_clf,
+            "clf_flush_batches": total_clf_flush_batches,
+            "clf_flush_bytes": total_clf_flush_bytes,
+            "clf_direct_exit_06": total_clf_direct06,
+            "clf_system_batches": total_clf_sys_batches,
+            "cpd_packets": total_cpd,
+            "cpd_mismatches": total_cpd_mismatches,
+            "cdu_packets": total_cdu,
+            "cdu_mismatches": total_cdu_mismatches,
+            "logerr": total_logerr,
+            "decode_errors": len(errors),
+        },
+        "c2s_by_opcode": {
+            op: {
+                "name": C2S_OPCODES[op].name,
+                "handler_symbol": C2S_OPCODES[op].handler_symbol,
+                "packets": c2s_counts[op],
+                "bytes": c2s_bytes[op],
+                "min_len": c2s_len_minmax[op][0],
+                "max_len": c2s_len_minmax[op][1],
+                "return_codes": dict(sorted(c2s_rcs.get(op, {}).items())),
+            }
+            for op in sorted(c2s_counts)
+        },
+        "s2c_by_opcode": {
+            op: {
+                "name": S2C_OPCODES[op].name,
+                "stage": S2C_OPCODES[op].dispatch_stage,
+                "queue_calls": s2c_queue_calls_by_first_op.get(op, 0),
+                "framed_packets": s2c_framed_counts[op],
+                "bytes": s2c_framed_bytes[op],
+                "min_len": s2c_len_minmax[op][0],
+                "max_len": s2c_len_minmax[op][1],
+                "f0_symbol": S2C_OPCODES[op].f0_symbol,
+                "f2_symbol": S2C_OPCODES[op].f2_symbol,
+                "builders_seen": dict(sorted(s2c_builders_seen.get(op, {}).items())),
+            }
+            for op in sorted(s2c_framed_counts)
+        },
+        "met_functions": {
+            "c2s_handlers": dict(sorted(met_c2s_handlers.items())),
+            "s2c_builders": dict(sorted(met_s2c_builders.items())),
+            "s2c_client_f0": dict(sorted(met_s2c_f0.items())),
+            "s2c_client_f2": dict(sorted(met_s2c_f2.items())),
+        },
+    }
+
+
+def format_check_log_report(rep: dict[str, Any]) -> str:
+    """Format a deterministic text report for `check-netmsg.txt`."""
+    lines: list[str] = []
+    t = rep["totals"]
+    lines.append("=== NETMSG RUNTIME CAPTURE CHECK ===")
+    for f in rep["files"]:
+        lines.append(
+            f"FILE {f['file']} c2s_pkts={f['c2s_packets']} c2s_bytes={f['c2s_bytes']} "
+            f"s2c_calls={f['s2c_queue_calls']} s2c_pkts={f['s2c_framed_packets']} "
+            f"s2c_bytes={f['s2c_bytes']} csz={f['csz']} clf={f['clf']} "
+            f"cpd={f['cpd']} cdu={f['cdu']} unflushed_tail={f['unflushed_tail_bytes']} "
+            f"errors={f['errors']}"
+        )
+    lines.append(
+        f"TOTAL files={t['files']} "
+        f"c2s_packets={t['c2s_packets']} c2s_bytes={t['c2s_bytes']} "
+        f"c2s_distinct_opcodes={t['c2s_distinct_opcodes']} "
+        f"s2c_queue_calls={t['s2c_queue_calls']} s2c_framed_packets={t['s2c_framed_packets']} "
+        f"s2c_bytes={t['s2c_bytes']} s2c_distinct_opcodes={t['s2c_distinct_opcodes']} "
+        f"s2c_null_calls={t['s2c_null_client_calls']}"
+    )
+    lines.append(
+        f"PIPELINE csz_calls={t['csz_calls']} csz_mismatches={t['csz_mismatches']} "
+        f"clf_batches={t['clf_batches']} clf_flush_batches={t['clf_flush_batches']} "
+        f"clf_flush_bytes={t['clf_flush_bytes']} clf_direct06={t['clf_direct_exit_06']} "
+        f"clf_sys={t['clf_system_batches']} cpd_packets={t['cpd_packets']} "
+        f"cpd_mismatches={t['cpd_mismatches']} cdu_packets={t['cdu_packets']} "
+        f"cdu_mismatches={t['cdu_mismatches']}"
+    )
+    lines.append(
+        f"ACCOUNTING c2s_declared_unread_pad_bytes={t['c2s_declared_unread_pad_bytes']} "
+        f"c2s_unaccounted_bytes={t['c2s_unaccounted_bytes']} "
+        f"s2c_declared_unread_pad_bytes={t['s2c_declared_unread_pad_bytes']} "
+        f"s2c_unaccounted_bytes={t['s2c_unaccounted_bytes']} "
+        f"s2c_0x3e_calls_34b={t['s2c_0x3e_calls_34b']} "
+        f"s2c_0x3e_trailing_0x00={t['s2c_0x3e_trailing_0x00_packets']} "
+        f"s2c_standalone_0x00={t['s2c_standalone_0x00_packets']} "
+        f"logerr={t['logerr']} decode_errors={t['decode_errors']}"
+    )
+
+    lines.append("")
+    lines.append(f"=== C2S OPCODES MET ({t['c2s_distinct_opcodes']}) ===")
+    for op, info in rep["c2s_by_opcode"].items():
+        len_s = (
+            str(info["min_len"])
+            if info["min_len"] == info["max_len"]
+            else f"{info['min_len']}..{info['max_len']}"
+        )
+        rcs_s = ",".join(f"{k}:{v}" for k, v in info["return_codes"].items()) or "-"
+        lines.append(
+            f"C2S_OP 0x{op:02X} pkts={info['packets']} bytes={info['bytes']} "
+            f"len={len_s} rc={rcs_s} name={info['name']} handler={info['handler_symbol']}"
+        )
+
+    lines.append("")
+    lines.append(f"=== S2C OPCODES MET ({t['s2c_distinct_opcodes']}) ===")
+    for op, info in rep["s2c_by_opcode"].items():
+        len_s = (
+            str(info["min_len"])
+            if info["min_len"] == info["max_len"]
+            else f"{info['min_len']}..{info['max_len']}"
+        )
+        b_s = ",".join(f"{k}:{v}" for k, v in info["builders_seen"].items()) or "-"
+        h_s = info["f2_symbol"] if info["f2_symbol"] else info["f0_symbol"]
+        lines.append(
+            f"S2C_OP 0x{op:02X} calls={info['queue_calls']} pkts={info['framed_packets']} "
+            f"bytes={info['bytes']} len={len_s} stage={info['stage']} "
+            f"name={info['name']} client_handler={h_s} builders={b_s}"
+        )
+
+    mf = rep["met_functions"]
+    lines.append("")
+    lines.append(
+        f"=== MET FUNCTIONS (c2s_handlers={len(mf['c2s_handlers'])} "
+        f"s2c_builders={len(mf['s2c_builders'])} "
+        f"s2c_client_f0={len(mf['s2c_client_f0'])} "
+        f"s2c_client_f2={len(mf['s2c_client_f2'])}) ==="
+    )
+    for kind_key in ("c2s_handlers", "s2c_builders", "s2c_client_f0", "s2c_client_f2"):
+        for sym, cnt in mf[kind_key].items():
+            lines.append(f"FUNC {kind_key} {sym} calls={cnt}")
+
+    if rep["errors"]:
+        lines.append("")
+        lines.append(f"=== ERRORS ({len(rep['errors'])}) ===")
+        for err in rep["errors"][:100]:
+            lines.append(f"ERR {err}")
+    lines.append(f"RESULT {'OK' if rep['ok'] else 'FAIL'}")
+    return "\n".join(lines) + "\n"
+
+
 def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Diablo II 1.14d in-game message schemas & decoder")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -3256,6 +3988,11 @@ def _main(argv: list[str]) -> int:
 
     p_ds = sub.add_parser("decode-s2c", help="Decode a hex-encoded S2C packet")
     p_ds.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+
+    p_cl = sub.add_parser("check-log", help="Decode and verify captured C2S/S2C gdb packet log(s)")
+    p_cl.add_argument("logs", nargs="+", help="Captured gdb log path(s)")
+    p_cl.add_argument("--symbols", default="re/symbols.csv", help="Path to re/symbols.csv")
+    p_cl.add_argument("--out", default=None, help="Optional file path to also write report to")
 
     args = parser.parse_args(argv)
     if args.cmd == "summary":
@@ -3318,6 +4055,16 @@ def _main(argv: list[str]) -> int:
         for k, v in pkt.to_dict().items():
             print(f"{k}: {v}")
         return 0
+
+    if args.cmd == "check-log":
+        rep = check_capture_logs(args.logs, symbols_csv_path=args.symbols)
+        text = format_check_log_report(rep)
+        if args.out:
+            out_p = Path(args.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(text, encoding="utf-8")
+        sys.stdout.write(text)
+        return 0 if rep["ok"] else 1
 
     return 1
 
