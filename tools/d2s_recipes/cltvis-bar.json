@@ -1,0 +1,70 @@
+{
+  "game": "expansion",
+  "class": "Barbarian",
+  "seed": 78032,
+  "name": "CltVisBar",
+  "progression": 15,
+  "difficulty": [131, 131, 131],
+  "waypoints": {
+    "normal": "all",
+    "nightmare": "all",
+    "hell": "all"
+  },
+  "stats": {
+    "strength": 300,
+    "energy": 200,
+    "dexterity": 200,
+    "vitality": 1000,
+    "hitpoints": 8000,
+    "maxhp": 8000,
+    "mana": 3000,
+    "maxmana": 3000,
+    "stamina": 500,
+    "maxstamina": 500,
+    "level": 80,
+    "experience": 742730244
+  },
+  "skills": {
+    "Howl": 1,
+    "Taunt": 1,
+    "Shout": 20,
+    "Battle Cry": 20,
+    "Battle Orders": 20,
+    "War Cry": 20,
+    "Battle Command": 20,
+    "Bash": 1,
+    "Leap": 1,
+    "Stun": 1,
+    "Concentrate": 1,
+    "Leap Attack": 1,
+    "Whirlwind": 20
+  },
+  "mouse": {
+    "left": "Attack",
+    "right": "Shout",
+    "swap_left": "Attack",
+    "swap_right": "Shout"
+  },
+  "hotkeys": [
+    "Shout",
+    "Battle Orders",
+    "Battle Command",
+    "Battle Cry",
+    "Whirlwind",
+    "War Cry"
+  ],
+  "items": [
+    {"unique": "Harlequin Crest", "equip": "head", "roll": "max"},
+    {"unique": "Rattlecage", "equip": "tors", "roll": "max"},
+    {"unique": "Bloodletter", "equip": "rarm", "ethereal": true, "roll": "max"},
+    {"unique": "Steelclash", "equip": "larm", "ethereal": true, "roll": "max"},
+    {"unique": "Bloodletter", "equip": "rarm2", "roll": "max"},
+    {"unique": "Ginther's Rift", "equip": "larm2", "roll": "max"},
+    {"unique": "Magefist", "equip": "glov", "roll": "max"},
+    {"unique": "Goldwrap", "equip": "belt", "roll": "max"},
+    {"unique": "Wartraveler", "equip": "feet", "roll": "max"},
+    {"unique": "Mara's Kaleidoscope", "equip": "neck", "roll": "max"}
+  ],
+  "belt_fill": ["rvl", "rvl", "rvl", "mp5"],
+  "quests": "all"
+}
