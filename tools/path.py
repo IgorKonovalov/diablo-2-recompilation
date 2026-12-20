@@ -1466,12 +1466,15 @@ def rev5_sections(games, w, tab=None):
     w("  releases (L1U) %d" % sum(len(g.l1u) for g in games))
     w("REV 5, UnitCorpseColl CALLS (COR): site, argument and side against path/0005's copy table, and the 0x8000 shape after the call (C1..C3)")
     cr = collections.Counter()
+    pm = collections.Counter()
     for g in games:
         for e in g.cor:
             want = CORPSE_SITES.get(e["site"])
             verdict = "UNLISTED CALLER" if want is None else ("as read" if (e["arg"], e["side"]) == want else "AGAINST THE TABLE")
             cr[("%08x" % e["site"], "arg %d" % e["arg"], e["side"], corpse_shape(e["after"]), verdict)] += 1
+            pm[("%08x" % e["site"], e["side"], "pat %s" % e.get("pat"), "mask %s" % ("0x%x" % e["mask"] if e.get("mask") is not None else "?"))] += 1
     w("  %s" % (sorted(cr.items()) or "no COR lines"))
+    w("  by site, record pattern and mask: %s" % (sorted(pm.items()) or "no COR lines"))
 
 
 def corpses(name, games, w):
