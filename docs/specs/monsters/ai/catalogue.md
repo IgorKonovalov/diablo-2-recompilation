@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, monsters/ai/overview, monsters/ai/machinery, skills/dispatch, path/overview, stats/states]
 consumed_by: [monsters/ai/overview, monsters/ai/machinery, hirelings]
 tags: {C: 526, I: 510, L: 18}
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Monster AI: the catalogue, one entry per AI row
@@ -80,7 +80,7 @@ Each entry states its own. No constant is shared across entries.
 - [I] **The census of the 130 rows outside the tier,** by those lines. 55 have their first boundary compared: the 29 of the kept batches' models, 12 by the S1d batch's hand maps and models, and 14 by the plan 0069 Phase 4 model over the 84 logs (rows 1 and 54, logged before, and 12 the three kept batches had not logged); 2 are logged in a row with no model (rows 32 and 118), and 73 have no decision logged in the three kept batches: `grep -cE` of `^- R[0-9]+l\. \[C\] First boundary`, `^- R[0-9]+l\. \[I\] Logged, not compared` and `^- R[0-9]+l\. \[I\] Not logged` gives each. 115 of the 130 name an emulated family for their think or init; the other 15 are rows 0, 1, 8, 10, 11, 15, 23, 25, 26, 48, 49, 56, 60, 145 and 147. 41 entries have an `r` line (`^- [RS][0-9]+r\.`), 5 of them state rows (10, 11, 12, 13, 17). (0x005B186F, run:2026-11-04-ai-resume, run:2026-11-04-r72)
 - [I] **The catalogue sample is short, by name:** batches 5, 10, 11 have no row that counts. Batch 7's is row 44 (R44r) and batch 12's is state 13 (S13r), both owner-played and Normal, state 13 with H1b's three given words; neither raises another row of its batch. Batches 5 and 11 have no row outside the tier logged. Batch 10's one logged row, 130, has its first boundary compared by the S1d hand map since, and no call past the first in its 33 resumed (R130l, R130r). This census is the one of the first H1 review; the rows put under sentence H1 since are in the `r` bullet above. Of batch 12's other logged rows, row 54 cannot fail (0 of 3 sites), row 99 has no call past the first, row 32 has a fork in all 199 decisions of the rev 4 logs, row 100 has 4 decisions.
   (run:2026-11-04-ai-resume-flip, run:2026-11-04-ai-r5, run:2026-11-04-r72)
-- [I] **Which blocks were read against their instructions.** Each block restates a compact block or the prose of its finding, and those were wrong in places no earlier review caught. Read line by line against objdump of the pinned image, register and stack arguments included, at the `lane/s52b` review: rows 3, 4, 11, 16, 18, 25, 26, 48, 50, 59, 65, 70, 71, 73, 85, 91, 96, 104, 106 (steps 12 to 16 and `Use`), 108, 116, 122, 131, states 3 and 5, and the tables of rows 51 and 135. By that lane alone, with filtered listings on the longer functions: 105, 106's other steps, 110, 111, 112, 134, 137, 31, 32's chain, 54, 58, 81, 99, states 12 and 13. The tier rows' read set is machinery's. **At P3c, by `lane/s52c`, each listing whole:** rows 33, 36, 38, 39, 40, 43, 45, 46, 47, 49, 52, 56, 57, 63, 117, 118, 119, 120, 121, 123, 124, 66, 68, 69, 72, 74, 75, 76, 77, 78, 79, 80, 87, 92, 44, 53, 55, 90, 144, 146, 84, 86, 101, 102, 103, 107, 109, 5, 7, 8, 10, 12, 14, 15, 142, 17, 19, 23, 24, 27, 82, 83, 93, 94, 95, 97, 98, 113, 114, 115, states 15, 16, 7, 4, 6 (75 of P3c's 75; printed from objdump with only the inline seed steps and position getters collapsed by script to their base register; helpers named in a block's prose, rows 23's and 113's callbacks and the host, row 55's quest call, row 146's two functions and state 15's setter, read from a filtered listing of their calls and compares; row 94's tables are `lane/r71`'s; states 4 and 7 are aliases of machinery's tier rows). **The collapsed listing's limit, and what it cost:** the inline step's `adc` takes a register zeroed by `xor r, r` inside the step, and a `push r` after it passes that 0. The collapse hid the `xor`, so P3c read rows 49 and 74's `T56` flags as the MonStats record, after the `lane/s52b` review had read row 18's as `s.unit` the same way. All three are 0, corrected at the `lane/s52c` review (R18a, R49c, R74d). That review scanned every think in this catalogue for such a push (`tools/ai_step_regs.py`, a linear scan): 11 entries have one, rows 6, 18, 22, 24, 42, 49, 73, 74, 123, 127 and state 14, and each states a 0 here now. **Not opened at P3c, read at that review:** `AiRavenCircle` (R107e, where the finding's mode was wrong), the inits of rows 101, 102, 107 and 121, and, outside P3c's list, rows 0 and 1 and row 143's init. All but the mode held. **Sampled at that review, whole, from uncollapsed listings:** rows 7, 8, 12, 17, 23, 36, 69, 95, 119 and 121 of P3c's 75: no error the pass had missed; rows 23 and 27's untaken null-target tests are in R23c and R27a. **Not read, 29 blocks of batches 10 to 12,** whose findings wrote them from instructions: rows 41, 42, 60, 62, 88, 100, 126, 127, 128, 129, 130, 132, 133, 136, 138, 139, 140, 141, 145 and 147, the thinks of rows 51 and 135 (their tables were read), and states 2, 8, 9, 10, 11, 14 and 17. **Measured:** of the 94 blocks of batches 1 to 9 read, 1 (row 59) held an error that changes a branch or a command's argument and 3 (rows 104, 102, 107) an omitted argument, none a draw's order or count; all corrected here. Of the 3 blocks of batches 10 to 12 read, none, and 3 clean reads bound nothing (at 95 %, up to about 63 %). So the 29 have no measured rate of their own; at the other batches' rate, 4 of 94 with a wrong or omitted argument, about one of them would hold one. Reading does not raise a tag. Step 13 of the think of rows 106 and 143 and the tables of rows 25 and 94 are `lane/r71`'s reading, read against the instructions at that lane's review ([ai/0019](../../../findings/ai/0019-row-tables-and-scoring.md)): `[I]`, with `[C]` only on data and on the tables' equalities with the image. (0x005EBF65, 0x005E0B3A, 0x005F39E1, 0x005F2403, 0x005F2426, 0x005E63F8, 0x005E65E5, 0x005EAA11, 0x005F76AA, 0x005F76CF, 0x005FB247, 0x005FB26C, 0x005EA65E, 0x005ECCCD)
+- [I] **Which blocks were read against their instructions.** Each block restates a compact block or the prose of its finding, and those were wrong in places no earlier review caught. Read line by line against objdump of the pinned image, register and stack arguments included, at the `lane/s52b` review: rows 3, 4, 11, 16, 18, 25, 26, 48, 50, 59, 65, 70, 71, 73, 85, 91, 96, 104, 106 (steps 12 to 16 and `Use`), 108, 116, 122, 131, states 3 and 5, and the tables of rows 51 and 135. By that lane alone, with filtered listings on the longer functions: 105, 106's other steps, 110, 111, 112, 134, 137, 31, 32's chain, 54, 58, 81, 99, states 12 and 13. The tier rows' read set is machinery's. **At P3c, by `lane/s52c`, each listing whole:** rows 33, 36, 38, 39, 40, 43, 45, 46, 47, 49, 52, 56, 57, 63, 117, 118, 119, 120, 121, 123, 124, 66, 68, 69, 72, 74, 75, 76, 77, 78, 79, 80, 87, 92, 44, 53, 55, 90, 144, 146, 84, 86, 101, 102, 103, 107, 109, 5, 7, 8, 10, 12, 14, 15, 142, 17, 19, 23, 24, 27, 82, 83, 93, 94, 95, 97, 98, 113, 114, 115, states 15, 16, 7, 4, 6 (75 of P3c's 75; printed from objdump with only the inline seed steps and position getters collapsed by script to their base register; helpers named in a block's prose, rows 23's and 113's callbacks and the host, row 55's quest call, row 146's two functions and state 15's setter, read from a filtered listing of their calls and compares; row 94's tables are `lane/r71`'s; states 4 and 7 are aliases of machinery's tier rows). **The collapsed listing's limit, and what it cost:** the inline step's `adc` takes a register zeroed by `xor r, r` inside the step, and a `push r` after it passes that 0. The collapse hid the `xor`, so P3c read rows 49 and 74's `T56` flags as the MonStats record, after the `lane/s52b` review had read row 18's as `s.unit` the same way. All three are 0, corrected at the `lane/s52c` review (R18a, R49c, R74d). That review scanned every think in this catalogue for such a push (`tools/ai_step_regs.py`, a linear scan): 11 entries have one, rows 6, 18, 22, 24, 42, 49, 73, 74, 123, 127 and state 14, and each states a 0 here now. **Not opened at P3c, read at that review:** `AiRavenCircle` (R107e, where the finding's mode was wrong), the inits of rows 101, 102, 107 and 121, and, outside P3c's list, rows 0 and 1 and row 143's init. All but the mode held. **Sampled at that review, whole, from uncollapsed listings:** rows 7, 8, 12, 17, 23, 36, 69, 95, 119 and 121 of P3c's 75: no error the pass had missed; rows 23 and 27's untaken null-target tests are in R23c and R27a. **Audited at Plan 0074 Phase 2 (`lane/r74p2`, 2026-12-20), whole, from uncollapsed `objdump` listings:** all 29 remaining blocks of batches 10 to 12 — rows 41, 42, 60, 62, 88, 100, 126, 127, 128, 129, 130, 132, 133, 136, 138, 139, 140, 141, 145 and 147, the thinks of rows 51 and 135 (whose tables were already read), and states 2, 8, 9, 10, 11, 14 and 17 (`0` of the `148` rows and `18` state rows remain unread against uncollapsed instructions; [ai/0011](../../../findings/ai/0011-batch10.md#uncollapsed-objdump-audit-2026-12-20-plan-0074-phase-2), [ai/0012](../../../findings/ai/0012-batch11.md#uncollapsed-objdump-audit-2026-12-20-plan-0074-phase-2), [ai/0013](../../../findings/ai/0013-batch12.md#uncollapsed-objdump-audit-2026-12-20-plan-0074-phase-2)). **Measured:** of the 94 blocks of batches 1 to 9 read, 1 (row 59) held an error that changes a branch or a command's argument and 3 (rows 104, 102, 107) an omitted argument, none a draw's order or count; of the 29 blocks of batches 10 to 12 audited from uncollapsed listings, 2 held factual discrepancies — row 127 (`WalkPtStop` rather than `WalkPt`) and row 135 (`BaalCloneSpawn` call order and `UnitSetOwner` both ways) — plus 3 minor wording cleanups (rows 129, 133, state 11), none changing a draw's order or count; all corrected here. Reading does not raise a tag. Step 13 of the think of rows 106 and 143 and the tables of rows 25 and 94 are `lane/r71`'s reading, read against the instructions at that lane's review ([ai/0019](../../../findings/ai/0019-row-tables-and-scoring.md)): `[I]`, with `[C]` only on data and on the tables' equalities with the image. (0x005EBF65, 0x005E0B3A, 0x005F39E1, 0x005F2403, 0x005F2426, 0x005E63F8, 0x005E65E5, 0x005EAA11, 0x005F76AA, 0x005F76CF, 0x005FB247, 0x005FB26C, 0x005EA65E, 0x005ECCCD)
 - [C] **Emulated maps** are named per entry. Each runs the think on a declared image up to its first observed callee (ADR-0015, ADR-0021) and covers that code's map and no callee, and no store or command after it. (run:2026-10-30-ai-cat-emu-1)
 
 ## Algorithm
@@ -3599,12 +3599,12 @@ init 0x005EDC40: ret 4                                                    [C] (r
      if melee: SetModeAtUnit(4, t);  Delay(aip(1)); return
      if dist < aip(3) and chance(2): Ovr(0, 100, 0);  RunToUnit(t); return
 3. a ← step();  b ← step()                              ; two inline steps, u32 low words
-   if WalkPt(X + a mod 20 − 40, Y + b mod 20 − 10): return
+   if WalkPtStop(X + a mod 20 − 40, Y + b mod 20 − 10): return   ; fn:sub_005DEE50_MonAiWalkToPointOrStop@0x005DEE50 (0x005EDE0A)
 4. a ← step();  b ← step();  c ← step()                 ; three more
    s ← 1 when a's low bit is set, else −1
-   if WalkPt(X + b mod 20 − 10, Y + c mod 20 − 10 − 30·s): return
+   if WalkPtStop(X + b mod 20 − 10, Y + c mod 20 − 10 − 30·s): return   ; 0x005EDEB9
 5. a ← step();  b ← step()                              ; two more
-   if WalkPt(X + a mod 20 − 10, Y + b mod 20 − 10 + 30·s): return
+   if WalkPtStop(X + a mod 20 − 10, Y + b mod 20 − 10 + 30·s): return   ; 0x005EDF4A
 6. Idle(15)
 ```
 
@@ -3623,7 +3623,7 @@ init 0x005E6190: AiNestInit (v14 ← T, v18 ← 0);  v3C ← −1               
 
 1. if t = 0: Idle(20); return                                             [I] (0x005E61B0, 0x005E62BC)
 2. if v3C = −1 and not AiGenSpawnPickClass(&v3C):      ; the pick returns 1 on every path
-     U+0xC4 ← U+0xC4 | 0x20000;  SetMode(0); return
+     U+0xC4 ← U+0xC4 | 0x20000;  SetMode(0, 0, 0); return
 3. if dist > 20: Idle(20); return
 4. if v18 ≥ aip(3): U+0xC4 ← U+0xC4 | 0x20000;  SetMode(0, 0, 0); return
 5. if |T − v14| < aip(1): Idle(20); return             ; negated, so 0x80000000 stays negative
@@ -3756,10 +3756,11 @@ ancientbarb2 (class 541), 0x005EEDA0: 1 the edge limit; 2 A1's chance; 3 the sel
 
 ancientbarb3 (class 542), 0x005EF010: 1 the edge limit; 2 the skill's chance; 3 A1/A2's chance:   [I] (0x005EF010, 0x005EF0D6)
 1. the pick;  none: Idle(25); return
-2. if Skill1 > 0 and e < aip(1) and Range(100) < aip(2) and MonHasSkill: UseSeq(Skill1, t, 0, 0); return
-3. if not m: WalkZ(t);  Delay(10); return
-4. if D100() < aip(3): SetModeAtUnit(Range(2) ≠ 0 ? 4 : 5, t); return
-5. Idle(25)
+2. m ← InMeleeRange(U, t);  e ← UnitEdgeDistance(U, t)             ; 0x005EF068, 0x005EF072
+3. if Skill1 > 0 and e < aip(1) and Range(100) < aip(2) and MonHasSkill: UseSeq(Skill1, t, 0, 0); return
+4. if not m: WalkZ(t);  Delay(10); return
+5. if D100() < aip(3): SetModeAtUnit(Range(2) ≠ 0 ? 4 : 5, t); return
+6. Idle(25)
 ```
 
 - R133a. [I] The states of `ancientbarb2` are admitted up to the count itself (`jg`, 0x005EEED5, 0x005EEF01). The whirl ends `aip(4)` (8, as data) past the target along the line from the Ancient. The pick's path plan is [ai/0001](../../../findings/ai/0001-machinery.md) § 8's 0x005E912D, and the pick is not emulated. (fn:sub_005EF1A0_AiAncient@0x005EF1A0, fn:sub_005EEB70_AiAncientBarb1@0x005EEB70, fn:sub_005EEDA0_AiAncientBarb2@0x005EEDA0, fn:sub_005EF010_AiAncientBarb3@0x005EF010, fn:sub_005E8F20_AiPickPlayerTarget@0x005E8F20, fn:sub_005EEB10_AiSameLevelCb@0x005EEB10, fn:sub_005E8530_AiPlayerThreatScore@0x005E8530, tbl:Skills.txt:aurastate, tbl:Skills.txt:auratargetstate)
@@ -4085,8 +4086,9 @@ BaalCloneSpawn:                                                            [I] (
   r ← RoomAtSubtile;  r = 0: nothing
   c ← SpawnAtPos;  c = 0: nothing
   c+0xC4 ← c+0xC4 | 0x4020000;  Delay(15) on c
-  MonSetOwner both ways;  MonGroupAddMember
-  c's stat 7 ← UnitGetMaxHp(U) ÷ 3;  c's stat 6 ← U's stat 6 ÷ 3;  c's stat 74 ← 0
+  MonSetOwner(G, U, U.id, U.type, 1, 0) (0x005FCAA1);  MonGroupAddMember(G, U, c) (0x005FCAAB);  MonSetOwner(G, c, U.id, U.type, 1, 0) (0x005FCACB)
+  c's stat 7 ← UnitGetMaxHp(U) ÷ 3 (0x005FCAEC);  c's stat 6 ← U's stat 6 ÷ 3 (0x005FCB11);  c's stat 74 ← 0 (0x005FCB1D)
+  UnitSetOwner(c, U) (0x005FCB24);  UnitSetOwner(U, c) (0x005FCB2B)          ; 0x00621CE0: +0x94/+0x98 and +0xC8 bit 0x400 both ways
   UnitSetEvent(U, 16, 0);  v18 ← v18 + 1                                     ; U+0xC4 |= 0x400 (R135a)
 ```
 
@@ -4614,7 +4616,7 @@ init (0x005E80E0):                                                         [I] (
 
 think:                                                                     [I] (0x005E8140, 0x005E8340)
 1. if U lacks state 56:
-     MonAiInit(ctl, 0);  CancelEvents(2, 0);  UnitQueueEvent(U, 2, T + 1, 0, 0)
+     MonAiInit(ctl, 0);  CancelEvents(2, 0);  UnitQueueEvent(U, 2, T + 1, 0, 0); return
 2. if dist > (v14 ≠ 0 ? v14 : 30): Idle(10); return
 3. p: i32 ← 0
    if Velocity > 0 (i16): q ← Run·100 ÷ Velocity (i32, truncating);  if q ≥ 100: p ← min(q − 100, 120)

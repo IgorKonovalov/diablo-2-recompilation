@@ -2,7 +2,7 @@
 based_on:
   - docs/specs/monsters/ai/README.md 2026-12-19
   - docs/specs/monsters/ai/machinery.md 2026-12-19
-  - docs/specs/monsters/ai/catalogue.md 2026-12-19
+  - docs/specs/monsters/ai/catalogue.md 2026-12-20
   - docs/specs/monsters/special.md 2026-11-03
 ---
 

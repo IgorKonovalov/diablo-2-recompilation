@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [anim/timing, stats/aggregate, stats/states, monsters/stats, drlg/collision]
 consumed_by: [anim/timing, combat/overview, skills/missiles, path/overview, path/search]
 tags: {C: 61, I: 30, L: 8}
-updated: 2026-11-17
+updated: 2026-12-20
 ---
 
 # Movement: speeds, the per-frame step, the run drain and knockback
@@ -89,8 +89,8 @@ flowchart LR
 
 ```
 A1. The moving branch of UNIT_AnimSetRate (anim/timing J2):       [C] (fn:UNIT_AnimSetRate@0x00623F50, fn:sub_00621360_AnimPathBaseSpeed@0x00621360, run:2026-10-27-anim, run:2026-11-16-sweep2-H6d, all of A1 but the lines marked)
-      if the unit has no path: return                               ; +0x4C kept, no speed set; [I] no case
-      X: i32 ← max(B_FRW + stat67, 25)                              ; the floor 25: monsters reach it (A1); [I] B_FRW = 150 s / (150 + s), anim/timing J1: no logged stat 96 above 0 separates it
+      if the unit has no path: return                               ; +0x4C kept, no speed set; [I] no case (fn:UNIT_AnimSetRate@0x00623F50)
+      X: i32 ← max(B_FRW + stat67, 25)                              ; the floor 25: monsters reach it (A1); [I] B_FRW = 150 s / (150 + s), anim/timing J1: no logged stat 96 above 0 separates it (fn:sub_00621740_AnimRateBonus@0x00621740)
       pbase: i32 ← display type 0 ? CharStats[class].WalkVelocity << 8 : MonStats[class].Velocity << 8
       +0x4C ← clamp((vbase × X) ÷ 100, 0, 0x7FFF)                   ; signed divide
       PathSetSpeed(path, (pbase × X) ÷ 100)                         ; signed; writes +0x7C and the maximum +0x84
@@ -203,7 +203,7 @@ B1. PathStep(unit, k):                                            [C] (fn:sub_00
         if p.stepX ≠ 0 or p.stepY ≠ 0:
           (x, y) ← PathStepMove(p)                                 ; B3, B4
           PathSetPoint(p, x, y)
-          if p.type ≠ 4 and p.iPoint < p.nPoints: PathAimNextPoint(p, 1; 1)   ; [I] the two words, path/overview H1
+          if p.type ≠ 4 and p.iPoint < p.nPoints: PathAimNextPoint(p, 1; 1)   ; [I] the two words, path/overview H1 (0x006508DD, 0x006508DF)
           if p.iPoint < p.nPoints: return 1
       PathStop(p);  return 0                                       ; UnitMoveStep returns 2 − (ret ≠ 0)
 ```
@@ -280,7 +280,7 @@ B1. PathStep(unit, k):                                            [C] (fn:sub_00
 ```
 D1. RunStaminaDrain(unit) → bool, each run frame:                 [C] (fn:sub_0057F240_RunStaminaDrain@0x0057F240, run:2026-10-27-anim, all of D1)
       if the unit's room is a town: return 1                       ; [C] 4 685 town drains, run:2026-10-30-anim-p3b
-      if the unit has no inventory: return 0                        ; [I] read from the code
+      if the unit has no inventory: return 0                        ; [I] read from the code (fn:sub_0057F240_RunStaminaDrain@0x0057F240)
       q: i32 ← CharStats.RunDrain × 2
       q ← q × (Armor[body location 3].speed ÷ 10 + 1)              ; signed: speed 0, 5, 10 → × 1, 1, 2
       if stat154 ≠ 0: q ← q + (q × stat154) ÷ 100                  ; signed, toward zero
@@ -307,7 +307,7 @@ D1. RunStaminaDrain(unit) → bool, each run frame:                 [C] (fn:sub_
 
 ```
 E1. PathPlanKnockback (path type 8):                               [C] (fn:sub_0067A000_PathPlanKnockback@0x0067A000, run:2026-10-30-anim-p3b, run:2026-11-16-sweep2-s6f, all of E1)
-      n: i32 ← (path.+0x90 >> 1) + 1                               ; +0x90 = 5 → n 3; [I] 10 (base class 78) → n 6
+      n: i32 ← (path.+0x90 >> 1) + 1                               ; +0x90 = 5 → n 3; [I] 10 (base class 78) → n 6 (0x005A77E3–0x005A785F, fn:sub_0067A000_PathPlanKnockback@0x0067A000)
       (dx, dy) ← the unit's subtile − the attacker's;  M ← max(|dx|, |dy|)
       point ← the unit's subtile + (n·dx ÷ M, n·dy ÷ M)            ; signed; unchanged when M = 0
       point ← PathLineFree(ctx.start, point)                       ; 0x00679720: path/search A4, its last free point when blocked

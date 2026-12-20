@@ -5,7 +5,7 @@ target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [rng, stats/aggregate, stats/states, monsters/stats, skills/dispatch, combat/overview, combat/delivery, objects]
 consumed_by: [anim/movement, skills/dispatch, skills/missiles, combat/overview, combat/delivery, objects, sim/frame]
 tags: {C: 176, I: 86, L: 22}
-updated: 2026-11-19
+updated: 2026-12-20
 ---
 
 # Animation timing: modes, records, the schedule, the frame advance, rates, breakpoints and the gates
@@ -738,13 +738,13 @@ J2. UNIT_AnimSetRate(unit):                                        [C] (fn:UNIT_
       (type, class, mode) ← display values;  UNIT_AnimSetRecord(unit, type, class, mode);  spd: u32 ← rec.speed
       if IsCast(type, mode):              X ← min(100 + B_FCR, 175);  q ← (spd × X) mod 2³² ÷ 100 (unsigned)
       else if (type, mode) ∈ {(0, 9), (1, 6)}:
-                                          X ← B_FBR + (HasState(unit, 101) ? 100 : 50);  q ← max(1, (spd × X) mod 2³² ÷ 100)   ; [I] the 1: no case
+                                          X ← B_FBR + (HasState(unit, 101) ? 100 : 50);  q ← max(1, (spd × X) mod 2³² ÷ 100)   ; [I] the 1: no case (fn:UNIT_AnimSetRate@0x00623F50)
       else if (type, mode) ∈ {(0, 4), (1, 3)}:
                                           X ← B_FHR + 50;  q ← (spd × X) mod 2³² ÷ 100
       else if (type, mode) ∈ {(0, 19), (1, 13)}:
                                           q ← vbase(type, class, mode);  PathSetSpeed(path, 0x1000)
       else if IsMove(type, mode, class):
-                                          if no path: return                                ; +0x4C kept; [I] no case
+                                          if no path: return                                ; +0x4C kept; [I] no case (fn:UNIT_AnimSetRate@0x00623F50)
                                           X ← max(B_FRW + stat67, 25)                         ; the floor 25: monster calls only
                                           q ← (vbase × X) ÷ 100 (signed);  PathSetSpeed(path, (pbase × X) ÷ 100)   ; anim/movement A1
       else if IsAttack(type, mode, class):
@@ -753,12 +753,12 @@ J2. UNIT_AnimSetRate(unit):                                        [C] (fn:UNIT_
                                           if UNIT_CanDualWield(unit) and both hands hold a usable weapon (type 45):
                                             X ← X + (stat68(R) + stat68(L)) ÷ 2 − stat68(R)       ; R body location 4, L 5
                                           if unit.type = 0 and unit.mode = 18: X ← X − 30        ; the real type and mode
-                                          X ← clamp(X, 15, 175)                               ; the floor 15 met at X 10; [I] X 11–14
+                                          X ← clamp(X, 15, 175)                               ; the floor 15 met at X 10; [I] X 11–14 (fn:UNIT_AnimSetRate@0x00623F50)
                                           base ← (HasStateFlag(unit, 38) and w ← WereformAttackBase(unit), w ≠ 0) ? w : spd
                                           q ← (base × X) mod 2³² ÷ 100 (unsigned)
       else if IsFixed(type, mode, class): q ← spd
       else:                               q ← (spd × clamp(stat69, 15, 175)) ÷ 100 (unsigned)
-      q ← q ≤ 0 ? 0 : min(q, 0x7FFF);  +0x4C ← (i16) q             ; signed test, then the cap; [I] neither reached
+      q ← q ≤ 0 ? 0 : min(q, 0x7FFF);  +0x4C ← (i16) q             ; signed test, then the cap; [I] neither reached (fn:UNIT_AnimSetRate@0x00623F50)
       if cast or attack: +0x3C ← (i32)(i16) q                     ; the sequence step
 ```
 
