@@ -9,7 +9,7 @@
 
 In [`docs/formats/README.md`](../formats/README.md) and [`docs/formats/mpq.md`](../formats/mpq.md), two complete media families shipped in the 1.14 archives remain marked out of scope:
 
-1. **Bitmap fonts and glyph metrics:** 16 `.tbl` metric files and `default.map` under `data/local/font/latin/`, paired with 14 `.dc6` glyph atlases under `data/local/font/`. [`tbl.md`](../formats/tbl.md) explicitly stops short of font metric `.tbl` files, and `UNICODE_LoadFontMap` (`fn:UNICODE_LoadFontMap@0x00527790`) is only partially traced from string loading. Without font metrics, colour-escape parsing (`ÿc`) and word-wrap rules, client tooltip and panel layout ([plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md)) cannot compute exact line widths or box sizes.
+1. **Bitmap fonts and glyph metrics:** 16 `.tbl` metric files and `default.map` under `data/local/font/latin/`, paired with 14 `.dc6` glyph atlases under `data/local/font/`. [`tbl.md`](../formats/tbl.md) explicitly stops short of font metric `.tbl` files, and `UNICODE_LoadFontMap` (`fn:UNICODE_LoadFontMap@0x00527790`) is only partially traced from string loading. Without font metrics, colour-escape parsing (`ÿc`) and word-wrap rules, client tooltip and panel layout ([plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md)) cannot compute exact line widths or box sizes.
 2. **Audio, music and NPC speech:** 579 `.wav` files in `workspace/merged/`, five unmerged audio archives in `workspace/mpq/` (`d2sfx` 2 328 entries, `d2speech` 1 565, `d2music` 41, `d2xmusic` 10, `d2xtalk` 476), three excel tables (`Sounds`, `MonSounds`, `SoundEnviron`), and the runtime sound subsystem (`fn:sub_00481950_SoundTablesLoad@0x00481950`, `data:g_SoundsTable@0x007BC9A0`, `fn:sub_004B9A00_SoundPlay@0x004B9A00`, `fn:sub_004E42E0_SoundEnvTick@0x004E42E0`) already located during [`archaeology/0003`](../findings/archaeology/0003-sound-draws.md). Notably, `sounds.bin` stores only 2 bytes per row while `Sounds.txt` has 4 699 multi-column rows, meaning the client's sound metadata path in `Game.exe` has never been specified.
 
 Video cutscenes (`d2video.mpq` 16 entries, `d2xvideo.mpq` 4 entries) are self-contained Bink/Smacker streams triggered only at act transitions and carry no interactive game logic.
@@ -28,7 +28,7 @@ Out of scope stay **OS audio driver backends** (DirectSound buffer mixing, waveO
 ### Positive
 
 - Closes the remaining undescribed `.tbl`, `.map` and `.wav` / audio-MPQ coverage gaps in [`docs/formats/README.md`](../formats/README.md) and [`docs/formats/mpq.md`](../formats/mpq.md).
-- Gives [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) exact pixel-width and line-wrap primitives so tooltip and UI layout claims are arithmetic rather than approximations.
+- Gives [plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) exact pixel-width and line-wrap primitives so tooltip and UI layout claims are arithmetic rather than approximations.
 - Resolves how `Game.exe` reconciles 2-byte `sounds.bin` records with `data:g_SoundsTable@0x007BC9A0` and `Sounds.txt`, turning `Sounds.md`, `MonSounds.md` and `SoundEnviron.md` from data-only stubs into code-anchored specs.
 
 ### Negative

@@ -6,7 +6,7 @@ files `<char>.ma0` through `<char>.ma3`.
 
 **Sources:** no external lead; byte layouts were derived directly from the harness save files under
 `workspace/`. Runtime read/write triggers, `.map` slot selection, and cell-list roles are left to
-[plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2b. Nothing is registered in
+[plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2b. Nothing is registered in
 [sources.md](../sources.md). Field names are ours.
 
 **Scope of the tags.** `[C]` rows describe the **bytes** across the 3 observed `.map` files and 6
@@ -95,7 +95,7 @@ all 6 blocks is sorted in non-decreasing `(y, x)` order (`unsorted_lists=0`).
 ## Open questions
 
 - `[L]` Meaning of `.map` `+0x00` (`12`) and `+0x04` (`1` vs `3`), and how the client selects, rotates,
-  or clears `.ma0`–`.ma3` across difficulties or map-seed changes ([plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2b).
+  or clears `.ma0`–`.ma3` across difficulties or map-seed changes ([plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2b).
 - `[L]` Meaning of layer header `+0x00`, `+0x08` (always `0` in observed files), `+0x0C` (`0x2F2ED81B`),
   and the exact runtime role of each of the four cell lists (`list0` floors, `list1` walls, `list2`
   objects, `list3` extras — unexercised in the 6 observed blocks; Phase 2b).

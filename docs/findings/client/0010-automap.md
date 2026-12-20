@@ -2,7 +2,7 @@
 
 > **Subsystem:** client/automap
 > **Question:** How does the 1.14d client match DT1 room tiles against `AutoMap.txt`, insert and deduplicate automap cells, persist and reload `.map` and `.ma0`–`.ma3` files (resolving all open `[L]` fields in `docs/formats/automap-ma.md`), reveal tiles and units during exploration, and render dynamic markers, zoom, scroll, fade and HUD overlays?
-> **Date:** 2026-12-20   **Plan:** [0080](../../plans/0080-client-ui-tooltips-automap-prediction.md) Phases 2b & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client gdb verification)
+> **Date:** 2026-12-20   **Plan:** [0080](../../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phases 2b & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client gdb verification)
 
 Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`), ADR-0015 p-code emulation (`run:2026-12-20-tooltips-automap-emu`, `tools/tooltips_model.py`, `84/84` automap cases over all `3 286` real rows of shipped `AutoMap.txt`, `0` mismatches), and live single-player client gdb corroboration (`run:2026-12-20-client-ui-live`, `tools/client_ui_check.py` + `tools/automap_ma.py`, `11 051/11 051` `am_cell_find`, `3 026/3 026` `am_tile_proj`, `42/42` `am_reveal_dist`, and `2 291/2 291` `am_ma_files` bit-for-bit across `4` post-exit `.map`/`.ma0` pairs incl. multi-layer Town `0` + Catacombs L2 `22` and reload deduplication, `0` mismatches). Resolves every `[L]` open question left by the Phase 1 binary format survey ([automap-ma.md](../../formats/automap-ma.md)) and table survey ([AutoMap.md](../../tables/AutoMap.md)).
 

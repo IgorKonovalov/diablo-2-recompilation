@@ -26,7 +26,7 @@
 
 ## Tile-rule and cel distribution (plan 0080 Phase 1)
 
-Surveyed across all **3 286** data rows by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; runtime matching rules are `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2b).
+Surveyed across all **3 286** data rows by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; runtime matching rules are `[L]` pending [plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2b).
 
 - `[C]` **`LevelName`:** **34** distinct level groups across Acts 1–5 (11 Act 1, 8 Act 2, 6 Act 3, 3 Act 4, 6 Act 5; largest `4 Lava` ×334, `5 Barricade` ×263, `3 Kurast` ×237, `3 Town` ×223, `2 Desert` ×211; smallest `2 Arcane` ×8). (tbl:AutoMap.txt:LevelName)
 - `[C]` **`TileName`:** **14** distinct tile families: `fl` (1 691), `wr` (283), `wl` (281), `wtll` (145), `wbl` (134), `wtr` (131), `wbr` (118), `wtlr` (115), `wre` (90), `wrd` (87), `wld` (84), `wle` (62), `co` (51), `tr` (14). (tbl:AutoMap.txt:TileName)

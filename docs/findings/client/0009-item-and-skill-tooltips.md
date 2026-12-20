@@ -2,7 +2,7 @@
 
 > **Subsystem:** client/tooltips
 > **Question:** How does the 1.14d client assemble item hover tooltips (colour codes, name, base attributes, requirements, prices, gems/runewords, set bonuses, `descpriority` ordering, `dgrp` merging, and every `descfunc` ID) and skill tooltips (`SkillDesc` tree/speedbar/HUD layouts, `skilldesccode.bin` `CALC_Eval` invocations, every `descline` ID, and character-screen `descdam`/`descatt` dispatch)?
-> **Date:** 2026-12-20   **Plan:** [0080](../../plans/0080-client-ui-tooltips-automap-prediction.md) Phases 2a & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client gdb verification)
+> **Date:** 2026-12-20   **Plan:** [0080](../../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phases 2a & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client gdb verification)
 
 Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`), ADR-0015 p-code emulation (`run:2026-12-20-tooltips-automap-emu`, `tools/tooltips_model.py`, `203/203` total cases including `119` tooltip cases in `11` families, `0` mismatches), and live single-player client gdb corroboration (`run:2026-12-20-client-ui-live`, `tools/client_ui_check.py`, `69/69` `item_eval_stat`, `69/69` `item_format_stat`, `18/18` `item_tooltip_struct`, `284/284` `sd_descline_tbl`, `56/56` `sd_descline_fmt`, `32/32` `sd_helpers`, `17/17` `sd_tooltip_struct`, `0` mismatches). Builds on the Phase 1 table surveys ([ItemStatCost.md](../../tables/ItemStatCost.md), [SkillDesc.md](../../tables/SkillDesc.md)), the font engine spec ([fonts.md](../../specs/client/fonts.md)), and the calc VM spec ([calc.md](../../specs/data/calc.md)).
 

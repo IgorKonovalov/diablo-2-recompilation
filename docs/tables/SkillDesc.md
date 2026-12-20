@@ -33,7 +33,7 @@
 
 ## Tooltips and skill-tree layout (plan 0080 Phase 1)
 
-Client tooltip formatter IDs and tree-position ranges across all **221** rows, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2a).
+Client tooltip formatter IDs and tree-position ranges across all **221** rows, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2a).
 
 - `[C]` **All description lines (`descline1..6`, `dsc2line1..4`, `dsc3line1..7`):** **1 135** non-blank cells across **62** distinct formatter IDs in `1..73`:
   - `descline1..6` (`667` cells, `52` distinct IDs): `1` (142), `2` (131), `3` (39), `4` (10), `5` (12), `6` (1), `7` (22), `8` (16), `9` (30), `10` (52), `11` (20), `12` (46), `13` (15), `14` (8), `17` (1), `18` (1), `19` (41), `22` (4), `23` (5), `24` (5), `26` (2), `27` (3), `29` (1), `30` (1), `31` (3), `32` (2), `33` (1), `35` (1), `36` (3), `37` (2), `38` (5), `39` (2), `41` (1), `43` (1), `47` (1), `48` (1), `49` (1), `50` (1), `51` (7), `52` (5), `53` (1), `54` (1), `55` (1), `56` (1), `57` (1), `59` (1), `61` (1), `62` (5), `66` (3), `67` (1), `70` (3), `72` (3). (tbl:SkillDesc.txt:descline1)

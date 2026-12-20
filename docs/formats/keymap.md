@@ -9,7 +9,7 @@ harness saves).
 and the harness saves. Known client readers are cited from
 [data/0006 § 5](../findings/data/0006-loaded-tables-and-bundles.md#5-lutdn1-the-colour-dat-files-the-key-maps-gatewaystxt-the-npc-dialogue-files-plan-item-5)
 (`0x00469650`, `0x00469780`, `0x004698D0`); runtime action-ID names and dispatch are left to
-[plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2c. Nothing is registered in
+[plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2c. Nothing is registered in
 [sources.md](../sources.md). Field names are ours.
 
 **Scope of the tags.** `[C]` rows describe the **bytes** across the 2 MPQ `.key` files
@@ -79,4 +79,4 @@ flowchart LR
 - `[L]` Exact mapping from `action_id` (`0..56`, plus `57..75` in `defaultdebug.key`) to client UI/input
   actions, confirmed field widths in `0x00469650`/`0x00469780`/`0x004698D0`, meaning of `slot` (`1` vs
   `0`) and synthetic key codes `0x0100..0x0104`, and why version `36` carries `"WS"` + `file_size` while
-  version `37` omits them ([plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2c).
+  version `37` omits them ([plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2c).

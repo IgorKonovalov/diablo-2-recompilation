@@ -577,7 +577,7 @@ The rate and velocity stats, the rows with `UpdateAnimRate`, and the property co
 
 ## Tooltips (plan 0080 Phase 1)
 
-Client tooltip formatting columns, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2a). Offsets are [§ Columns](#columns) (`[C]`, `excel_bin.py diff`).
+Client tooltip formatting columns, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2a). Offsets are [§ Columns](#columns) (`[C]`, `excel_bin.py diff`).
 
 - `[C]` **`descfunc` (`+0x036` u8):** non-zero on **207** of 359 rows (`152` blank), using **23** distinct non-zero IDs in `1..28`: `1` (41), `2` (24), `3` (19), `4` (24), `5` (1), `6` (20), `7` (10), `8` (5), `9` (1), `11` (1), `12` (2), `13` (1), `14` (1), `15` (6), `16` (1), `17` (17), `18` (18), `20` (9), `22` (2), `23` (1), `24` (1), `27` (1), `28` (1). IDs `10`, `19`, `21`, `25`, `26` appear on no stock row's `descfunc` (`19` appears on `dgrpfunc`, below). (tbl:ItemStatCost.txt:descfunc)
 - `[C]` **`descval` (`+0x037` u8):** `0` on **179** rows (`162` blank + `17` explicit `0`), `1` on **140** rows, `2` on **40** rows. (tbl:ItemStatCost.txt:descval)
