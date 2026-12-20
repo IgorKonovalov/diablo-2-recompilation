@@ -116,7 +116,7 @@ Unit types (`0..5`), modes, storage pages, `ilvl`, `StatList`, and `.d2s` item b
 ## Open questions
 
 - [L] **Two-client TCP/IP runtime capture (`CltStreamFrame` and multiplayer-only opcodes).** By the 2026-12-19 owner
-  scope ruling ([plan 0061](../../plans/0061-message-catalogue.md)), Phase 2 ran on a single local client (Slot 1),
+  scope ruling ([plan 0061](../../plans/done/0061-message-catalogue.md)), Phase 2 ran on a single local client (Slot 1),
   leaving network stream framing (`CltStreamFrame`) and unexercised multiplayer party, trade, hostility, corpse, and
   peer-motion opcodes inferred on wire bytes ([messages.md § Open questions](messages.md#open-questions)).
 - [L] **Transport, Huffman compression, Battle.net/realm and Warden internals.** Excluded from project scope by
