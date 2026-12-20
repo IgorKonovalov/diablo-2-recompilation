@@ -23,6 +23,60 @@ WOO_HEADER_SIZE = 12
 WOO_RECORD_SIZE = 14
 KAMAP_MAGIC = b"KAMAP\n"
 
+# 14 stock font IDs (0..13) in g_FontNames@0x006DC980
+FONT_NAMES = (
+    "Font8",
+    "Font16",
+    "Font30",
+    "Font42",
+    "FontFormal10",
+    "FontFormal12",
+    "Font6",
+    "Font24",
+    "FontFormal11",
+    "FontExocet10",
+    "FontRidiculous",
+    "FontExocet8",
+    "ReallyTheLastSucker",
+    "FontInGameChat",
+)
+
+# 13 stock text RGB triples (0..12) from g_TextColors@0x007434D8 / pal.pl2+0x6B600
+TEXT_COLORS = (
+    (0xFF, 0xFF, 0xFF),  # 0 ('0'): white
+    (0xFF, 0x4D, 0x4D),  # 1 ('1'): red
+    (0x00, 0xFF, 0x00),  # 2 ('2'): green
+    (0x69, 0x69, 0xFF),  # 3 ('3'): blue
+    (0xC7, 0xB3, 0x77),  # 4 ('4'): gold
+    (0x69, 0x69, 0x69),  # 5 ('5'): grey
+    (0x00, 0x00, 0x00),  # 6 ('6'): black
+    (0xD0, 0xC2, 0x7D),  # 7 ('7'): tan
+    (0xFF, 0xA8, 0x00),  # 8 ('8'): orange
+    (0xFF, 0xFF, 0x64),  # 9 ('9'): yellow
+    (0x00, 0x80, 0x00),  # 10 (':'): dark green
+    (0xAE, 0x00, 0xFF),  # 11 (';'): purple
+    (0x00, 0xC8, 0x00),  # 12 ('<'): medium green
+)
+
+# 256-bit allowed-character bitmap at 0x006DC9B8 (8 little-endian u32s)
+VALID_CHAR_BITMAP = (
+    0x00000000,
+    0xFFFFFFFF,
+    0xFFFFFFFF,
+    0x7FFFFFFF,
+    0x00060000,
+    0xFFFFFFFF,
+    0xFFFFFFFF,
+    0xFFFFFFFF,
+)
+
+# CJK kinsoku characters forbidden at start of wrapped line in UNICODE_IsWordBreak@0x00526D30
+CJK_FORBIDDEN_START = frozenset((
+    0x2026, 0x3001, 0x3002, 0xFF01, 0xFF0C, 0xFF0E, 0xFF1F, 0xFF61, 0xFF64,
+))
+
+_ISSPACE_BYTES = frozenset((0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20))
+
 _DEFAULT_TBL_RE = re.compile(r"^0x([0-9A-Fa-f]+)\t0x([0-9A-Fa-f]+)\t#")
 _FONTER_TBL_RE = re.compile(r"^([0-9A-Fa-f]{4})\s+([0-9A-Fa-f]{2})$")
 
@@ -137,6 +191,375 @@ def parse_width_txt(data):
         tok = ln[:-1] if ln.endswith(",") else ln
         vals.append(int(tok))
     return [(vals[i], vals[i + 1]) for i in range(0, len(vals), 2)]
+
+
+def _trunc_div(a, b):
+    """C signed integer division truncating toward zero."""
+    q = abs(a) // abs(b)
+    return -q if (a < 0) ^ (b < 0) else q
+
+
+def _c_isspace(code):
+    return code < 0x100 and code in _ISSPACE_BYTES
+
+
+def to_utf16_units(text):
+    """Convert a Python str or sequence of u16 ints to a list of u16 code units (stops at NUL)."""
+    if isinstance(text, str):
+        units = [ord(ch) & 0xFFFF for ch in text]
+    else:
+        units = [int(u) & 0xFFFF for u in text]
+    out = []
+    for u in units:
+        if u == 0:
+            break
+        out.append(u)
+    return out
+
+
+def lookup_latin(font, code):
+    """Model fn:FONT_LookupGlyphLatin@0x00501650: direct index if <= 0xFF else glyph[0]."""
+    code &= 0xFFFF
+    if code > 0xFF:
+        return font["glyphs"][0]
+    return font["glyphs"][code]
+
+
+def lookup_bsearch(font, code):
+    """Model fn:FONT_LookupGlyphBSearch@0x00501690: binary search on u16 code, fallback glyph[31]."""
+    code &= 0xFFFF
+    glyphs = font["glyphs"]
+    lo = 0
+    hi = font["count"] - 1
+    iters = 0
+    if hi >= 0:
+        while True:
+            mid = _trunc_div(lo + hi, 2)
+            g = glyphs[mid]
+            iters += 1
+            if code == g["code"]:
+                return g
+            if code < g["code"]:
+                hi = mid - 1
+            else:
+                lo = mid + 1
+            if iters >= 1001 or lo > hi:
+                break
+    if len(glyphs) > 31:
+        return glyphs[31]
+    return {"index": 31, "code": None, "width": 0, "height": font["height"], "frame": 0}
+
+
+def measure_width_n(font, units, n_chars, lookup_fn=lookup_latin):
+    """Model fn:FONT_GetTextWidthN@0x00501730.
+
+    Skips '\\n' (0x000A). Skips 3 units for 'ÿc0'..'ÿc6' ONLY when i + 3 < n_chars.
+    """
+    units = to_utf16_units(units)
+    n = len(units)
+    width = 0
+    i = 0
+    while i < n and i < n_chars:
+        u = units[i]
+        if u == 0x0A:
+            i += 1
+            continue
+        if (
+            i + 3 < n_chars
+            and u == 0xFF
+            and i + 1 < n and units[i + 1] == 0x63
+            and i + 2 < n and 0x30 <= units[i + 2] < 0x37
+        ):
+            i += 3
+            continue
+        width += lookup_fn(font, u)["width"]
+        i += 1
+    return width
+
+
+def measure_raw_width_n(font, units, n_chars, lookup_fn=lookup_latin):
+    """Model fn:FONT_GetRawWidthN@0x005017D0: no escape stripping, skips '\\n'."""
+    units = to_utf16_units(units)
+    n = len(units)
+    width = 0
+    i = 0
+    while i < n and i < n_chars:
+        u = units[i]
+        if u != 0x0A:
+            width += lookup_fn(font, u)["width"]
+        i += 1
+    return width
+
+
+def measure_raw_width(font, units, lookup_fn=lookup_latin):
+    """Model fn:FONT_GetRawWidth@0x00501820."""
+    units = to_utf16_units(units)
+    return measure_raw_width_n(font, units, len(units), lookup_fn=lookup_fn)
+
+
+def measure_text_width(font, units, lookup_fn=lookup_latin):
+    """Model fn:FONT_GetTextWidth@0x00501840: max pixel width across '\\n'-separated lines.
+
+    On 0x00FF: if next unit case-insensitively matches 'm' (0x4D/0x6D), adds width of glyph 'm'
+    (0x006D); else adds 0. Always advances by 3 units.
+    """
+    units = to_utf16_units(units)
+    n = len(units)
+    best = 0
+    cur = 0
+    i = 0
+    while i < n:
+        u = units[i]
+        if u == 0:
+            break
+        if u == 0x0A:
+            if cur > best:
+                best = cur
+            cur = 0
+            i += 1
+        elif u == 0xFF:
+            nxt = units[i + 1] if (i + 1) < n else 0
+            if nxt in (0x4D, 0x6D):
+                cur += lookup_fn(font, 0x6D)["width"]
+            i += 3
+        else:
+            cur += lookup_fn(font, u)["width"]
+            i += 1
+    return max(best, cur)
+
+
+def measure_line_width(font, units, lookup_fn=lookup_latin):
+    """Model fn:FONT_GetLineWidth@0x00501910: pixel width up to first '\\n' or NUL."""
+    units = to_utf16_units(units)
+    n = len(units)
+    cur = 0
+    i = 0
+    while i < n:
+        u = units[i]
+        if u == 0x0A:
+            return cur
+        if u == 0xFF:
+            nxt = units[i + 1] if (i + 1) < n else 0
+            if nxt in (0x4D, 0x6D):
+                cur += lookup_fn(font, 0x6D)["width"]
+            i += 3
+        else:
+            cur += lookup_fn(font, u)["width"]
+            i += 1
+    return cur
+
+
+def measure_text_height(font, units, line_height_num=16):
+    """Model fn:FONT_GetTextHeight@0x005019C0."""
+    units = to_utf16_units(units)
+    lines = 1 + sum(1 for u in units if u == 0x0A)
+    return _trunc_div(font["height"] * line_height_num * lines, 10)
+
+
+def is_valid_char(byte_val):
+    """Model fn:FONT_IsValidChar@0x00502550."""
+    b = byte_val & 0xFF
+    if b == 0xFF:
+        return 0
+    return (VALID_CHAR_BITMAP[b >> 5] >> (b & 31)) & 1
+
+
+def draw_text_steps(font, units, x, y, box_w, color, centered=0, lookup_fn=lookup_latin, line_spacing_num=16):
+    """Model fn:FONT_DrawText@0x00501A80: return list of (frame, x, y, color) draw calls."""
+    units = to_utf16_units(units)
+    n = len(units)
+    base_x = x
+    if centered != 0:
+        lw = measure_line_width(font, units, lookup_fn=lookup_fn)
+        x = base_x + ((box_w - lw) >> 1)
+    calls = []
+    i = 0
+    while i < n:
+        u = units[i]
+        if u == 0xFF:
+            nxt = units[i + 1] if (i + 1) < n else 0
+            # UNICODE_Strncmp(&p[1], L"c", 1) returns 0 iff nxt == 'c' OR nxt == 0
+            if nxt == 0x63 or nxt == 0:
+                if i + 2 < n:
+                    c = units[i + 2] - 0x30
+                    if c >= 13:
+                        c = 0
+                    color = c
+                    i += 3
+                else:
+                    color = 0
+                    i += 2
+                continue
+            g = lookup_fn(font, u)
+            calls.append((g["frame"], x, y, color))
+            x += g["width"]
+            i += 1
+        elif u == 0x0A:
+            i += 1
+            if centered != 0:
+                lw = measure_line_width(font, units[i:], lookup_fn=lookup_fn)
+                x = base_x + ((box_w - lw) >> 1)
+            else:
+                x = base_x
+            y += _trunc_div(-(font["height"] * line_spacing_num), 10)
+        else:
+            g = lookup_fn(font, u)
+            calls.append((g["frame"], x, y, color))
+            x += g["width"]
+            i += 1
+    return calls
+
+
+def is_word_break(units, idx, lang_id=0):
+    """Model fn:UNICODE_IsWordBreak@0x00526D30 (units includes trailing NUL if idx == len)."""
+    if idx == 0:
+        return 1
+    u = units[idx] if idx < len(units) else 0
+    if lang_id in (6, 8, 9):
+        if u in CJK_FORBIDDEN_START:
+            return 0
+        if (0x61 <= u <= 0x7A) or (0xFF41 <= u <= 0xFF5A):
+            return 0
+        if (0x41 <= u <= 0x5A) or (0xFF21 <= u <= 0xFF3A):
+            return 0
+        if (0x30 <= u <= 0x39) or (0xFF10 <= u <= 0xFF19):
+            return 0
+        return 1
+    if _c_isspace(u):
+        return 0
+    prev = units[idx - 1] if (idx - 1) < len(units) else 0
+    if _c_isspace(prev):
+        return 1
+    return 0
+
+
+def _wrap_alloc_slice(units, start, count, trim_leading):
+    if trim_leading and start < len(units) and _c_isspace(units[start]):
+        start += 1
+        count -= 1
+    return units[start:start + max(0, count)]
+
+
+def wrap_first_line(font, units, max_width, lang_id=0, lookup_fn=lookup_latin):
+    """Model first line decision of fn:FONT_WrapText@0x00502970.
+
+    Returns (mode, slice_units, next_start) where mode is 'single', 'hard', or 'word'.
+    """
+    units = to_utf16_units(units)
+    n = len(units)
+    if measure_width_n(font, units, n, lookup_fn=lookup_fn) <= max_width:
+        return ("single", list(units), n + 1)
+    start = 0
+    end = n
+    if n > start:
+        while end > start:
+            w = measure_width_n(font, units[start:], end - start + 1, lookup_fn=lookup_fn)
+            if w <= max_width:
+                while end > start and end != n and is_word_break(units[start:], end - start + 1, lang_id=lang_id) == 0:
+                    end -= 1
+                break
+            end -= 1
+    if end == start:
+        end = n
+        while end > start and measure_width_n(font, units[start:], end - start + 1, lookup_fn=lookup_fn) > max_width:
+            end -= 1
+        line = _wrap_alloc_slice(units, start, end - start + 1, trim_leading=True)
+        return ("hard", line, end + 1)
+    line = _wrap_alloc_slice(units, start, end - start + 1, trim_leading=True)
+    return ("word", line, end + 1)
+
+
+def wrap_text(font, units, max_width, lang_id=0, lookup_fn=lookup_latin):
+    """Model full linked-list output of fn:FONT_WrapText@0x00502970."""
+    units = to_utf16_units(units)
+    n = len(units)
+    if measure_width_n(font, units, n, lookup_fn=lookup_fn) <= max_width:
+        return [list(units)]
+    out = []
+    start = 0
+    while start <= n:
+        end = n
+        if n > start:
+            while end > start:
+                w = measure_width_n(font, units[start:], end - start + 1, lookup_fn=lookup_fn)
+                if w <= max_width:
+                    while end > start and end != n and is_word_break(units[start:], end - start + 1, lang_id=lang_id) == 0:
+                        end -= 1
+                    break
+                end -= 1
+        if end == start:
+            end = n
+            while end > start and measure_width_n(font, units[start:], end - start + 1, lookup_fn=lookup_fn) > max_width:
+                end -= 1
+            out.append(_wrap_alloc_slice(units, start, end - start + 1, trim_leading=True))
+            start = end + 1
+            continue
+        out.append(_wrap_alloc_slice(units, start, end - start + 1, trim_leading=True))
+        start = end + 1
+    return out
+
+
+def truncate_to_width(font, units, max_width, lookup_fn=lookup_latin):
+    """Model fn:TEXTBOX_TruncateToWidth@0x004FBEE0 (in-place NUL at first prefix >= max_width)."""
+    units = to_utf16_units(units)
+    keep = 0
+    for i in range(len(units)):
+        if measure_raw_width_n(font, units, i + 1, lookup_fn=lookup_fn) >= max_width:
+            break
+        keep = i + 1
+    return units[:keep]
+
+
+def truncate_with_ellipsis(font, units, max_width, lookup_fn=lookup_latin):
+    """Model fn:FONT_TruncateWithEllipsis@0x00503EC0."""
+    units = to_utf16_units(units)
+    # 0x00526F70 converts up to 299 chars narrowing to low byte
+    narrow = [u & 0xFF for u in units[:299]]
+    # stops at first NUL byte in narrow
+    if 0 in narrow:
+        narrow = narrow[:narrow.index(0)]
+    n = len(narrow)
+    keep = 0
+    truncated = False
+    for i in range(n):
+        if measure_raw_width_n(font, units, i + 1, lookup_fn=lookup_fn) >= max_width:
+            truncated = True
+            break
+        keep = i + 1
+    out = narrow[:keep]
+    if truncated:
+        out = out + [0x2E, 0x2E, 0x2E]
+    return keep, out[:298]
+
+
+def map_to_unicode(font_map, code):
+    """Model fn:UNICODE_MapToUnicode@0x00527A50 using default.map pairs (low bytes) and indices."""
+    code &= 0xFFFF
+    if code < 0x20:
+        return code
+    pairs = [(a & 0xFF, b & 0xFF) for a, b in font_map["pairs"]]
+    indices = font_map["indices"]
+    hi = len(indices) - 1
+    if hi < 0:
+        return 0xFFFFFFFF
+    lo_val = pairs[indices[0]][0]
+    hi_val = pairs[indices[hi]][0]
+    if code < lo_val or code > hi_val:
+        return 0xFFFFFFFF
+    if code == hi_val:
+        return pairs[indices[hi]][1]
+    lo = 0
+    mid = hi >> 1
+    while hi - lo > 1:
+        v = pairs[indices[mid]][0]
+        if code < v:
+            hi = mid
+        else:
+            lo = mid
+        mid = (hi + lo) >> 1
+    if pairs[indices[mid]][0] != code:
+        return 0xFFFFFFFF
+    return pairs[indices[mid]][1]
 
 
 def _read_bytes(path):
