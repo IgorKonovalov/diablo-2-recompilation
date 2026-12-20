@@ -941,6 +941,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/x73p5` review | 0073 P5 | architect-review | 0 | 14 | 12 | — | accept (Tier A redaction & X6 table review) | 0; 92-page cut 0 failures, closed 0073 |
 | 2026-12-20 | `lane/plans74` | 0074–0081 draft | architect | 0 | 28 | 14 | — | — | — |
 | 2026-12-20 | `lane/approve74` | 0074–0081 approve | architect | 0 | 20 | 3 | — | — | — |
+| 2026-12-20 | `lane/a74p1` | 0074 P1 | archivist | 0 | 21 | 4 | — | — | — |
+| 2026-12-20 | `lane/a74p1` check | 0074 P1 | architect-check | 0 | 3 | 1 | — | accept (Tier B) | 0 (1st Tier B after r61p2 audit) |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
