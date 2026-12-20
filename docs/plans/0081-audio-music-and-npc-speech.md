@@ -1,6 +1,6 @@
 # 0081 — Audio dispatch, `Sounds` / `MonSounds` / `SoundEnviron` tables, act music and NPC speech
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20; Phase 0 ADR-0041 accepted)
 > **Created:** 2026-12-20
 > **Owner skill(s):** human (Phase 0, covered by ADR-0041), archivist (Phase 1), reverser (Phases 2 and 3), spec-writer (Phase 4)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0003-runtime-experiments](../adrs/0003-runtime-experiments.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0031-constants-of-the-code-image](../adrs/0031-constants-of-the-code-image.md), [0041-scope-audio-speech-and-fonts](../adrs/0041-scope-audio-speech-and-fonts.md)

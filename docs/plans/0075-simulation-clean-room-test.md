@@ -1,6 +1,6 @@
 # 0075 — Simulation clean-room test (Set v2): blind clean-room implementation of combat, monster AI and the server frame
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20)
 > **Created:** 2026-12-20
 > **Owner skill(s):** archivist (Phase 1), none / clean-room implementer per ADR-0032 (Phases 2 and 5), architect (Phase 3), reverser + spec-writer (Phase 4, if defects arise)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0014-scope-game-simulation](../adrs/0014-scope-game-simulation.md), [0022-scope-server-frame](../adrs/0022-scope-server-frame.md), [0023-review-tiers-and-gate-first-fixes](../adrs/0023-review-tiers-and-gate-first-fixes.md), [0032-clean-room-implementation-test](../adrs/0032-clean-room-implementation-test.md)

@@ -1,6 +1,6 @@
 # ADR-0041 — Audio dispatch, music, NPC speech and bitmap fonts enter scope
 
-> **Status:** proposed
+> **Status:** accepted (owner, 2026-12-20, with the approval of plans 0074–0081)
 > **Date:** 2026-12-20
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md), [ADR-0005](0005-presentation-formats-tools-only.md) and [ADR-0014](0014-scope-game-simulation.md) (each excluded sound, music, speech and fonts)
 > **Related plan(s):** [0077-bitmap-fonts-and-text-layout](../plans/0077-bitmap-fonts-and-text-layout.md), [0081-audio-music-and-npc-speech](../plans/0081-audio-music-and-npc-speech.md)

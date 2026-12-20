@@ -1,6 +1,6 @@
 # 0074 — Static gaps, corpse-collision remainders, `inventory.bin` diff, AI catalogue instruction audit, and spec `W1` cleanup
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20)
 > **Created:** 2026-12-20
 > **Owner skill(s):** archivist (Phase 1), reverser (Phase 2), spec-writer (Phase 3)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0006-docs-gate](../adrs/0006-docs-gate.md), [0023-review-tiers-and-gate-first-fixes](../adrs/0023-review-tiers-and-gate-first-fixes.md), [0027-archivist-reader-lanes-tier-a](../adrs/0027-archivist-reader-lanes-tier-a.md)

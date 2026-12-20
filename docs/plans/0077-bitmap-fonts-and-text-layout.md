@@ -1,6 +1,6 @@
 # 0077 — Bitmap fonts, glyph metrics, `ÿc` colour escapes and text layout
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20; Phase 0 ADR-0041 accepted)
 > **Created:** 2026-12-20
 > **Owner skill(s):** human (Phase 0), archivist (Phase 1), reverser (Phase 2), spec-writer (Phase 3)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0005-presentation-formats-tools-only](../adrs/0005-presentation-formats-tools-only.md), [0006-docs-gate](../adrs/0006-docs-gate.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0041-scope-audio-speech-and-fonts](../adrs/0041-scope-audio-speech-and-fonts.md)
