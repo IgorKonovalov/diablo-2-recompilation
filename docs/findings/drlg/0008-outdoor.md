@@ -1863,7 +1863,7 @@ for id in lo..hi:                                                    // 0x006776
 ## Plan 0073 Phase 2: clean-room S4 unstated steps (2026-12-19)
 
 Static readings for items `(a)`–`(k)` and `(m)` of the [plan 0064](../../plans/done/0064-clean-room-test.md) S4
-backlog entry under [plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 2 (item `(l)` is in
+backlog entry under [plan 0073](../../plans/done/0073-cleanroom-and-static-sweep.md) Phase 2 (item `(l)` is in
 [drlg/0007 § Plan 0073 Phase 2](0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19)).
 Every code reading below is checked in both Ghidra's decompile and `objdump` / `r2` on the pinned `Game.exe`; single-branch
 separations over the 522 outdoor windows of [run:2026-10-15-drlg-outdoor](experiments.md#run2026-10-15-drlg-outdoor) (2026-12-19

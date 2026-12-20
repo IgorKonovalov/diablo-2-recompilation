@@ -8,7 +8,7 @@ context:
   - ../../plans/0064-cleanroom/S4.md
   - ../../specs/drlg/outdoor.md
   - ../../findings/drlg/0008-outdoor.md
-resolution: "Read and anchored all 13 items (a)-(m) in [drlg/0008-outdoor.md](../../findings/drlg/0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19) (plus § 16.3 zero not1/not2 cells and tools/outdoor_s4_controls.py single-branch separations in [drlg/experiments.md](../../findings/drlg/experiments.md#run2026-10-15-drlg-outdoor)) and [drlg/0007-warps.md](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19) for (l); spec fold scheduled in [plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 3."
+resolution: "Read and anchored all 13 items (a)-(m) in [drlg/0008-outdoor.md](../../findings/drlg/0008-outdoor.md#plan-0073-phase-2-clean-room-s4-unstated-steps-2026-12-19) (plus § 16.3 zero not1/not2 cells and tools/outdoor_s4_controls.py single-branch separations in [drlg/experiments.md](../../findings/drlg/experiments.md#run2026-10-15-drlg-outdoor)) and [drlg/0007-warps.md](../../findings/drlg/0007-warps.md#plan-0073-phase-2-linkanchor-dir-and-outer-steppes-flag-overwrite-2026-12-19) for (l); spec fold scheduled in [plan 0073](../../plans/done/0073-cleanroom-and-static-sweep.md) Phase 3."
 ---
 
 **Steps of drlg/outdoor that no finding states (plan 0064 Phase 4, items 7–11 and 14 of

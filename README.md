@@ -157,12 +157,8 @@ each row.
 
 ### Plans
 
-Open plans ([plans index](docs/plans/README.md)):
-
-- **[0073](docs/plans/0073-cleanroom-and-static-sweep.md)** (`approved`): clean-room DRLG zero-gap sweep, static doc
-  backlog items, and the final public export cut.
-
-Closed plans are in `docs/plans/done/`, listed in the [plans index](docs/plans/README.md).
+All approved plans are complete (`0` open plans); closed plans live in `docs/plans/done/` and are indexed in the
+[plans index](docs/plans/README.md).
 
 ### Supporting material
 
