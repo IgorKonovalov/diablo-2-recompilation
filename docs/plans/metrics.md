@@ -945,6 +945,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/a74p1` check | 0074 P1 | architect-check | 0 | 3 | 1 | — | accept (Tier B) | 0 (1st Tier B after r61p2 audit) |
 | 2026-12-20 | `lane/a75p1` | 0075 P1 | archivist | 0 | 22 | 8 | — | — | — |
 | 2026-12-20 | `lane/a75p1` check | 0075 P1 | architect-check | 0 | 3 | 1 | — | accept (Tier B) | 0 (2nd Tier B after r61p2 audit) |
+| 2026-12-20 | `lane/a77p1` | 0077 P1 | archivist | 0 | 28 | 8 | — | — | — |
+| 2026-12-20 | `lane/a77p1` review | 0077 P1 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; archivist reader lane per ADR-0027, outside Tier B audit count |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
