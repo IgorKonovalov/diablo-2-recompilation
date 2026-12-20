@@ -1002,6 +1002,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/a82fmt review | 0077/0078 sync | architect-review | 0 | 2 | 1 | — | accept (Tier B) | 0; synced font-tbl/item-palette/palette/cof, closed 2 backlog entries, 1st Tier B since r80p2c audit |
 | 2026-12-20 | lane/r81p3 | 0081 P3 | reverser | 0 | 65 | 42 | 1 | — | — |
 | 2026-12-20 | lane/r81p3 review | 0081 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 11111/11111 live --sound checks, 16/16 controls, 49 I->C, 2nd Tier B since r80p2c audit |
+| 2026-12-20 | lane/s81p4 | 0081 P4 | spec-writer | 0 | 28 | 13 | — | — | — |
+| 2026-12-20 | lane/s81p4 review | 0081 P4 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; client/audio C 58/I 39/L 2, Q625..Q640, wiki/audio.md, closed Plan 0081 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
