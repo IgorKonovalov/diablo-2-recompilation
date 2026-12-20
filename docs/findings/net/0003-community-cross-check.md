@@ -2,7 +2,7 @@
 
 > **Subsystem:** net/messages
 > **Question:** what do fetched community protocol documents say about D2GS message framing, storage buffers, equipment and belt positions, entity types, skill IDs, and every in-game client-to-server (`0x00..0x66`) and server-to-client (`0x00..0xAE`) message, and what verdict does each comparable claim get against [net/0001](0001-client-messages.md), [net/0002](0002-server-messages.md), `tools/netmsg.py`, and the owning specs and table docs?
-> **Date:** 2026-12-20   **Plan:** 0061 (Phase 1.3)   **Status:** draft (`lane/r61p1c`)
+> **Date:** 2026-12-20   **Plan:** 0061 (Phase 1.3)   **Status:** reviewed (`lane/r61p1c` review, Tier A, 2026-12-20)
 
 No Ghidra instance, no game session, and no emulation ran in this batch. Every contradicted community claim and four S2C field-label nuances were checked directly against `Game.exe` (`0x00400000` image base) with `objdump`. Our static findings ([net/0001](0001-client-messages.md) and [net/0002](0002-server-messages.md)) and `tools/netmsg.py` were written blind first; all community pages compared below were fetched in this session ([ADR-0007](../../adrs/0007-fetched-leads-only.md)), keyword-scanned before reading ([ADR-0001](../../adrs/0001-target-toolchain-evidence-sources.md)), and registered in [docs/sources.md](../../sources.md) before citation. **Agreement promotes nothing and no confidence tag moves here** ([evidence-rules.md](../../method/evidence-rules.md#community-cross-checks)).
 
