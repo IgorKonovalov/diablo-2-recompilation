@@ -31,6 +31,17 @@
 | line formulas, `b` parts | str, 26 distinct, len <= 72, 3722 blank | +0x0DC .. +0x11C, 17 fields (s32 bytecode offset) | line formulas, second part (bytecode offsets) | [calc.md](../formats/calc.md) | [C] layout |
 | `eol` | int, 0..0, 1 distinct, 0 blank | not compiled | end-of-line marker column; not compiled | — | [C] |
 
+## Tooltips and skill-tree layout (plan 0080 Phase 1)
+
+Client tooltip formatter IDs and tree-position ranges across all **221** rows, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2a).
+
+- `[C]` **All description lines (`descline1..6`, `dsc2line1..4`, `dsc3line1..7`):** **1 135** non-blank cells across **62** distinct formatter IDs in `1..73`:
+  - `descline1..6` (`667` cells, `52` distinct IDs): `1` (142), `2` (131), `3` (39), `4` (10), `5` (12), `6` (1), `7` (22), `8` (16), `9` (30), `10` (52), `11` (20), `12` (46), `13` (15), `14` (8), `17` (1), `18` (1), `19` (41), `22` (4), `23` (5), `24` (5), `26` (2), `27` (3), `29` (1), `30` (1), `31` (3), `32` (2), `33` (1), `35` (1), `36` (3), `37` (2), `38` (5), `39` (2), `41` (1), `43` (1), `47` (1), `48` (1), `49` (1), `50` (1), `51` (7), `52` (5), `53` (1), `54` (1), `55` (1), `56` (1), `57` (1), `59` (1), `61` (1), `62` (5), `66` (3), `67` (1), `70` (3), `72` (3). (tbl:SkillDesc.txt:descline1)
+  - `dsc2line1..4` (`95` cells, `17` distinct IDs): `1` (20), `2` (16), `3` (10), `5` (11), `12` (9), `13` (5), `16` (1), `19` (10), `25` (1), `28` (1), `34` (1), `38` (2), `39` (1), `66` (1), `67` (2), `68` (1), `73` (3). (tbl:SkillDesc.txt:dsc2line1)
+  - `dsc3line1..7` (`373` cells, `7` distinct IDs): `18` (19), `25` (10), `40` (107), `42` (1), `63` (209), `67` (23), `71` (4). (tbl:SkillDesc.txt:dsc3line1)
+- `[C]` **Damage/attack selectors:** `descdam` is non-blank on **110** rows (`1..24`, `24` distinct); `descatt` is non-blank on **49** rows (`1` ×28, `2` ×16, `3` ×1, `4` ×1, `5` ×3). (tbl:SkillDesc.txt:descdam, tbl:SkillDesc.txt:descatt)
+- `[C]` **Skill-tree position and icon ranges:** `SkillPage` `0..3` (`0` ×11, `1` ×70, `2` ×70, `3` ×70), `SkillRow` `0..6` (`0` ×11, `1..6` ×34–37 each), `SkillColumn` `0..3` (`0` ×11, `1` ×72, `2` ×72, `3` ×66), `ListRow` `-1..4` (`-1` ×2, `0` ×5, `1..3` ×70 each, `4` ×4), `ListPool` `0..2` (`0` ×219, `1` ×1, `2` ×1), `IconCel` `0..58` (`30` distinct values). (tbl:SkillDesc.txt:SkillPage, tbl:SkillDesc.txt:IconCel)
+
 ## Interpretation notes
 
 - `[C]` Layout: the calc columns were laid out in plan 0035 ([calc.md](../formats/calc.md)); plan 0068 Phase 1 added the rest (`skilldesc` `u16`, six `u8` tree fields, five `u16` string keys at +0x08..+0x10, `descdam` +0x12, `descatt` +0x14, three element bytes at +0x20..+0x22, three `s16` missile indices at +0x3C..+0x40, the 17 line selectors at +0x42..+0x52, the 34 text keys at +0x54..+0x97) (`python3 -I tools/excel_bin.py diff workspace/merged/data/global/excel skilldesc`: 24 973 cells, 0 unexplained, 1 explained, the blank-cell `revive` formula in `desccalcb2`). The text-key order (all `a` parts, then all `b` parts) is the one that matches every record; both groups carry the same blank key `0x1506` in unused slots.

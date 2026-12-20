@@ -575,6 +575,18 @@ The rate and velocity stats, the rows with `UpdateAnimRate`, and the property co
   the item IAS/FRW/FHR/FBR/FCR terms and `item_slow` the target slow. How each enters a mode's rate, its caps, and
   whether `damage_framerate` (327, `Signed`, `Send Bits` 8, not saved) is a timing stat, are plan 0050 Phase 1.2.
 
+## Tooltips (plan 0080 Phase 1)
+
+Client tooltip formatting columns, surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; formatter semantics are `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2a). Offsets are [§ Columns](#columns) (`[C]`, `excel_bin.py diff`).
+
+- `[C]` **`descfunc` (`+0x036` u8):** non-zero on **207** of 359 rows (`152` blank), using **23** distinct non-zero IDs in `1..28`: `1` (41), `2` (24), `3` (19), `4` (24), `5` (1), `6` (20), `7` (10), `8` (5), `9` (1), `11` (1), `12` (2), `13` (1), `14` (1), `15` (6), `16` (1), `17` (17), `18` (18), `20` (9), `22` (2), `23` (1), `24` (1), `27` (1), `28` (1). IDs `10`, `19`, `21`, `25`, `26` appear on no stock row's `descfunc` (`19` appears on `dgrpfunc`, below). (tbl:ItemStatCost.txt:descfunc)
+- `[C]` **`descval` (`+0x037` u8):** `0` on **179** rows (`162` blank + `17` explicit `0`), `1` on **140** rows, `2` on **40** rows. (tbl:ItemStatCost.txt:descval)
+- `[C]` **`descpriority` (`+0x034` u16):** non-blank on the exact same **207** rows as `descfunc != 0`, range `0..180` (`144` distinct values). (tbl:ItemStatCost.txt:descpriority)
+- `[C]` **`descstrpos` / `descstrneg` / `descstr2` (`+0x038`/`+0x03A`/`+0x03C` u16):** `descstrpos` and `descstrneg` are non-blank on the same **205** rows (`descfunc != 0` except rows `97 item_nonclassskill` (`descfunc=28`) and `107 item_singleskill` (`descfunc=27`)); `descstr2` is non-blank on **36** rows, all carrying the single key `increaseswithplaylevelX`. (tbl:ItemStatCost.txt:descstrpos, tbl:ItemStatCost.txt:descstr2)
+- `[C]` **Tooltip groups (`dgrp`, `dgrpfunc`, `dgrpval`, `dgrpstrpos`, `dgrpstrneg`, `dgrpstr2`):** **2** groups covering **8** rows (`dgrpstr2` is blank on all 359 rows):
+  - `dgrp = 1` (4 rows: `0 strength`, `1 energy`, `2 dexterity`, `3 vitality`): `dgrpfunc = 1`, `dgrpval = 1`, `dgrpstrpos` = `dgrpstrneg` = `Moditem2allattrib`.
+  - `dgrp = 2` (4 rows: `39 fireresist`, `41 lightresist`, `43 coldresist`, `45 poisonresist`): `dgrpfunc = 19`, `dgrpval = 0` (blank), `dgrpstrpos` = `dgrpstrneg` = `strModAllResistances`. (tbl:ItemStatCost.txt:dgrp, tbl:ItemStatCost.txt:dgrpfunc)
+
 ## Interpretation notes
 
 - **Save columns.** [save/0001 § 7–8](../findings/save/0001-d2s-io.md) reads the item property writer and reader:

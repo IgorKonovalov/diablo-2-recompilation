@@ -1,7 +1,7 @@
 # Formats
 
 One file per container or binary format (`mpq.md`, `installer.md`, `excel-bin.md`, `ds1.md`, `dt1.md`,
-`palette.md`, `item-palette.md`, `dc6.md`, `dcc.md`, `cof.md`, `cofbundle.md`, `animdata.md`, `d2s.md`, `expfield.md`, `font-tbl.md`). Owned by `archivist`. Each file covers layout tables with offsets and
+`palette.md`, `item-palette.md`, `dc6.md`, `dcc.md`, `cof.md`, `cofbundle.md`, `animdata.md`, `d2s.md`, `expfield.md`, `font-tbl.md`, `keymap.md`, `automap-ma.md`). Owned by `archivist`. Each file covers layout tables with offsets and
 sizes, endianness, the confidence of every field, and which `tools/` parser implements it.
 
 | format | doc | parser | status |
@@ -22,6 +22,8 @@ sizes, endianness, the confidence of every field, and which `tools/` parser impl
 | golden traces (`.jsonl` conformance cases) | [golden-trace.md](golden-trace.md) | `tools/golden.py` | plan 0059 Phases 1-2, awaiting review |
 | calc formula pools (`*code.bin`) | [calc.md](calc.md) | `tools/calc_survey.py` | plan 0035 Phase 0, awaiting review |
 | font metrics (`.tbl`) & font map (`default.map`) | [font-tbl.md](font-tbl.md) | `tools/font_tbl.py` | plan 0077 Phase 1 |
+| key bindings (`default.key`, `defaultdebug.key`, `<char>.key`) | [keymap.md](keymap.md) | `tools/keymap.py` | plan 0080 Phase 1 |
+| saved automaps (`<char>.map`, `<char>.ma0`–`.ma3`) | [automap-ma.md](automap-ma.md) | `tools/automap_ma.py` | plan 0080 Phase 1 |
 
 ## Item sheets
 
@@ -114,7 +116,7 @@ here means the content was not examined beyond its size and place; the doc rules
 | `.rsrc` | 4 | `local/macui/<lang>/d2resources.rsrc` (13 661 B for `eng`) | out of scope: Mac client UI resources (presentation), not examined |
 | `.pcx` | 4 | `local/macui` (logos, about 1.2 MB each) | out of scope: Mac client logos (presentation), not examined |
 | `.scc` | 2 | `local/macui`, `local/macui/eng` (`vssver.scc`, 48 B) | out of scope: a source-control sidecar with no game content, not examined |
-| `.key` | 2 | `local/cmd/eng/default.key` (1 126 B), `defaultdebug.key` (1 336 B) | out of scope: key maps (input handling). `[I]` `default.key` is read only by the client's key configuration (`0x00469650`, `0x00469780`, `0x004698D0`); `defaultdebug.key` is named nowhere ([data/0006 § 5](../findings/data/0006-loaded-tables-and-bundles.md#5-lutdn1-the-colour-dat-files-the-key-maps-gatewaystxt-the-npc-dialogue-files-plan-item-5)) |
+| `.key` | 2 | `local/cmd/eng/default.key` (1 126 B), `defaultdebug.key` (1 336 B) | described: [keymap.md](keymap.md) (plan 0080 Phase 1, [ADR-0040](../adrs/0040-scope-client-presentation-rendering-ui.md)). `[I]` `default.key` is read only by the client's key configuration (`0x00469650`, `0x00469780`, `0x004698D0`); `defaultdebug.key` is named nowhere ([data/0006 § 5](../findings/data/0006-loaded-tables-and-bundles.md#5-lutdn1-the-colour-dat-files-the-key-maps-gatewaystxt-the-npc-dialogue-files-plan-item-5)) |
 | `.map` | 1 | `local/font/latin/default.map` (1 168 B) | described: [font-tbl.md](font-tbl.md) |
 | `.dn1` | 1 | `global/tiles/act2/town/lut.dn1` (16 758 B) | out of scope: `[I]` never opened, no string `lut.dn1` or `.dn1` in the whole image in any case ([data/0006 § 5](../findings/data/0006-loaded-tables-and-bundles.md#5-lutdn1-the-colour-dat-files-the-key-maps-gatewaystxt-the-npc-dialogue-files-plan-item-5)); no rule reads it, so no format doc |
 | (no extension) | 2 | `data/iamexpansion` (32 B), `data/local/use` (1 B) | `data/local/use`: described in [data/0002](../findings/data/0002-mpq-precedence.md) (`[I]` its first byte is the language id that fills the `%s` of `data\local\lng\%s\string.tbl`; values above 13 become 0). `data/iamexpansion` (32 B, one English sentence): out of scope, `[I]` never opened: no string `iamexpansion`, nor any `iam`, in the pinned image in any case, ASCII or UTF-16 (whole-file scan at the plan 0068 Phase 3 review); not rule-bearing |
