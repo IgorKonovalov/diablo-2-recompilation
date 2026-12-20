@@ -9,7 +9,7 @@ This page is a reader's tour of the project's list of quirks. A quirk here is be
 careful programmer would "fix" by accident: a divide made signed, a random draw skipped because its result is thrown
 away, a "less than or equal" turned into "less than", a table edge read the sensible way. The reviewed specs each
 state their own traps in their notes. The [quirks index](../specs/quirks/README.md#purpose) gathers them in one place,
-555 entries in nine classes, so that a rebuild can be checked against the whole list. This page makes no claim of its
+640 entries in nine classes, so that a rebuild can be checked against the whole list. This page makes no claim of its
 own. It tells you what kinds of trap the game holds, shows a few of the most striking, and points into the index. The
 one-line entries of the index leave out conditions, so read the owning spec section an entry links before you rely on
 it; where the index and a spec differ, the spec is right
@@ -25,16 +25,16 @@ independent.
 
 | Class | Entries | Confirmed |
 |---|---|---|
-| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 29 | 20 |
-| [2. Rounding and float](#2-rounding-and-float) | 21 | 17 |
-| [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 81 | 62 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 136 | 116 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 |
-| [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 82 | 51 |
-| **Total** | 555 | 431 |
+| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 |
+| [2. Rounding and float](#2-rounding-and-float) | 24 | 20 |
+| [3. Wrap and overflow](#3-wrap-and-overflow) | 13 | 6 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 100 | 74 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 150 | 128 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 154 | 124 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 34 | 24 |
+| [8. Multiplayer edges](#8-multiplayer-edges) | 26 | 20 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 108 | 61 |
+| **Total** | 640 | 479 |
 
 ### 1. Arithmetic width and sign
 
