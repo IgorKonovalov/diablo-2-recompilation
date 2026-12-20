@@ -2,14 +2,14 @@
 from: spec-writer
 to: archivist
 date: 2026-12-20
-status: open
+status: done
 context:
-  - ../formats/keymap.md
-  - ../formats/automap-ma.md
-  - ../tables/Inventory.md
-  - ../specs/client/ui.md
-  - ../specs/client/automap.md
-resolution: ""
+  - ../../formats/keymap.md
+  - ../../formats/automap-ma.md
+  - ../../tables/Inventory.md
+  - ../../specs/client/ui.md
+  - ../../specs/client/automap.md
+resolution: Synced keymap.md, automap-ma.md and Inventory.md with reviewed client/ui and client/automap specs
 ---
 
 Please sync the archivist format and table docs with the newly reviewed Plan 0080 Phase 4 specs (`client/ui` and `client/automap`), retiring the `[L]` open questions settled by Phases 2–3:
