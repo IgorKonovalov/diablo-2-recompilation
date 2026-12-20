@@ -530,7 +530,7 @@ Check: `tools/sweep_h4a.py boss` (`SI0`/`SI2` of every `boss`-flag creation) and
 ## Plan 0073 Phase 2: `MonStats2Rec` range checks (2026-12-19)
 
 Static reading of `sub_00451FE0_MonStats2Rec` (`0x00451FE0`–`0x0045201E`, `ECX` = `classId`) for
-[plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
+[plan 0073](../../plans/done/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
 `Game.exe`):
 
 ```c

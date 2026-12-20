@@ -653,7 +653,7 @@ Rows B11 (a) and Q14 of [plan 0039](../../plans/done/0039-backlog-sweep-4.md).
 ## Plan 0073 Phase 2: `LinkAnchor` `dir` and Outer Steppes flag overwrite (2026-12-19)
 
 Static reading of item `(l)` of the [plan 0064](../../plans/done/0064-clean-room-test.md) S4 backlog entry under
-[plan 0073](../../plans/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
+[plan 0073](../../plans/done/0073-cleanroom-and-static-sweep.md) Phase 2 (Ghidra decompile and `objdump` of the pinned
 `Game.exe`):
 
 - [C] **`LinkAnchor` leaves `B.dir[i] = −1`.** `sub_006772C0_LevelLinkBuild` initializes all 15 slots of `B.dir`
