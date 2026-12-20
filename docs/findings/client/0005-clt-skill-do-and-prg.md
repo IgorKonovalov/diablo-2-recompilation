@@ -1,6 +1,6 @@
 # Client skill `cltdofunc`, `cltprgfunc`, `ItemCltEffect`, and `States.cltactivefunc` catalogue
 
-> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phase 2c  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
+> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phases 2c & 3  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
 
 Companion documents:
 - [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md) — dispatchers, local unit ID & hash isolation (`[C]` via `run:2026-12-20-clt-effects-emu`), RNG isolation proof, and `cltstfunc` catalogue.
@@ -14,6 +14,7 @@ Companion documents:
   - **`6` slots** (`85..90`) driven exclusively by `States.cltactivefunc (+0x34)` via `fn:sub_004C72F0_CltStateCltDoTick@0x004C72F0`: `openwounds` (`85`), `sanctuary` (`86`), `shiverarmor` (`87`), `attached` (`88`), `vine_beast` (`89`), and `hurricane` (`90`).
   - **`3` unused non-null slots** (`65`, `80`, `82`), including **`fn:sub_004F1430_CltSkillDo82BaalCorpseUnused@0x004F1430`** (`do[82]`), which hardcodes skill `285` (`Baal Corpse Explode`, `285 * 0x23C = 0x27CCC`) — proving that `Skills.txt` row `285` mistakenly placed `82` in `cltstfunc` (OOB `>= 70`) instead of `cltdofunc` (`0x004F1430..0x004F1460`).
 - `[I]` In addition, `data:g_CltStateEventFuncs@0x00727DB4` (bound `< 2`) holds `1` non-null entry: `fn:sub_004E3D70_CltStateEvent01ChillingArmor@0x004E3D70` (`States.clteventfunc = 1`, `chillingarmor`, registered via `fn:sub_004C7C40_CltStateRegisterEvent@0x004C7C40`).
+- `[C]` **Phase 3 live dispatch corroboration (`run:2026-12-20-client-visuals`):** `7` table slots were observed dispatched live through `fn:sub_004C6680_CltSkillDo@0x004C6680` (`19/19` calls: `do[25]` `0x004E34E0` for `Nova`/`Shout`/`Battle Cry`/`Battle Orders`/`Battle Command`, `do[26]` `0x004E3590` `Fire Wall`, `do[28]` `0x004E38E0` `Blizzard`, `do[29]` `0x004E3A00` `Frozen Orb`, `do[45]` `0x004C9730` `Whirlwind`, `do[74]` `0x004F02B0` `Imp Teleport`) and `fn:sub_004C72F0_CltStateCltDoTick@0x004C72F0` (`385/385` calls: `do[87]` `0x004E3EB0` `shiverarmor`), all on client units (`pGame == 0`). All internal handler bodies and the remaining `89 + 1` table slots stay `[I]`.
 - `[I]` **RNG isolation:** Every RNG draw across all `96` entries + `0x004E3D70` steps only the client unit's `caster+0x20` seed (or an ephemeral stack seed / newly created local missile's `missile+0x20`), never any server game or unit seed (`workspace/logs/r78p2c/rng_callgraph.txt`).
 
 ## Leads used

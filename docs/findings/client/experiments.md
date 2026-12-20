@@ -191,3 +191,85 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   ```
 - **Branches not reached by emulation (stay `[I]`):** driver selection and Glide/DirectDraw/Direct3D/GDI vtable blit submission bodies past `data:g_pGfxVtable@0x007C8CC0`, camera lerp/screen-shake/automap integration, multi-room draw-pass orchestration (`sub_00476BC0_WorldDraw`), animated lava frame stepping (`sub_0066D3B0_AnimTileStepRoom`), roof/wall fade `GetTickCount()` timer ramps, `ActClockTables` day/night RGB interpolation, and weather particle simulation (`sub_00473910_WeatherTick`).
 - **Conclusion:** Upgrades the I/O maps of `fn:sub_00643260_SubtileToScreen@0x00643260`, `fn:sub_00643290_SubtileToIso@0x00643290`, `fn:sub_00643310_MacroTileToIsoPx@0x00643310`, `fn:sub_00643340_IsoPxToMacroTile@0x00643340`, `fn:sub_006433C0_RoomCornerToIsoPx@0x006433C0`, `fn:sub_00643470_SubtileToIsoOffset@0x00643470`, `fn:sub_00643510_IsoPxToSubtile@0x00643510`, `fn:sub_0045AFF0_ScreenToWorldPick@0x0045AFF0`, `fn:sub_006B97D0_D3dPerspInit@0x006B97D0`, `fn:sub_006B9860_D3dPerspProject@0x006B9860`, `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, `fn:sub_004CAD60_FloorTileMaterial@0x004CAD60`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `fn:sub_00474080_LightOctDist@0x00474080`, `fn:sub_004747C0_LightGridAccum@0x004747C0`, `fn:sub_004748D0_LightApplyCircle@0x004748D0`, and `fn:sub_00475AA0_LightGridSample@0x00475AA0` to `[C]` (`run:2026-12-20-renderer-emu`, ADR-0015 over declared inputs/memory; live caller wiring and per-frame runtime state remain `[I]` until Plan 0079 Phase 3) in [0007-isometric-projection-and-draw-order.md](0007-isometric-projection-and-draw-order.md) and [0008-wall-fade-and-lighting.md](0008-wall-fade-and-lighting.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
+
+## run:2026-12-20-client-visuals
+
+- **Question:** (plan 0078 Phase 3) In live single-player `Game.exe` sessions on the wine harness, do COF bundle vs loose `.cof` fallback (including players and Act V `cmncof_a6.d2`), direction remap/snap, COF layer-order walks, `.pl2` sub-table loads, item colour-shift maps, monster `palshift.dat`/`randtransforms.dat` & `ClientMonCreate` `idx >= 30 -> 2` clamp, overlay attachment/`PreDraw`/`OverlayCelFrames` vs `Overlay.Frames`/mode-6 `LoopWaitTime`/mode-8 50-tick rotation, and `Clt*` skill/missile dispatch & bit-21 local missile hash isolation match independent Python models with `0` mismatches?
+- **Setup:**
+  - Pinned `workspace/install/app/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) under wine on **slot 1** (`:8`, `workspace/wineprefix-1`), single-player Normal difficulty, fresh process per session (`stage=hr.NO_SHARING`, `MemoryMax=4G`).
+  - **Logger (strictly read-only, zero memory/register writes, ADR-0003):** `tools/gdb/client-visuals.gdb` (`6410e67a9915…d45afc`) sourcing `tools/gdb/pilot.py` and `tools/gdb/client-visuals.py` (`782334cbbdc5…76dd81`; sessions `sor-a1`, `sor-a5`, `sor-a3` logged at rev 3, `bar-ov` and `sor-eldritch` at rev 4 after fixing `OVROT` entry argument registers `EAX`/`[esp+4]`).
+  - **Runner & checker:** `tools/client_visuals_sessions.py` (`c773c8f791b7…52ee33`, built on `tools/harness_runner.py`), `tools/client_visuals_check.py` (`48b60132a463…bb230b`), and `tools/test_client_visuals_check.py` (`5/5 OK`).
+  - **Characters (stock affixes/items, `tools/d2s.py build`):**
+    - `CltVisSor.d2s` from `tools/d2s_recipes/cltvis-sor.json` (lv 80 Expansion Sorceress on `smpsor-l50.d2s`; coloured uniques `Harlequin Crest`, `Skin of the Vipermagi`, `Eschuta's temper`, `Lidless Wall`, `Ribcracker` on swap, `Rattlecage`/`Goldskin` + `tsc` in inventory; Teleport, Nova, Energy Shield, Shiver Armor, Thunder Storm, Blizzard, Glacial Spike, Fire Ball, Frozen Orb, Fire Wall on swap).
+    - `CltVisBar.d2s` from `tools/d2s_recipes/cltvis-bar.json` (lv 80 Expansion Barbarian on `smpbar.d2s`; ethereal `Bloodletter` + ethereal `Steelclash`, dual-wield `Bloodletter`+`Ginther's Rift` on swap; Shout, Battle Orders, Battle Command, Battle Cry, Whirlwind, War Cry).
+  - **Kept sessions (`5` logs, `0` failures):**
+    - `r78p3-s1-78101-sor-a1.log` (seed `78101`, `CltVisSor`): Act IV town weapon swap (`1hs` ↔ `stf`), inventory shift inspect, scroll drop (`itemgleam` mode 6 `4 000 ms` cycle), Act I Cold Plains spells/overlays + explore.
+    - `r78p3-s1-78102-sor-a5.log` (seed `78102`, `CltVisSor`): Act IV → Act V Frigid Highlands (`cmncof_a6.d2` vs loose `.cof` fallback + expansion monsters).
+    - `r78p3-s1-78103-sor-a3.log` (seed `78103`, `CltVisSor`): Act IV → Act III Travincal (`act3/pal.pl2`, `cmncof_a3.d2`, random bosses hitting `>= 30 -> 2` clamp).
+    - `r78p3-s1-78104-bar-ov.log` (seed `78104`, `CltVisBar`): Act IV town ethereal RH/SH (`draw_mode = 1/2`) ↔ dual-wield (`1ss`) swap → Cold Plains Shout/Battle Orders/Battle Command mode-9/mode-8 50-tick `OverlayRotateState` rotation + Battle Cry (`OV[149]`) + Whirlwind (`st[31]`/`do[45]`) + War Cry.
+    - `r78p3-s1-78105-sor-eldritch.log` (seed `78105`, `CltVisSor`): Act IV → Act V Frigid Highlands north hop to Eldritch pack (`Glacial Spike` `CltMissHit14FreezingArrow` + `Fire Ball` `CltMissHit01Explode` + `Blizzard`).
+  - **Artefacts:** `workspace/logs/r78p3/manifest.sha256` (`13` files, `13/13 OK` via `(cd workspace/logs/r78p3 && sha256sum -c manifest.sha256)`), including `check.txt` (`613b61f4c693…3132a`), the `5` kept `.log` files, `5` `.marks.tsv` files, and `2` `.status.json` files. Earlier smoke/dev logs (including rev-1/2/3/4 smokes and the rev-3 `bar-ov` run before fixing `OVROT` args) are kept untouched in `workspace/logs/r78p3/dev/`.
+- **Procedure:**
+  1. `python3 -I tools/client_visuals_sessions.py run --slot 1` (plus `run-r4 --slot 1` after rev-4 `OVROT` arg fix)
+  2. `python3 -I tools/slots.py stop 1 && python3 -I tools/saves.py --slot 1 restore r78p3`
+  3. `python3 -I tools/client_visuals_check.py workspace/logs/r78p3/r78p3-s1-*.log | tee workspace/logs/r78p3/check.txt`
+  4. `(cd workspace/logs/r78p3 && sha256sum -c manifest.sha256)`
+- **Observed** (copied verbatim from `workspace/logs/r78p3/check.txt`, `613b61f4…132a`):
+  ```text
+  CHECK client_visuals logs=5 total=23179 ok=23179 mismatches=0 logerrs=0 controls=11/11
+  Per-family checks:
+    clt_hit01_expl        :      2 checked,    0 mismatches
+    clt_hit14_freez       :      4 checked,    0 mismatches
+    clt_hit19_blizz       :     61 checked,    0 mismatches
+    clt_missile_do        :    838 checked,    0 mismatches
+    clt_missile_hit       :     87 checked,    0 mismatches
+    clt_skill_do          :     19 checked,    0 mismatches
+    clt_skill_st          :      4 checked,    0 mismatches
+    clt_state_act         :    385 checked,    0 mismatches
+    cof_bundle            :     15 checked,    0 mismatches
+    cof_load              :   1338 checked,    0 mismatches
+    cof_order             :   1200 checked,    0 mismatches
+    composite_draw        :   1444 checked,    0 mismatches
+    dir_remap             :   1200 checked,    0 mismatches
+    dir_snap              :    290 checked,    0 mismatches
+    item_get_shift        :    218 checked,    0 mismatches
+    item_pack_code        :    211 checked,    0 mismatches
+    mon_create_pal        :    211 checked,    0 mismatches
+    mon_palshift_get      :     16 checked,    0 mismatches
+    mon_rand_pick         :      7 checked,    0 mismatches
+    ov_cel_frames         :    108 checked,    0 mismatches
+    ov_create             :    108 checked,    0 mismatches
+    ov_draw               :   4696 checked,    0 mismatches
+    ov_rotate             :      4 checked,    0 mismatches
+    ov_tick               :   6542 checked,    0 mismatches
+    pl2_load              :     50 checked,    0 mismatches
+    unit_create_local     :   1300 checked,    0 mismatches
+    unit_hash_insert      :   1953 checked,    0 mismatches
+    unit_remove_local     :    868 checked,    0 mismatches
+  Coverage highlights:
+    acts_cof_bundles : [0, 2, 3, 4]
+    pl2_palettes     : ['act1', 'act3', 'act4', 'act5', 'fechar', 'loading', 'sky']
+    cofl_breakdown   : {('act1_bundle_hit', 'hit'): 743, ('act3_bundle_hit', 'hit'): 187, ('act4_bundle_hit', 'hit'): 205, ('act4_loose_fallback', 'loose'): 10, ('act5_bundle_hit', 'hit'): 1, ('act5_loose_fallback', 'hit'): 67, ('act5_loose_fallback', 'loose'): 66, ('player', 'hit'): 4, ('player', 'loose'): 55}
+    cdraw_highlights : {'eth_shield_dm2': 159, 'eth_weapon_dm1': 179, 'plr_wc:1hs': 2772, 'plr_wc:1ss': 32, 'plr_wc:2hs': 8, 'plr_wc:hth': 8917, 'plr_wc:stf': 120, 'post_after_layers': 1056, 'post_ov': 2655, 'pre_before_layers': 326, 'pre_ov': 326}
+    mcrp_clamp_ge30  : total=3 (boss=3, superunique=0)
+    mpsg_breakdown   : total=16 palshift=5 rand=0 null=11
+    ovcf_separating  : 21/108 (ov_ids=[33, 57, 58, 66, 68, 81, 149])
+    cuhi_partition   : local(bit21=1)=1366 server(bit21=0)=587
+    curm_local_miss  : ok=868 bad=0
+    clt_funcs_seen   : st=[(151, 31), (181, 39), (330, 48)] do=[(48, 25), (51, 26), (59, 28), (64, 29), (138, 25), (146, 25), (149, 25), (151, 45), (155, 25), (330, 74)] mdo=6 mhit=5
+  Negative controls (must fail >= 1 case each):
+    dir_no_round          : fails=  130 [PASS]
+    cof_frame_major       : fails=  328 [PASS]
+    mon_plus_8            : fails=    7 [PASS]
+    no_clamp_30           : fails=    3 [PASS]
+    use_tbl_frames        : fails=   21 [PASS]
+    ignore_bit21          : fails= 1366 [PASS]
+    blizz_excl_upper      : fails=   37 [PASS]
+    freez_1_step          : fails=    4 [PASS]
+    ov_rot_reverse        : fails=    4 [PASS]
+    item_wrong_col        : fails=  217 [PASS]
+    pl2_no_peflags5       : fails=   50 [PASS]
+  ```
+- **Branches not exercised live (stay `[I]` or ADR-0015 `[C]` only):** `greenblood.dat` (`g_LocalBloodFlag == 0` in the stock English install, including `Overlay.LocalBlood` dead-result quirk), `MonPalShiftGet` `randtransforms.dat` live return (`rand = 0` live, I/O map `[C]` via `run:2026-12-20-cof-palette-emu`), SuperUnique `Utrans >= 30` live clamp (all `3` live clamps were random bosses rolling `33`, `36`, `38`), `necroskeleton`/`necromage` pet alliance (`0`/`1`), `ITEMGFX_ShiftMapFromCode` (`0` live hits after attach, I/O map `[C]` via `run:2026-12-20-cof-palette-emu`), `Pl2HueShiftGet` (`0` live hits), `RleBlit` pixel-level `light+blend` shift drop, `CompositeUnitDraw` `S7`/`S8`/hover-mode-7/stat-181 `fade`, overlay lifecycle modes `0`/`1`/`5`/`7`, `Overlay.1ofN > 1`, `ClientMissileFlicker` (`0` live hits, I/O map `[C]` via `run:2026-12-20-clt-effects-emu`), and unexercised `Clt*` skill/missile table entries beyond the `3` `cltstfunc`, `7` `g_CltSkillDoFuncs`, `6` `pCltDoFunc`, and `5` `pCltHitFunc` handlers logged above.
+- **Conclusion:** Live corroboration (`run:2026-12-20-client-visuals`, `23 179/23 179`, `0` mismatches, `11/11` negative controls) resolves Plan 0078 Open Question #1 (player COFs and Act V unbundled COFs fall back cleanly to loose `.cof` reads in `data:g_CharCofCache@0x007A8100` / `data:g_ClientCofCache@0x007A78F0`), raises the live-verified claims in [0002-cof-compositing-and-palettes.md](0002-cof-compositing-and-palettes.md), [0003-overlays.md](0003-overlays.md), [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md), [0005-clt-skill-do-and-prg.md](0005-clt-skill-do-and-prg.md), and [0006-clt-missile-do-and-hit.md](0006-clt-missile-do-and-hit.md) to `[C]`, and promotes `35` directly live-checked symbols (`30` functions + `5` data globals) `I → C` in `re/symbols.csv`.
+
