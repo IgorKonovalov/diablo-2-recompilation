@@ -986,6 +986,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/s75p5 review | 0075 P5 | architect-review | 0 | 3 | 2 | — | accept (Tier A) | 0; closed Plan 0075 |
 | 2026-12-20 | lane/r81p2 | 0081 P2 | reverser | 0 | 52 | 33 | — | — | — |
 | 2026-12-20 | lane/r81p2 review | 0081 P2 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 180/180 emu, 16/16 controls, 1st Tier B since r79p2 audit |
+| 2026-12-20 | lane/r78p3 | 0078 P3 | reverser | 0 | 64 | 35 | 1 | — | — |
+| 2026-12-20 | lane/r78p3 review | 0078 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 23179/23179 live events, 11/11 controls, 35 I->C, 2nd Tier B since r79p2 audit |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
