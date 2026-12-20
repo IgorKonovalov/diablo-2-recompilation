@@ -64,3 +64,14 @@ How does `Game.exe` load and index its `4 699` sound entries (given `sounds.bin`
 ## Implementation log
 
 _(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_
+
+### 2026-12-20 — Phase 1: audio MPQs and Sounds/MonSounds/SoundEnviron survey (lane/a81p1, archivist)
+
+- **Produced:** `tools/audio_survey.py`, `tools/test_audio_survey.py`, `tools/gate.py` (`audio` survey registered), `tools/gate/baselines/audio.txt`, and updated `docs/formats/mpq.md`, `docs/formats/README.md`, `docs/tables/Sounds.md`, `docs/tables/MonSounds.md`, `docs/tables/SoundEnviron.md`.
+- **Findings (`[C]`):**
+  - **`data:g_SoundsTable@0x007BC9A0` is BSS, not a static image table:** PE section headers of `Game.exe` show `.data` spans `VA 0x00705000..0x00994CA4` (`VirtualSize = 0x28FCA4`) with `SizeOfRawData = 0x048000` (raw end `0x0074D000`). Both `0x007BC9A0` (`+0x6F9A0` past raw end) and `0x007BC9A8` (`+0x6F9A8` past raw end) have `0` initialized bytes on disk, so ADR-0031 static-constant extraction does not apply; `sounds.bin` holds `4 699 × 2 B` (`0..4698` exact). Phase 2 should inspect `fn:sub_00481950_SoundTablesLoad@0x00481950` for its runtime allocation and text parse of `Sounds.txt`.
+  - **Audio MPQs + `merged/data/global/sfx/`:** `4 991` `.wav` entries (`merged/sfx` 579, `d2sfx` 2 328, `d2speech` 1 565, `d2music` 33 `.wav` + 8 `.bik`, `d2xmusic` 10, `d2xtalk` 476) resolve to `4 989` unique `.wav` paths with `2` overlap pairs: `data/global/sfx/item/gem.wav` (`merged` vs `d2sfx`, byte-identical) and `data/local/sfx/act4/amazon/ama_act4_free_izual.wav` (`d2speech` 106 752 B vs `d2xtalk` 79 584 B, content differs — Phase 2 to confirm MPQ open priority).
+  - **`Sounds.txt` (`4 699` rows):** `4 508` resolve cleanly (`2 777` `data/global/sfx/`, `1 689` `data/local/sfx/`, `42` `data/global/music/`, `0` multi-prefix), `157` are `none.wav`, `34` name missing `.wav` paths; `590` unique `.wav` files in the archives are unreferenced. `698` rows have `Group Size > 0` (range `1..8`, `0` OOB, **7 overlapping runs** — Phase 2 to verify how `SoundGroupPick` handles them). 1.14d `Sounds.txt` has 25 columns (no `Channel` or `Vary` column).
+  - **`SoundEnviron.txt` (`50` rows):** all 5 sound-ID columns (`Song` 49 nz, `Day Ambience` 49 nz, `Night Ambience` 49 nz, `Day Event` 44 nz, `Night Event` 44 nz) are `100%` valid `Sounds.txt` indices resolving to existing `.wav` files (`0` OOB, `0` `none.wav`, `0` missing).
+  - **`MonSounds.txt` (`141` rows, `monsounds.bin` `141 × 148 B`):** `785` non-blank sound cells (`443` distinct) resolve `100%` to `Sounds.txt` (`0` unknown names): `778` existing `.wav`, `5` `none.wav`, `2` missing `.wav` (`regurgitator.Neutral`, `diabloclone.Taunt`).
+- **Verification:** `python3 -I tools/test_audio_survey.py` passes, `python3 -I tools/gate.py` and `python3 -I tools/gate.py --full=audio` are green (`0` errors).

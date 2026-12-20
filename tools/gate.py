@@ -204,6 +204,9 @@ SURVEYS = [
     # plan 0080 P1: ItemStatCost descfunc/dgrp, SkillDesc descline, AutoMap cels, Inventory 640x480 vs 800x600
     # (docs/tables/{ItemStatCost,SkillDesc,AutoMap,Inventory}.md)
     Survey("ui_tables", ["tools/ui_tables_survey.py", "workspace/merged/data/global/excel"]),
+    # plan 0081 P1: five audio MPQs + merged/data/global/sfx, Sounds/MonSounds/SoundEnviron .wav and FK survey
+    # (docs/formats/mpq.md, docs/tables/{Sounds,MonSounds,SoundEnviron}.md)
+    Survey("audio", ["tools/audio_survey.py", "workspace/merged", "workspace/mpq"]),
     # plan 0022 P0: LvlMaze rows vs maze levels, maze preset ranges, Vis/Warp links, LvlWarp Direction
     # (docs/tables/LvlMaze.md, LvlPrest.md, Levels.md)
     Survey("maze", ["tools/maze_survey.py", "workspace/merged/data/global/excel", "--quiet"]),

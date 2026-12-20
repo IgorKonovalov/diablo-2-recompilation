@@ -95,6 +95,22 @@ a later archive overwrites an earlier one.
   map or sprite data the tools read), and patch_d2-classic. They stay extracted under `workspace/mpq/`.
   `d2char` was left out until 2026-10-11 (plan 0009 Phase 1).
 
+### Audio MPQ path sets and overlaps
+
+Surveyed by `tools/audio_survey.py` (Plan 0081 Phase 1, [ADR-0041](../adrs/0041-scope-audio-speech-and-fonts.md); checked by `python3 -I tools/gate.py --full=audio`):
+
+- `[C]` **Archive path roots and extensions** (`tools/audio_survey.py`, `workspace/merged/data/global/sfx/` and `workspace/mpq/{d2sfx,d2speech,d2music,d2xmusic,d2xtalk}/`):
+  - `workspace/merged/data/global/sfx/`: `579` `.wav` (`574` from `d2exp`, `5` from `patch_d2`; `0` `.wav` elsewhere in `workspace/merged/`; the `1` `sfx` override in `overrides.txt` is `data/global/sfx/item/gem.wav`, `d2exp` → `patch_d2`, content changed).
+  - `d2sfx`: `2 328` `.wav`, all under `data/global/sfx/`.
+  - `d2speech`: `1 565` `.wav`, all under `data/local/sfx/`.
+  - `d2music`: `41` entries — `33` `.wav` under `data/global/music/` and `8` `.bik` video files under `data/local/video/`.
+  - `d2xmusic`: `10` `.wav`, all under `data/global/music/`.
+  - `d2xtalk`: `476` `.wav`, all under `data/local/sfx/`.
+- `[C]` **Union and overlaps** (`tools/audio_survey.py`): `4 991` `.wav` entries across the six trees resolve to `4 989` distinct `.wav` paths, with exactly `2` cross-archive overlap pairs:
+  1. `data/global/sfx/item/gem.wav` (`merged` vs `d2sfx`): `31 370 B` in both, byte-identical (`patch_d2`'s copy restores `d2sfx`'s bytes over `d2exp`'s).
+  2. `data/local/sfx/act4/amazon/ama_act4_free_izual.wav` (`d2speech` vs `d2xtalk`): content differs (`106 752 B` in `d2speech` vs `79 584 B` in `d2xtalk`).
+- `[L]` The runtime MPQ open priority among the five audio archives (which copy of `ama_act4_free_izual.wav` wins) is traced in Plan 0081 Phase 2.
+
 ## Regenerate
 
 ```bash
