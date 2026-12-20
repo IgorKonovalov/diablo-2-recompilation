@@ -482,6 +482,25 @@ class Audit(unittest.TestCase):
         # writing to a step output path is never exempted
         self.assertEqual(self.flagged([tc("write_file", quoted=True, Path=step_txt, Content="x")]), [step_txt])
 
+    def test_wrapped_abs_path_and_sed_regex(self):
+        # (a) wrapped/escaped absolute path inside a truncated command token: inside sandbox is clean, outside still flags
+        trunc_ok = 'cd %s && python3 -c \'for x in open(\\"%s/cases.jsonl\\"):' % (self.SB, self.SB)
+        trunc_bad = 'cd %s && python3 -c \'for x in open(\\"/w/docs/findings/x.md\\"):' % self.SB
+        trunc_sib = 'cd %s && python3 -c \'for x in open(\\"/w/workspace/cleanroom/S10/cases.jsonl\\"):' % self.SB
+        self.assertEqual(self.flagged([tc("run_command", CommandLine=trunc_ok)], cwd="/w"), [])
+        self.assertEqual(self.flagged([tc("run_command", CommandLine=trunc_bad)], cwd="/w"), ["/w/docs/findings/x.md"])
+        self.assertEqual(self.flagged([tc("run_command", CommandLine=trunc_sib)], cwd="/w"),
+                         ["/w/workspace/cleanroom/S10/cases.jsonl"])
+        # (b) sed regex address range is not a filesystem path; file arguments and non-regex paths still flag
+        self.assertEqual(self.flagged([tc("run_command", CommandLine="cd %s && cat f | sed -n '/^R 23 /,/^R114 /p'" % self.SB)],
+                                      cwd="/w"), [])
+        self.assertEqual(self.flagged([tc("run_command", CommandLine="cd %s && sed -n '/^R 23 /,/^R114 /p' /w/docs/findings/x.md" % self.SB)],
+                                      cwd="/w"), ["/w/docs/findings/x.md"])
+        self.assertEqual(self.flagged([tc("run_command", CommandLine="cd %s && sed -f /w/docs/findings/x.sed f" % self.SB)],
+                                      cwd="/w"), ["/w/docs/findings/x.sed"])
+        self.assertEqual(self.flagged([tc("run_command", CommandLine="cd %s && sed -n '/^foo/r /w/docs/findings/x.md' f" % self.SB)],
+                                      cwd="/w"), ["/^foo/r"])
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, "t.jsonl")
@@ -652,6 +671,28 @@ class SetV2Slices(Base):
             ])
             a, _bad = cleanroom.audit_file(p, [sb], [], "/w")
             self.assertEqual(len(a.hits), 2, s)
+
+    def test_golden_trace_ai_action_table_matches_code(self):
+        import re as _re
+        doc_path = os.path.join(os.path.dirname(HERE), "docs", "formats", "golden-trace.md")
+        with open(doc_path) as fh:
+            text = fh.read()
+        to_code, to_addr = golden.ai_action_maps()
+        rows = {}
+        for m in _re.finditer(r"^\|\s*(\d+)\s*\|\s*`(0x[0-9A-Fa-f]{8})`\s*\|\s*`([^`]+)`\s*\|", text, _re.M):
+            code = int(m.group(1))
+            addr = int(m.group(2), 16)
+            nm = m.group(3)
+            self.assertNotIn(code, rows, "duplicate action code %d" % code)
+            rows[code] = (addr, nm)
+        self.assertEqual(len(rows), len(to_code))
+        for code in range(1, len(to_code) + 1):
+            self.assertIn(code, rows, "missing action code %d" % code)
+            want_addr, want_nm = to_addr[code]
+            got_addr, got_nm = rows[code]
+            self.assertEqual(got_addr, want_addr, "code %d address mismatch" % code)
+            if not want_nm.startswith("fn_"):
+                self.assertEqual(got_nm, want_nm, "code %d CONV name mismatch" % code)
 
 
 if __name__ == "__main__":
