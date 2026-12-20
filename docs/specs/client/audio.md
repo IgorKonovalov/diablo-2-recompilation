@@ -46,14 +46,14 @@ hardware 3D/EAX APIs), RIFF WAVE PCM/ADPCM codec internals, and Bink/Smacker vid
 
 | Anchor | Used for |
 |---|---|
-| `tbl:Sounds.txt:FileName`, `tbl:Sounds.txt:Volume`, `tbl:Sounds.txt:Group Size`, `tbl:Sounds.txt:Loop`, `tbl:Sounds.txt:Fade In`, `tbl:Sounds.txt:Fade Out`, `tbl:Sounds.txt:Defer Inst`, `tbl:Sounds.txt:Stop Inst`, `tbl:Sounds.txt:Duration`, `tbl:Sounds.txt:Compound`, `tbl:Sounds.txt:Reverb`, `tbl:Sounds.txt:Falloff`, `tbl:Sounds.txt:Cache`, `tbl:Sounds.txt:Async Only`, `tbl:Sounds.txt:Priority`, `tbl:Sounds.txt:Stream`, `tbl:Sounds.txt:Stereo`, `tbl:Sounds.txt:Tracking`, `tbl:Sounds.txt:Solo`, `tbl:Sounds.txt:Music Vol`, `tbl:Sounds.txt:Block 1`, `tbl:Sounds.txt:Block 2`, `tbl:Sounds.txt:Block 3` | All `23` runtime-parsed columns of `4 699` rows (`Sounds.txt` text-only; `Sound` and `Index` are not parsed; `sounds.bin` is never read; 1.14d has no `Channel` or `Vary` column) |
-| `tbl:SoundEnviron.txt:Song`, `tbl:SoundEnviron.txt:Day Ambience`, `tbl:SoundEnviron.txt:Night Ambience`, `tbl:SoundEnviron.txt:Day Event`, `tbl:SoundEnviron.txt:Night Event`, `tbl:SoundEnviron.txt:Event Delay`, `tbl:SoundEnviron.txt:Indoors`, `tbl:SoundEnviron.txt:Material 1`, `tbl:SoundEnviron.txt:Material 2` | `50` rows parsed as text (`Handle` and `Index` unread) plus `13` EAX `s32` parameters (`+0x24..+0x54`) |
+| `tbl:Sounds.txt` (`FileName`, `Volume`, `Group Size`, `Loop`, `Fade In`, `Fade Out`, `Defer Inst`, `Stop Inst`, `Duration`, `Compound`, `Reverb`, `Falloff`, `Cache`, `Async Only`, `Priority`, `Stream`, `Stereo`, `Tracking`, `Solo`, `Music Vol`, `Block 1`, `Block 2`, `Block 3`) | All `23` runtime-parsed columns of `4 699` rows (`Sounds.txt` text-only; `Sound` and `Index` are not parsed; `sounds.bin` is never read; 1.14d has no `Channel` or `Vary` column) |
+| `tbl:SoundEnviron.txt` (`Song`, `Day Ambience`, `Night Ambience`, `Day Event`, `Night Event`, `Event Delay`, `Indoors`, `Material 1`, `Material 2`) | `50` rows parsed as text (`Handle` and `Index` unread) plus `13` EAX `s32` parameters (`+0x24..+0x54`) |
 | `tbl:MonSounds.txt:Id`, `tbl:MonSounds.txt:Attack1`, `tbl:MonSounds.txt:Weapon1`, `tbl:MonSounds.txt:HitSound`, `tbl:MonSounds.txt:DeathSound`, `tbl:MonSounds.txt:Skill1`, `tbl:MonSounds.txt:Footstep`, `tbl:MonSounds.txt:FootstepLayer`, `tbl:MonSounds.txt:Neutral`, `tbl:MonSounds.txt:Init`, `tbl:MonSounds.txt:Taunt`, `tbl:MonSounds.txt:Flee`, `tbl:MonSounds.txt:CvtMo1` | Compiled `monsounds.bin` (`141 × 148 B`); 1.14d has no `Fidget`, `InitDelay`, `HitPrb`, `DeaPrb`, or `Fs1..4` columns |
 | `tbl:Levels.txt:SoundEnv` | Level-to-`SoundEnviron` row index (`+0x21C`, `0..49`) |
 | `tbl:MonStats.txt:MonSound`, `tbl:MonStats.txt:UMonSound`, `tbl:SuperUniques.txt:MonSound` | Monster `MonSounds` row selection (`+0x14`, `+0x16`, `+0x18`) |
 | `tbl:Skills.txt:stsound`, `tbl:Skills.txt:stsoundclass`, `tbl:Skills.txt:dosound`, `tbl:Skills.txt:tgtsound`, `tbl:Skills.txt:ItemCastSound`, `tbl:Missiles.txt:TravelSound`, `tbl:Missiles.txt:HitSound`, `tbl:States.txt:onsound`, `tbl:States.txt:offsound` | Skill, missile and state audio IDs |
 | `tbl:Weapons.txt:dropsound`, `tbl:Weapons.txt:usesound`, `tbl:Armor.txt:dropsound`, `tbl:Armor.txt:usesound`, `tbl:Misc.txt:dropsound`, `tbl:Misc.txt:usesound` | Item drop and consumption sound IDs (plus Unique/Set overrides) |
-| `fmt:mpq#audio-mpq-path-sets-and-overlaps`, `fmt:tbl#record-layout` | Audio MPQ archive paths (`4 989` unique `.wav` across `6` trees) and `.tbl` string index lookup for scrolling NPC dialogue |
+| [mpq.md](../../formats/mpq.md#audio-mpq-path-sets-and-overlaps) (fmt:mpq), [tbl.md](../../formats/tbl.md) (fmt:tbl) | Audio MPQ archive paths (`4 989` unique `.wav` across `6` trees) and `.tbl` string index lookup for scrolling NPC dialogue |
 
 ### Runtime state
 
@@ -62,7 +62,7 @@ hardware 3D/EAX APIs), RIFF WAVE PCM/ADPCM codec internals, and Bink/Smacker vid
 | `data:g_SoundsTable@0x007BC9A0`, `data:g_SoundsCount@0x007BC9A4` | `SoundHdr*`, `i32` | Heap-allocated `4 699 × 0x8E`-byte `SoundHdr` array (`0` bytes on disk in `.data` BSS) |
 | `data:g_SoundEnvTable@0x007BC9A8`, `data:g_SoundEnvCount@0x007BC9AC` | `SoundEnviron*`, `i32` | Heap-allocated `50 × 0x58`-byte `SoundEnviron` array |
 | `data:g_MusicResumeOffsets@0x007BC99C` | `u32*` | Heap array of `(g_MaxSongId − g_MinSongId + 1)` sample-frame resume offsets (`4 657..4 684`) |
-| `data:g_SoundList@0x007C5458`, `data:g_SoundListActive@0x007C545C`, `data:g_SoundTick@0x007BC9BC` | `SoundNode*`, `i32`, `u32` | Active/pending linked list over `200`-slot static pool (`0x007C0ED0..0x007C5458`, `0x59` B each) and monotonic tick counter |
+| `data:g_SoundList@0x007C5458`, `data:g_SoundListActive@0x007C545C`, `data:g_SoundTick@0x007BC9BC` | `SoundNode*`, `i32`, `u32` | Active/pending linked list over `200`-slot static pool (`0x59` B each) (0x007C0ED0–0x007C5458) and monotonic tick counter |
 | `data:g_SoundChannels@0x007C8A78`, `data:g_SoundMixer@0x007C8C78` | `SoundChannel[16]`, `i32` | `16 × 0x20`-byte mixer channel slots (`0..3` stereo, `4..15` mono/2D/3D/EAX) |
 | `data:g_SoundDevice@0x00881768`, `data:g_SoundMode@0x008817AC` | `void*`, `i32` | DirectSound handle (`0` under `-ns`) and mode (`0` 2D, `1` 3D, `2` EAX) |
 | `data:g_SoundMasterVol@0x0072F9B0`, `data:g_SoundSfxVol@0x008817B0`, `data:g_SoundMusicVol@0x008817B4`, `data:g_Sound3DBias@0x008817B8` | `i32` | Master (`0..255`), SFX (`0..100`), Music (`0..100`), and 3D/2D bias (`0..100`, neutral `50`) sliders |
@@ -81,7 +81,7 @@ hardware 3D/EAX APIs), RIFF WAVE PCM/ADPCM codec internals, and Bink/Smacker vid
 | `SoundBuildPath` index bands & length cap | `2 934..4 656` (`DATA\LOCAL\SFX\`), `4 657..4 698` (`DATA\GLOBAL\MUSIC\`), else `DATA\GLOBAL\SFX\`; fatal assert on `len ≥ 80` | `fn:sub_00482710_SoundBuildPath@0x00482710`, `run:2026-12-20-audio-emu`, `run:2026-12-20-audio-live` | [C] |
 | `data:g_PlayerVoiceTable@0x0072A008` | `7` per-class voice & footstep base structs (`2 720` light / `2 768` medium / `2 816` heavy; numpad base at `+0x20`, quest base at `+0x24`) | `data:g_PlayerVoiceTable@0x0072A008`, `fn:sub_004CB9C0_PlrVoiceEvent@0x004CB9C0`, `fn:sub_004CAEB0_UnitFootstepSoundSlot@0x004CAEB0`, `run:2026-12-20-audio-live` | [C] |
 | `data:g_NpcSpeechTable@0x0072AE28` | `29 × 0x18`-byte town NPC speech structs (`greet1, greet2, todBase, goodbye, lastPicked, lastTick`) mapped from `35` NPC class IDs | `data:g_NpcSpeechTable@0x0072AE28`, `fn:sub_004E0370_NpcSpeechEntryGet@0x004E0370`, `run:2026-12-20-audio-emu`, `run:2026-12-20-audio-live` | [C] |
-| `data:g_SpeechTblPairs@0x0072B0E0` | `864 × 8`-byte `{ i32 soundId, i32 tblKey }` table (`0x0072B0E0..0x0072CBE0`, first `(3488, 14)`, last `(4611, 20175)`) | `data:g_SpeechTblPairs@0x0072B0E0`, `fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650`, `run:2026-12-20-audio-emu`, `run:2026-12-20-audio-live` | [C] |
+| `data:g_SpeechTblPairs@0x0072B0E0` | `864 × 8`-byte `{ i32 soundId, i32 tblKey }` table (first `(3488, 14)`, last `(4611, 20175)`) (0x0072B0E0–0x0072CBE0) | `data:g_SpeechTblPairs@0x0072B0E0`, `fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650`, `run:2026-12-20-audio-emu`, `run:2026-12-20-audio-live` | [C] |
 | `data:g_MenuMusicTable@0x0072F878`, `data:g_MenuMusicTableExp@0x0072F8B8` | Two `8`-track Classic / Expansion title & chat playlists (`options.wav` / `introedit.wav` first) | `data:g_MenuMusicTable@0x0072F878`, `data:g_MenuMusicTableExp@0x0072F8B8`, `fn:sub_00514710_MenuMusicUpdate@0x00514710` | [I] |
 | `data:g_CinematicTable@0x00721D94` | `8 × 12`-byte act-transition `.bik` filename entries (`0x00721D98`) | `data:g_CinematicTable@0x00721D94`, `fn:sub_00482EF0_PlayCinematic@0x00482EF0` | [I] |
 
@@ -91,9 +91,9 @@ hardware 3D/EAX APIs), RIFF WAVE PCM/ADPCM codec internals, and Bink/Smacker vid
 
 ```mermaid
 flowchart LR
-  MPQ["Global Storm priority list<br/>patch_d2 (5000) &gt; d2Xtalk/d2Xmusic/d2exp (3000) &gt; d2music/d2speech/d2sfx/d2data (1000)"] --> Load["SoundTablesLoad (0x00481950)<br/>parse Sounds.txt &amp; SoundEnviron.txt as text"]
+  MPQ["Global Storm priority list<br/>patch_d2 (5000) &gt; d2Xtalk/d2Xmusic/d2exp (3000) &gt; d2music/d2speech/d2sfx/d2data (1000)"] --> Load["SoundTablesLoad<br/>parse Sounds.txt &amp; SoundEnviron.txt as text"]
   Load --> Post["Post-pass: baseSoundId, GroupSize 0-&gt;1,<br/>numBlocks, g_MusicResumeOffsets"]
-  Post --> Path["SoundBuildPath (0x00482710)<br/>hardcoded index bands -&gt; prefix + FileName"]
+  Post --> Path["SoundBuildPath<br/>hardcoded index bands -&gt; prefix + FileName"]
   Path --> Open["Cached PCM (SoundLoadSample)<br/>or Stream (SoundBufPlayStream)"]
 ```
 
@@ -153,15 +153,15 @@ Notes for § A:
 
 ```mermaid
 flowchart TD
-  Play["SoundPlay (0x004B9A00)<br/>Compound merge, alloc SoundNode,<br/>local player Priority + 80 (mod 256)"] --> Tick["SoundListTick (0x004BA020)<br/>sort, Tracking, occlusion slew, fades"]
+  Play["SoundPlay<br/>Compound merge, alloc SoundNode,<br/>local player Priority + 80 (mod 256)"] --> Tick["SoundListTick<br/>sort, Tracking, occlusion slew, fades"]
   Tick --> Gate{"Start gate:<br/>startTick &lt;= tick, vol != 0,<br/>distSq &lt;= maxDist^2"}
   Gate -->|yes| Inst["Defer Inst / Stop Inst check<br/>Resume offset or Fade In"]
-  Inst --> Start["SoundChannelStart (0x004E01B0)<br/>SoundGroupPick, 2-tick dedup,<br/>update lastPlayed[0..1]"]
-  Start --> Alloc["SoundChannelAlloc (0x004DFB50)<br/>4 stereo + 12 mono slots"]
+  Inst --> Start["SoundChannelStart<br/>SoundGroupPick, 2-tick dedup,<br/>update lastPlayed[0..1]"]
+  Start --> Alloc["SoundChannelAlloc<br/>4 stereo + 12 mono slots"]
 ```
 
 ```
-B1. ClientPlayerRange(n: u32) -> u32:                                                     [C] (fn:sub_004E40A0_ClientPlayerRange@0x004E40A0, fn:sub_004E4100_ClientPlayerRangeLoHi@0x004E4100, fn:sub_004E4120_ClientPlayerRangeSym@0x004E4120, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
+B1. ClientPlayerRange(n: u32) → u32:                                                      [C] (fn:sub_004E40A0_ClientPlayerRange@0x004E40A0, fn:sub_004E4100_ClientPlayerRangeLoHi@0x004E4100, fn:sub_004E4120_ClientPlayerRangeSym@0x004E4120, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
   1. Steps [g_ClientPlayer + 0x20] with the standard D2 64-bit LCG (rng spec):
        prod: u64 ← (u64)seed.lo × 0x6AC690C5 + (u64)seed.hi
        seed.lo ← (u32)prod;  seed.hi ← (u32)(prod >> 32)
@@ -170,7 +170,7 @@ B1. ClientPlayerRange(n: u32) -> u32:                                           
      ClientPlayerRangeSym(n) = ClientPlayerRange(2×n + 1) − n.
      Never touches any D2Game server seed (run:2026-11-04-sound-pair).
 
-B2. SoundGroupPick(soundId: i32) -> i32:                                                  [C] (fn:sub_00482680_SoundGroupPick@0x00482680, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
+B2. SoundGroupPick(soundId: i32) → i32:                                                   [C] (fn:sub_00482680_SoundGroupPick@0x00482680, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
   1. if g_SoundsTable = NULL then return soundId
   2. hdr ← &g_SoundsTable[soundId];  gs: u8 ← hdr.groupSize
   3. if gs ≤ 1 then return soundId
@@ -194,9 +194,9 @@ B3. SoundPlay(soundId: i32, unit: Unit*, delayTicks: u32, flags: u32, startOffse
        - unit = NULL: SoundSetPos(node, 0.0, 0.0, 320.0)                                  [C] (fn:sub_004B98F0_SoundSetPos@0x004B98F0, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
        - unit ≠ NULL: SoundComputeDelta(unit) → dx = target.x − player.x,
          dy = 2.0 × (target.y − player.y), dz = 640.0 (special river line projection
-         for soundId = 0xA27 at 0x004B97F3..0x004B9850); SoundSetPos(node, dx, dy, dz);
+         for soundId = 0xA27); SoundSetPos(node, dx, dy, dz);                             ; 0x004B97F3..0x004B9850
          node.occlusion ← SoundOcclusionFactor (0.0 for Falloff = 4; 0.5 if indoors
-         for thunder baseSoundId = 0xCA or LOS blocked at 0x00622AA0, else 0.0)           [I] (fn:sub_004B97D0_SoundComputeDelta@0x004B97D0, fn:sub_004B9890_SoundOcclusionFactor@0x004B9890)
+         for thunder baseSoundId = 0xCA or LOS blocked, else 0.0)                         [I] (fn:sub_004B97D0_SoundComputeDelta@0x004B97D0, fn:sub_004B9890_SoundOcclusionFactor@0x004B9890, 0x00622AA0)
   5. Local-player priority boost (UNSIGNED 8-BIT WRAP, NO CLAMP):                         [C] (0x004B9AED, fn:sub_004B9A00_SoundPlay@0x004B9A00, run:2026-12-20-audio-live)
        if unit = g_ClientPlayer then
          node.priority ← (u8)(node.priority + 80)                                         ; 255 + 80 = 79 (mod 256)
@@ -211,7 +211,7 @@ B4. SoundListTick() & SoundChannelStart():                                      
        c. Start gate (state = 0, startTick ≤ g_SoundTick, vol ≠ 0, distSq ≤ maxDist²):
             - Defer Inst / Stop Inst: find oldest playing node of same baseSoundId
               (same unit if 1 attached unit; for local speech 2 934..4 656 with 1 unit,
-              SoundFindPlayingSpeech@0x004B9700 matches ANY playing speech line).
+              SoundFindPlayingSpeech matches ANY playing speech line).                    ; 0x004B9700
               If conflict (and Defer Inst = 0 or unit-attached): Stop Inst ≠ 0 stops old
               node; Stop Inst = 0 marks new node stopping.
             - Resume / Fade In: if evicted resume offset (node+0x41) ≠ 0, restore
@@ -239,24 +239,24 @@ B4. SoundListTick() & SoundChannelStart():                                      
 
 ```mermaid
 flowchart LR
-  Alloc["SoundChannelAlloc (0x004DFB50)<br/>1. free slot matching flags<br/>2. worst victim by (prio, distSq, tick, ptr)<br/>3. evict iff incoming &gt; victim on (prio, ptr)"] --> Vol["SoundChannelUpdateSpatial (0x004DFC20)<br/>Music/SFX sliders, Menu/Solo duck, 3D bias,<br/>Falloff linear atten, row.Volume/255"]
-  Vol --> PanVol["2D (flags == 0): Sound3DTo2DPanVol (0x00516830)<br/>scale / 320, cap d &lt;= 100, d &lt; 2 skip else 6 dB/doubling,<br/>pan = clamp(sx*127/1.25 + 128, 0, 255)"]
-  PanVol --> DSB["ADR-0041 Boundary<br/>SoundBufSetPan (0x00515890)<br/>SoundBufSetVolume (0x005157B0)<br/>SoundLinearToDb (0x005165F0)"]
+  Alloc["SoundChannelAlloc<br/>1. free slot matching flags<br/>2. worst victim by (prio, distSq, tick, ptr)<br/>3. evict iff incoming &gt; victim on (prio, ptr)"] --> Vol["SoundChannelUpdateSpatial<br/>Music/SFX sliders, Menu/Solo duck, 3D bias,<br/>Falloff linear atten, row.Volume/255"]
+  Vol --> PanVol["2D (flags == 0): Sound3DTo2DPanVol<br/>scale / 320, cap d &lt;= 100, d &lt; 2 skip else 6 dB/doubling,<br/>pan = clamp(sx*127/1.25 + 128, 0, 255)"]
+  PanVol --> DSB["Audio Buffer Boundary<br/>SoundBufSetPan<br/>SoundBufSetVolume<br/>SoundLinearToDb"]
 ```
 
 ```
 C1. SoundMixerInit():                                                                     [C] flags [1,1,1,1,0..0] (fn:sub_004DFAA0_SoundMixerInit@0x004DFAA0, data:g_SoundChannels@0x007C8A78, run:2026-12-20-audio-live); [I] 3D/EAX flags {2, 6} (0x004DFAA0)
-  1. Allocates 16 × 0x20-byte slots at data:g_SoundChannels@0x007C8A78:
+  1. Allocates 16 × 0x20-byte slots at g_SoundChannels:
        - Slots 0..3:  flags ← 1 (reserved for Stereo ≠ 0: music, stereo ambient loops)
        - Slots 4..15: flags ← 0 (g_SoundMode = 0, 2D), 2 (mode 1, 3D), or 6 (mode 2, EAX)
 
-C2. SoundComparePriority(a, b, checkDist: bool, checkTime: bool) -> bool:                 [C] (fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
+C2. SoundComparePriority(a, b, checkDist: bool, checkTime: bool) → bool:                  [C] (fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
   1. if a.priority ≠ b.priority then return a.priority > b.priority                       ; u8
   2. if checkDist and a.distSq ≠ b.distSq then return a.distSq < b.distSq                 ; f32, closer wins
   3. if checkTime and a.startTick ≠ b.startTick then return a.startTick > b.startTick     ; u32, newer wins
   4. return (u32)addr(a) > (u32)addr(b)
 
-C3. SoundChannelAlloc(wantFlags: u32, incoming: SoundNode*) -> SoundChannel*:             [C] (fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
+C3. SoundChannelAlloc(wantFlags: u32, incoming: SoundNode*) → SoundChannel*:              [C] (fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
   1. Scan slots 0..15: return first slot with slot.node = NULL and slot.flags = wantFlags
      and not SoundBufIsPlaying(slot.buf).
   2. Find worst occupied matching slot victim (updating victim ← cand whenever
@@ -297,7 +297,7 @@ C5. SoundChannelUpdateSpatial(chan: SoundChannel*):                             
       Else if (chan.flags & 2) ≠ 0 (3D/EAX): submit (sx, sy, sz) to SoundBufSet3DPos (0x00515950).
   12. SoundBufSetOcclusion(chan.buf, node.occlusion);  SoundBufSetVolume(chan.buf, vol)
 
-C6. Sound3DTo2DPanVol(sx: f32, sy: f32, sz: f32) -> (attenVol: i32, pan: i32):            [C] (fn:sub_00516830_Sound3DTo2DPanVol@0x00516830, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
+C6. Sound3DTo2DPanVol(sx: f32, sy: f32, sz: f32) → (attenVol: i32, pan: i32):             [C] (fn:sub_00516830_Sound3DTo2DPanVol@0x00516830, run:2026-12-20-audio-emu, run:2026-12-20-audio-live)
   1. d: f32 ← min(sqrt(sx² + sy² + sz²), 100.0)
   2. if d < 2.0 then attenDb: f64 ← 0.0                                                   ; strict < (d = 2.0 enters log)
      else attenDb ← (ln(d × 0.5) ÷ 0.6931471824645996) × 6.0                              ; 6 dB per doubling
@@ -305,7 +305,7 @@ C6. Sound3DTo2DPanVol(sx: f32, sy: f32, sz: f32) -> (attenVol: i32, pan: i32):  
   4. pan ← clamp((i32)(sx × 127.0 ÷ 1.25 + 128.0), 0, 255)                                ; dx = ±400 px → full L/R
 
 C7. Centibel conversion & DirectSound submission boundary:                                [C] (fn:sub_005165F0_SoundLinearToDb@0x005165F0, fn:sub_005157B0_SoundBufSetVolume@0x005157B0, fn:sub_00515890_SoundBufSetPan@0x00515890, run:2026-12-20-audio-live)
-  1. SoundLinearToDb(lo: f32, hi: f32, v: f32) -> f64:
+  1. SoundLinearToDb(lo: f32, hi: f32, v: f32) → f64:
        if v ≤ lo + 1e-4 then return −10000.0
        if v ≥ hi − 1e-4 then return 0.0
        return −2000.0 × log10((hi − lo) ÷ (v − lo))
@@ -324,10 +324,10 @@ C7. Centibel conversion & DirectSound submission boundary:                      
 ### D. `MonSounds` animation/combat cues and gameplay hooks
 
 ```
-D1. MonSounds row lookup & mode dispatch:                                                 [I] (fn:sub_004CA410_UnitGetMonSounds@0x004CA410, fn:sub_004CC5B0_UnitModeSoundDispatch@0x004CC5B0, fn:sub_004F4F40_MonSkillSoundById@0x004F4F40)
+D1. MonSounds row lookup & mode dispatch:                                                 [I] (fn:sub_004CA410_UnitGetMonSounds@0x004CA410, fn:sub_004CC5B0_UnitModeSoundDispatch@0x004CC5B0, fn:sub_004F4F40_MonSkillSoundById@0x004F4F40, 0x004CB860)
   1. UnitGetMonSounds(mon): SuperUniques.MonSound (+0x18) if SuperUnique, else
      MonStats.UMonSound (+0x16) if Champion/Unique and > 0, else MonStats.MonSound (+0x14).
-     QUIRK: MonSkillSoundById@0x004F4F40 reads MonStats.MonSound directly, bypassing
+     QUIRK: MonSkillSoundById reads MonStats.MonSound directly, bypassing
      SuperUnique and UMonSound.
   2. UnitModeSoundDispatch(unit, mode):
        - Monsters: test convert triples (CvtMo1..3, CvtSk1..3, CvtTgt1..3) in order;
@@ -337,17 +337,17 @@ D1. MonSounds row lookup & mode dispatch:                                       
            8..11 (S1..S4)          → MonSkillSound (25-tick per-unit cooldown on ID 0xA84)
            12 (SQ)                 → MonStopActiveSounds (stops all active MonSounds on unit)
        - Players: 0, 4, 19 → UnitHitDeathSound; 7, 8 (+ 15 Bar, 16 Asn) → UnitAttackSound(1);
-         9 (block) → 0x004CB860; 12 (kick/throw) → SoundPlay (delay 4 for Asn, else 0).
+         9 (block) → block sound handler; 12 (kick/throw) → SoundPlay (delay 4 for Asn, else 0).
 
 D2. UnitAttackSound, UnitHitDeathSound, Neutral/Init/Taunt/Flee & Footsteps:
   1. UnitAttackSound(unit, mode, useDelay):                                               [C] (fn:sub_004CB6A0_UnitAttackSound@0x004CB6A0, run:2026-12-20-audio-live)
        Mode 4 selects Attack1/Weapon1; else Attack2/Weapon2.
-       - Voice ([I] AttPrb/15-tick gate unperturbed live, 0x004CB6A0): if AttPrb < 100, requires
+       - Voice (AttPrb/15-tick gate unperturbed live): if AttPrb < 100, requires          [I] (0x004CB6A0)
          (clientFrame − g_LastMonVoiceFrame) ≥ 15 and not IsSpeechPlaying; if
          ClientPlayerRange(100) < AttPrb, fades Neutral (6 ticks) and queues Attack
          with delay (useDelay ? AttDel : 0).
-       - Weapon ([C] 5/5 live, run:2026-12-20-audio-live): queues Weapon with delay
-         ((WeaDel << 8) + 128) ÷ max((u32)(u16)unit.animSpeed, 1) and initial vol WeaVol.
+       - Weapon (5/5 live): queues Weapon with delay                                      [C] (run:2026-12-20-audio-live)
+         ((WeaDel << 8) + 128) ÷ max(u32(u16(unit.animSpeed)), 1) and initial vol WeaVol.
   2. UnitHitDeathSound(unit, mode):                                                       [C] monster Hit/Death (fn:sub_004CC410_UnitHitDeathSound@0x004CC410, run:2026-12-20-audio-live); [I] hitClass/freeze/0x2E9/player (fn:sub_004CA560_UnitHitClassSounds@0x004CA560)
        Skips monsters with state 0x92. Decodes unit+0xB0 hitClass (low nibble physical,
        high nibble elemental). On death (mode = 0), calls MonStopActiveSounds and unpins
@@ -430,11 +430,11 @@ E2. MusicTick(), Stingers & Menu playlists:                                     
        Block2 ≤ pos < Block3 → Block3; else 0.
      When starting a song, pass startOffset = g_MusicResumeOffsets[song − 4657] and set
      flags = 2 (skip Fade In) iff no music was playing and startOffset = 0.
-  4. MusicStingerStart (11 quest events in PlrVoiceEvent) saves Block[param_2], stops
+  4. MusicStingerStart (11 quest events in PlrVoiceEvent) saves Block[blockIdx], stops
      music, queues stinger + hero voice, and suppresses level music until duration elapses
      (MusicStingerUpdate on S2C 0x2C event 0x5C can extend by +50 frames).
   5. AreaEnterVoiceCheck runs once per level enter after 62 ticks (> 0x3D) against
-     0x0072A2C4..0x0072A310.
+     the static area-voice table.                                                         ; 0x0072A2C4..0x0072A310
   6. Title/chat menu music (MenuMusicUpdate) streams 8-track g_MenuMusicTable (Classic,
      options.wav first) or g_MenuMusicTableExp (Expansion, introedit.wav first).
 ```
@@ -471,7 +471,7 @@ F2. Town NPC greeting / ambient / goodbye (SoundVariantPick):                   
      entry.lastPicked ← pick;  return pick
 
 F3. Scrolling .tbl dialogue & SpeechSoundFromTblKey:                                      [C] lookup & delay=5 (fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650, data:g_SpeechTblPairs@0x0072B0E0, data:g_SpeechEnabled@0x0072AE24, run:2026-12-20-audio-emu, run:2026-12-20-audio-live); [I] UI scroll/CJK/dead a1npc (fn:sub_004A10E0_NpcSpeechOpen@0x004A10E0, fn:sub_004A1320_QuestSpeechOpen@0x004A1320, fn:sub_004A0200_VoiceCaptionShow@0x004A0200)
-  1. SpeechSoundFromTblKey(tblKey: u16) -> i32:
+  1. SpeechSoundFromTblKey(tblKey: u16) → i32:
        if g_SpeechEnabled = 0 then return 0
        linearly scan 864-entry g_SpeechTblPairs ({soundId, tblKey}) → matching soundId or 0.
   2. NpcSpeechOpen / QuestSpeechOpen fade previous speech (4 ticks), open scrolling text
@@ -483,13 +483,13 @@ F4. Act-transition .bik cinematic boundary (PlayCinematic):                     
   1. Stops audio (0x00481830), calls MusicReset, closes game MPQs, opens d2video or
      d2Xvideo (entries 6..7, or chained after 5), resolves g_CinematicTable[0..7]
      (d2_promo.bik, d2intro%s.bik, ACT02START%s..ACT04END%s.BIK, D2X_INTRO_%s / OUT_%s.BIK;
-     %s = "640x146" or "640x292"), and invokes Bink playback boundary 0x004F5D90.
+     %s = "640x146" or "640x292"), and invokes the Bink playback boundary.                ; 0x004F5D90
 ```
 
 ## Outputs
 
 - **Resolved `.wav` archive paths** (`DATA\{LOCAL,GLOBAL}\{SFX,MUSIC}\<FileName>`) and loaded PCM / stream handles `[C]` (`fn:sub_00482710_SoundBuildPath@0x00482710`, `fn:sub_004E01B0_SoundChannelStart@0x004E01B0`, `run:2026-12-20-audio-live`).
-- **Abstract buffer submissions** across the ADR-0041 boundary: channel slot (`0..3` stereo, `4..15` mono/2D), loop flag, stream resume offset, DirectSound volume centibels (`−10 000..0`) and stereo pan centibels (`−10 000..+10 000`) `[C]` (`fn:sub_005157B0_SoundBufSetVolume@0x005157B0`, `fn:sub_00515890_SoundBufSetPan@0x00515890`, `run:2026-12-20-audio-live`).
+- **Abstract buffer submissions** across the engine audio boundary ([ADR-0041](../../adrs/0041-scope-audio-speech-and-fonts.md)): channel slot (`0..3` stereo, `4..15` mono/2D), loop flag, stream resume offset, DirectSound volume centibels (`−10 000..0`) and stereo pan centibels (`−10 000..+10 000`) `[C]` (`fn:sub_005157B0_SoundBufSetVolume@0x005157B0`, `fn:sub_00515890_SoundBufSetPan@0x00515890`, `run:2026-12-20-audio-live`).
 - **Updated client-local audio state**: `SoundHdr.lastPlayed[0..1]`, `g_NpcSpeechTable[i].lastPicked`, `g_MusicResumeOffsets[]`, `g_SoundMenuDuck`, `g_SoundSoloDuck`, and stepped client player seed `[g_ClientPlayer + 0x20]` `[C]` (`run:2026-12-20-audio-live`).
 
 ## Worked example

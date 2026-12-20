@@ -47,14 +47,14 @@ never steps any server seed.
 
 | Anchor | Used for |
 |---|---|
-| `fmt:dt1#render-facing-tile-header-survey-plan-0079-phase-1` | DT1 tile header `+0x04` `roof_height` (`u16` runtime shift, `80..240` on all `638` `LvlTypes`-referenced orientation-15 roofs), `+0x06` `flags16` (`u16` attribute/material bitmask), `+0x08` `height` (`i32`), `+0x20` `rarity` (`i32`, `0..9` frame order on animated lava); orientations `0` (floor), `1..14` (upper walls / `13` shadow), `15` (roof), `16..19` (lower walls) |
+| [dt1.md](../../formats/dt1.md#render-facing-tile-header-survey-plan-0079-phase-1) (fmt:dt1) | DT1 tile header `+0x04` `roof_height` (`u16` runtime shift, `80..240` on all `638` `LvlTypes`-referenced orientation-15 roofs), `+0x06` `flags16` (`u16` attribute/material bitmask), `+0x08` `height` (`i32`), `+0x20` `rarity` (`i32`, `0..9` frame order on animated lava); orientations `0` (floor), `1..14` (upper walls / `13` shadow), `15` (roof), `16..19` (lower walls) |
 | `tbl:Levels.txt:NoPer`, `tbl:Levels.txt:Pal`, `tbl:Levels.txt:DrawEdges`, `tbl:Levels.txt:LOSDraw`, `tbl:Levels.txt:FloorFilter`, `tbl:Levels.txt:BlankScreen` | Perspective disable (`5` levels), act palette override (`7` Act V exceptions), `800×600` edge strip (`22` levels), live-unit LOS hide (`83` levels), floor layer-1 filter (`131` levels) |
 | `tbl:Levels.txt:Intensity`, `tbl:Levels.txt:Red`, `tbl:Levels.txt:Green`, `tbl:Levels.txt:Blue` | Fixed level ambient light (`100` levels with `RGB = (255, 255, 255)` vs `37` outdoor levels with `(0, 0, 0)` falling back to `ActClockTables`) |
 | `tbl:Levels.txt:Rain`, `tbl:Levels.txt:Mud`, `tbl:Levels.txt:IsInside` | Weather particle gating (`27` `Rain = 1` levels including `IsInside = 1` level `121`, `9` Act III `Mud = 1` levels; `IsInside` is unread by weather and roof fade) |
 | `tbl:ActClockTables.md` | Per-act daylight cycle intensity and RGB ambient light ([sim/frame § G1](../sim/frame.md)) |
 | `tbl:Objects.txt:DrawUnder`, `tbl:Objects.txt:LightDiameter`, `tbl:MonStats2.txt:unflatDead`, `tbl:MonStats2.txt:light`, `tbl:Missiles.txt:Light`, `tbl:Missiles.txt:Flicker` | Flat-unit Pass-4 classification and monster/object/missile dynamic light sources |
 | `tbl:ItemStatCost.txt:item_lightradius`, `tbl:ItemStatCost.txt:item_lightcolor` | Player light radius modifier (stat `89`) and light RGB tint (stat `90`) |
-| `fmt:palette#palpl2-layout` | 2D `.pl2` 32-level shade table (`light >> 3`) and `alpha25`/`alpha50`/`alpha75` blend tables |
+| [palette.md](../../formats/palette.md#palpl2-layout) (fmt:palette) | 2D `.pl2` 32-level shade table (`light >> 3`) and `alpha25`/`alpha50`/`alpha75` blend tables |
 
 ### Runtime state
 
@@ -74,8 +74,8 @@ never steps any server seed.
 
 | Name | Value | Anchor | Tag |
 |---|---|---|---|
-| `data:g_GfxDriverVtables@0x0072DA80` | `{NULL, g_GdiVtable (0x0074C4A8), NULL, g_DdVtable (0x0072F6D0), g_GlideVtable (0x0072F178), NULL, g_D3dVtable (0x0074BF28), NULL}` | `data:g_GfxDriverVtables@0x0072DA80`, `0x004F52E0` | [C] slot `1` (`run:2026-12-20-renderer-live`); [I] slots `3..6` (`0x0072DA80`) |
-| 3D perspective fixed-point constants | `cos 30° = 0x376/1024`, `sin 30° = 0x200/1024`, `1/√2 = 0x2D4/1024`, `zScale = 0x4CC/1024`, `recipNum = 0x2EE000` (`3 072 000`), `zOrigin = 3 000`, `clamp = ±2 999` | `fn:sub_006B97D0_D3dPerspInit@0x006B97D0`, `fn:sub_006B9860_D3dPerspProject@0x006B9860`, `run:2026-12-20-renderer-emu` | [C] |
+| `data:g_GfxDriverVtables@0x0072DA80` | `{NULL, g_GdiVtable, NULL, g_DdVtable, g_GlideVtable, NULL, g_D3dVtable, NULL}` (0x0074C4A8, 0x0072F6D0, 0x0072F178, 0x0074BF28) | `data:g_GfxDriverVtables@0x0072DA80`, `0x004F52E0` | [C] slot `1` (`run:2026-12-20-renderer-live`); [I] slots `3..6` (`0x0072DA80`) |
+| 3D perspective fixed-point constants | `cos 30° = 0x376/1024`, `sin 30° = 0x200/1024`, `1/√2 = 0x2D4/1024`, `zScale = 0x4CC/1024`, `recipNum = 3 072 000` (`3 000 << 10`), `zOrigin = 3 000`, `clamp = ±2 999` | `fn:sub_006B97D0_D3dPerspInit@0x006B97D0`, `fn:sub_006B9860_D3dPerspProject@0x006B9860`, `run:2026-12-20-renderer-emu` | [C] |
 | `ViewContext.nodePool` capacity | `3 000` `struct:DrawNode+0x00` entries (`0x14` B each, `60 000` B total) | `struct:ViewContext+0x3C`, `0x004DCFA0` | [I] |
 | `data:g_WallCutawayRegionMode@0x0072A968` | `1` (static `.data` constant, `0` writers in `Game.exe`) | `data:g_WallCutawayRegionMode@0x0072A968`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `run:2026-12-20-renderer-live` | [C] |
 | `data:g_UseRgbLight@0x00712B8C` | `1` (static `.data` constant, `0` writers in `Game.exe`) | `data:g_UseRgbLight@0x00712B8C`, `fn:sub_004747C0_LightGridAccum@0x004747C0`, `run:2026-12-20-renderer-live` | [C] |
@@ -89,11 +89,11 @@ never steps any server seed.
 
 ```mermaid
 flowchart LR
-  CLI["CLI / config flags<br/>(-3dfx, -w)"] --> GM["GameMain / InitGame<br/>(0x004065A9, 0x00405CB3)"]
+  CLI["CLI / config flags<br/>(-3dfx, -w)"] --> GM["GameMain / InitGame"]
   GM -->|"-3dfx"| M4["mode 4: Glide<br/>(g_GlideVtable)"]
   GM -->|"-w"| M1["mode 1: GDI<br/>(g_GdiVtable)"]
   GM -->|"fullscreen default"| M6["mode 6: Direct3D<br/>(g_D3dVtable)"]
-  M4 --> VT["g_pGfxVtable (0x007C8CC0)<br/>43-slot driver boundary"]
+  M4 --> VT["g_pGfxVtable<br/>43-slot driver boundary"]
   M1 --> VT
   M6 --> VT
 ```
@@ -110,7 +110,7 @@ A1. BackendSelect(cfg):                                                         
      else mode ← 3 (DirectDraw, data:g_DdVtable@0x0072F6D0)                           ; unreachable from GameMain
   4. g_GfxBackendId ← mode; g_pGfxVtable ← g_GfxDriverVtables[mode]                   [C] mode 1 (run:2026-12-20-renderer-live); [I] modes 3..6 (0x004F52E0)
 
-A2. GfxIsPerspective() -> bool:                                                       [I] (0x004F51C0, 0x004F5190, fn:sub_004F51D0_GfxIsPerspective@0x004F51D0)
+A2. GfxIsPerspective() → bool:                                                        [I] (0x004F51C0, 0x004F5190, fn:sub_004F51D0_GfxIsPerspective@0x004F51D0)
   1. On room/level enter (0x004655F9):
        g_PerspectiveLevel ← (g_GfxBackendId > 3 and Levels[levelId].NoPer = 0) ? 1 : 0
   2. return (g_PerspectiveLevel ≠ 0) ? g_PerspectiveUser : 0                          [C] 0 under -w (run:2026-12-20-renderer-live)
@@ -148,28 +148,28 @@ explicitly cast `(u32)`.
 
 ```
 B1. Orthographic transforms (all 7 helpers):                                          [C] (run:2026-12-20-renderer-emu)
-  1. SubtileToScreen(sx: i32, sy: i32) -> (px: i32, py: i32):                         [C] (fn:sub_00643260_SubtileToScreen@0x00643260, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  1. SubtileToScreen(sx: i32, sy: i32) → (px: i32, py: i32):                          [C] (fn:sub_00643260_SubtileToScreen@0x00643260, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        px ← (sx − sy) << 4;  py ← (sx + sy) << 3
-  2. SubtileToIso(posX_fp: i32, posY_fp: i32) -> (isoX: i32, isoY: i32):              [C] (fn:sub_00643290_SubtileToIso@0x00643290, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  2. SubtileToIso(posX_fp: i32, posY_fp: i32) → (isoX: i32, isoY: i32):               [C] (fn:sub_00643290_SubtileToIso@0x00643290, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        u: i32 ← (u32)posX_fp >> 11;  v: i32 ← (u32)posY_fp >> 11                      ; 1/32-subtile units (fn:sub_0064FB90_PathSetPoint@0x0064FB90)
        isoX ← (u − v) >> 1;  isoY ← (u + v) >> 2
      ; Static units (type ∈ {2, 4, 5}) store integer (sx, sy) at StaticPath+0x0C/+0x10 [I] (fn:sub_006203B0_UnitGetPosXFp@0x006203B0, fn:sub_00620650_UnitGetIsoX@0x00620650)
      ; and precomputed (isoX, isoY) at StaticPath+0x04/+0x08.
-  3. MacroTileToIsoPx(tx: i32, ty: i32) -> (px: i32, py: i32):                        [C] (fn:sub_00643310_MacroTileToIsoPx@0x00643310, run:2026-12-20-renderer-emu)
+  3. MacroTileToIsoPx(tx: i32, ty: i32) → (px: i32, py: i32):                         [C] (fn:sub_00643310_MacroTileToIsoPx@0x00643310, run:2026-12-20-renderer-emu)
        px ← (tx − ty) × 80;  py ← ((tx + ty) × 80) >> 1
      ; Room tile entries store origin from (tx, ty + 1) plus py += 40 (SW corner).    [I] (0x0066DDE0, 0x0066DC50, 0x0066DF40)
-  4. IsoPxToMacroTile(px: i32, py: i32) -> (tx: i32, ty: i32):                        [C] (fn:sub_00643340_IsoPxToMacroTile@0x00643340, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  4. IsoPxToMacroTile(px: i32, py: i32) → (tx: i32, ty: i32):                         [C] (fn:sub_00643340_IsoPxToMacroTile@0x00643340, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        u: i32 ← 2 × py + px;  v: i32 ← 2 × py − px
-       tx ← (u < 0) ? (u ÷ 160) − 1 : (u ÷ 160)                                       ; off-by-one at exact negative multiples (-160 -> -2)
+       tx ← (u < 0) ? (u ÷ 160) − 1 : (u ÷ 160)                                       ; off-by-one at exact negative multiples (-160 → -2)
        ty ← (v < 0) ? (v ÷ 160) − 1 : (v ÷ 160)
-  5. RoomCornerToIsoPx(tx: i32, ty: i32) -> (px: i32, py: i32):                       [C] (fn:sub_006433C0_RoomCornerToIsoPx@0x006433C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  5. RoomCornerToIsoPx(tx: i32, ty: i32) → (px: i32, py: i32):                        [C] (fn:sub_006433C0_RoomCornerToIsoPx@0x006433C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        px ← (tx − ty) × 80 − 80;  py ← (tx + ty) × 40 + 80
-  6. SubtileToIsoOffset(sx: i32, sy: i32) -> (px: i32, py: i32):                      [C] (fn:sub_00643470_SubtileToIsoOffset@0x00643470, run:2026-12-20-renderer-emu)
+  6. SubtileToIsoOffset(sx: i32, sy: i32) → (px: i32, py: i32):                       [C] (fn:sub_00643470_SubtileToIsoOffset@0x00643470, run:2026-12-20-renderer-emu)
        px ← (sx − sy) × 16 − 16;  py ← (sx + sy) × 8 + 16
-  7. IsoPxToSubtile(px: i32, py: i32) -> (sx: i32, sy: i32):                          [C] (fn:sub_00643510_IsoPxToSubtile@0x00643510, run:2026-12-20-renderer-emu)
+  7. IsoPxToSubtile(px: i32, py: i32) → (sx: i32, sy: i32):                           [C] (fn:sub_00643510_IsoPxToSubtile@0x00643510, run:2026-12-20-renderer-emu)
        sx ← (2 × py + px) >> 5;  sy ← (2 × py − px) >> 5
 
-B2. ScreenToWorldPick(x: i32, y: i32) -> (sx: i32, sy: i32):                          [C] (fn:sub_0045AFF0_ScreenToWorldPick@0x0045AFF0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+B2. ScreenToWorldPick(x: i32, y: i32) → (sx: i32, sy: i32):                           [C] (fn:sub_0045AFF0_ScreenToWorldPick@0x0045AFF0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
   1. if GfxIsPerspective() ≠ 0 then                                                   ; 48/48 emu (incl. persp), 420/420 live ortho
        y ← y + (y ÷ −40)
        halfW: i32 ← g_ScreenWidth ÷ 2
@@ -178,10 +178,10 @@ B2. ScreenToWorldPick(x: i32, y: i32) -> (sx: i32, sy: i32):                    
   3. return IsoPxToSubtile(x, y)
 
 B3. D3dPerspInit() and D3dPerspProject(wx_fp, wy_fp, z_px):                           [C] (fn:sub_006B97D0_D3dPerspInit@0x006B97D0, fn:sub_006B9860_D3dPerspProject@0x006B9860, run:2026-12-20-renderer-emu)
-  ; Identical fixed-point math in GlidePerspProject@0x0050DD60.                       [I] (fn:sub_0050DD60_GlidePerspProject@0x0050DD60)
+  ; Identical fixed-point math in GlidePerspProject.                                  [I] (fn:sub_0050DD60_GlidePerspProject@0x0050DD60)
   1. For i in −4096 ..< 4096:
        k: i32 ← clamp(i, −2999, 2999)
-       g_D3dPerspRecipZ[i + 4096] ← 0x2EE000 ÷ (k − 3000)                             ; 3 072 000 ÷ (k − 3 000)
+       g_D3dPerspRecipZ[i + 4096] ← (3000 << 10) ÷ (k − 3000)                         ; 3 072 000 ÷ (k − 3 000)
   2. u: i32 ← ((wx_fp − originX_fp) × 24) >> 16
      v: i32 ← ((wy_fp − originY_fp) × 24) >> 16
      s: i32 ← (u + v) × 0x2D4                                                         ; 724/1024 ≈ 1/√2
@@ -190,7 +190,7 @@ B3. D3dPerspInit() and D3dPerspProject(wx_fp, wy_fp, z_px):                     
      r: i32 ← g_D3dPerspRecipZ[idx]
      sx ← (((v − u) × r × 0x2D4) >> 20) + (g_ScreenWidth ÷ 2)
      sy ← ((((h × 0x376 − (s << 9)) >> 10) × r) >> 20) + (g_ScreenHeight ÷ 2) − 32
-  3. DrvPerspInRange culls units with |wx_fp − ox| > 0x320000 or |wy_fp − oy| > 0x320000 (±50 subtiles). [I] (fn:sub_004F66E0_DrvPerspInRange@0x004F66E0)
+  3. DrvPerspInRange culls units with |wx_fp − ox| > (50 << 16) or |wy_fp − oy| > (50 << 16). [I] (fn:sub_004F66E0_DrvPerspInRange@0x004F66E0)
      D3dPerspProjectUnit / GlidePerspProjectUnit uses sy offset −16 (not −32) and sets depth scale        [I] (fn:sub_006B9910_D3dPerspProjectUnit@0x006B9910, fn:sub_0050DE10_GlidePerspProjectUnit@0x0050DE10)
      deltaY × (isSpecialObj ? 0x4CC : 0x466) >> 10, reset by DrvPerspResetScale after UnitDraw.
 
@@ -212,8 +212,8 @@ B4. Viewport, panel modes 0..3, camera centering and screen shake:
        g_CamY ← UnitGetIsoY(localPlr) − g_ScreenHeight ÷ 2 + 16                       ; equals ViewContext.camY − 4
   4. CameraShakeApply (trapezoidal envelope over t = GetTickCount() − startMs):       [I] (fn:sub_00476A80_ClientScreenShake@0x00476A80, fn:sub_00476D40_CameraShakeApply@0x00476D40)
        Evaluates ramp-up / hold / ramp-down amplitude amp, then rolls:
-       shakeX ← RNG_RangeOffset(&localPlr->seed, −amp, 2 × amp)                       ; draw#1 (client seed)
-       shakeY ← RNG_RangeOffset(&localPlr->seed, −amp, 2 × amp)                       ; draw#2 (client seed)
+       shakeX ← RNG_RangeOffset(&localPlr.seed, −amp, 2 × amp)                        ; draw#1 (client seed)
+       shakeY ← RNG_RangeOffset(&localPlr.seed, −amp, 2 × amp)                        ; draw#2 (client seed)
        Adds (shakeX << 16, shakeY << 16) via IsoPxToSubtile to perspective origin (0x00476C0C).
 ```
 
@@ -221,19 +221,19 @@ B4. Viewport, panel modes 0..3, camera centering and screen shake:
 
 ```mermaid
 flowchart TD
-  F["ClientRenderFrame (0x0044C990)"] --> U["ViewCtxUpdate -> WorldDrawListBuild (0x004DDB70)"]
-  U --> C["RoomForEachNear -> WorldRoomCollect (0x004DD7C0)"]
-  C --> S["RoomUnitsSortByIsoY (0x0064C0C0)<br/>single-pass bubble sort"]
+  F["ClientRenderFrame"] --> U["ViewCtxUpdate -> WorldDrawListBuild"]
+  U --> C["RoomForEachNear -> WorldRoomCollect"]
+  C --> S["RoomUnitsSortByIsoY<br/>single-pass bubble sort"]
   S --> G["N x N DrawCell grid (3000-node pool)<br/>tiles at (tx, ty-1), units at (tx, ty)"]
-  G --> W["WorldDraw (0x00476BC0)"]
+  G --> W["WorldDraw"]
   W --> P0["Pass 0: Arcane starfield (74) / Arreat clouds (120)"]
   P0 --> P1["Pass 1 (mask & 1): Lower walls 16..19 (cell+0x20)"]
-  P1 --> P2["Pass 2: Floors layers 1-2 + DrawEdges (0x004DE730)"]
-  P2 --> P3["Pass 3: Ground rain splashes & mud ripples (0x00473C00)"]
+  P1 --> P2["Pass 2: Floors layers 1-2 + DrawEdges"]
+  P2 --> P3["Pass 3: Ground rain splashes & mud ripples"]
   P3 --> P4["Pass 4 (mask & 8): Flat units, DT1 shadows (13), unit shadows (cell+0x10),<br/>layer-0 walls via DrawCellWallsFiltered (cell+0x14)"]
   P4 --> P5["Pass 5: Diagonal (ty, tx) scan: cell+0x14 upper walls (1..14)<br/>strictly before cell+0x18 standing units"]
   P5 --> P6["Pass 6 (mask & 2): Roofs (15) layers 1..4 (cell+0x1C)"]
-  P6 --> P7["Pass 7: WeatherTick (0x00473910) + fade rect (0x004DC000)"]
+  P6 --> P7["Pass 7: WeatherTick + fade rect"]
 ```
 
 ```
@@ -244,28 +244,28 @@ C1. WorldDrawListBuild & DrawGrid sizing:                                       
      gridOriginX ← camTx − 3;  gridOriginY ← camTy − gridOffsetY
   2. Reset nodeCount ← 0, passMask ← 0, clear N × N DrawCells, refresh
      (g_PlayerTileX, g_PlayerTileY, g_PlayerRegionId) from localPlr.
-  3. Walk room->nearRooms via RoomForEachNear → WorldRoomCollect:                     [I] (0x00619BD0, fn:sub_004DD7C0_WorldRoomCollect@0x004DD7C0)
+  3. Walk room.nearRooms via RoomForEachNear → WorldRoomCollect:                      [I] (0x00619BD0, fn:sub_004DD7C0_WorldRoomCollect@0x004DD7C0)
      a. Frustum cull: keep room iff rL ≤ viewR and rT ≤ viewB + 400 and
         viewL − 200 ≤ rR and viewT ≤ rB (0x004DD7F1..0x004DD810; perspective expands
         viewport by (−48, −48, +48, 0) at 0x004DDBC6).
-     b. Tile binning: compute (tx, ty) ← IsoPxToMacroTile(tile.px, tile.py) and bin   [C] (run:2026-12-20-renderer-live)
-        wall (1..14), roof (15), and lower-wall (16..19) tiles at (tx, ty − 1).
+     b. Tile binning: compute (tx, ty) ← IsoPxToMacroTile(tile.isoX, tile.isoY)       [C] (run:2026-12-20-renderer-live)
+        and bin wall (1..14), roof (15), and lower-wall (16..19) tiles at (tx, ty − 1).
         Drop any DrawNode once ViewContext.nodeCount ≥ 3000.                          [I] (0x004DCFA0..0x004DD6E0)
         Quirk: DrawGridAddUpperWall / AddLowerWall / AddRoof traverse existing cell   [I] (0x004DD180, 0x004DD350, 0x004DD460)
-        lists with while (cur->next ≠ NULL), skipping comparison against the tail node.
-     c. Call RoomGetSortedUnits → RoomUnitsSortByIsoY(room->unitList), then bin:      [C] (fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+        lists with while (cur.next ≠ NULL), skipping comparison against the tail node.
+     c. Call RoomGetSortedUnits → RoomUnitsSortByIsoY(room.unitList), then bin:       [C] (fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
         - Standing units bin at exact (tx, ty) ← IsoPxToMacroTile(UnitGetIsoX, UnitGetIsoY) (no ty − 1).
-        - Flat units (UnitFlatDrawTest(u) ≠ 0 or u->flags1 & 0x100000) append to      [I] (fn:sub_00464860_UnitFlatDrawTest@0x00464860, 0x004DD600)
-          cell->flatAndShadowList (+0x10, Pass 4). Standing units with flags2 & 0x80
+        - Flat units (UnitFlatDrawTest(u) ≠ 0 or u.flags1 & 0x100000) append to       [I] (fn:sub_00464860_UnitFlatDrawTest@0x00464860, 0x004DD600)
+          cell.flatAndShadowList (+0x10, Pass 4). Standing units with flags2 & 0x80
           also append a projected shadow node (kind = 2) to cell+0x10.
         - Multi-tile units (SizeX = 3) bin and sort solely by center anchor isoY.     [I] (0x004DDA58)
 
 C2. RoomUnitsSortByIsoY(head: Unit**):                                                [C] (fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
-  1. Walks room->unitList once from *head; swaps adjacent (cur, next) iff
+  1. Walks room.unitList once from *head; swaps adjacent (cur, next) iff
      UnitGetIsoY(next) < UnitGetIsoY(cur) (strict < preserves equal-isoY order).
-  2. Quirk (0x0064C149): the outer do-while jumps back to 0x0064C0E2 (test cur, cur)
-     without reloading cur ← *head, so each call executes AT MOST ONE bubble pass
-     per frame (an out-of-order unit drifts at most 1 slot toward sorted order).
+  2. Quirk: the outer do-while jumps back to the loop test without reloading          ; 0x0064C149 → 0x0064C0E2
+     cur ← *head, so each call executes AT MOST ONE bubble pass per frame
+     (an out-of-order unit drifts at most 1 slot toward sorted order).
 
 C3. WorldDraw(ctx: ViewContext*) — 8 painter's passes:                                [C] (fn:sub_00476BC0_WorldDraw@0x00476BC0, run:2026-12-20-renderer-live)
   Pass 0: Level 74 → ArcaneStarfieldDraw (256 stars); Level 120 → ArreatCloudsDraw.   [I] (0x00476290, 0x00476460)
@@ -278,7 +278,7 @@ C3. WorldDraw(ctx: ViewContext*) — 8 painter's passes:                        
           - Animated lava (DT1 flags16 & 0x0100): AnimTileStepRoom advances           [I] (fn:sub_0066D3B0_AnimTileStepRoom@0x0066D3B0, fn:sub_004DE410_WorldDrawFloorTile@0x004DE410)
             curFrameFp ← (curFrameFp + 0x50) mod (numFrames << 8), toggling hidden
             bit 8; WorldDrawFloorTile bypasses the light grid for full-bright 0xFF.
-          - Water splash (flags16 & 0x0002): rolls RNG_RangeOffset(&localPlr->seed,   [I] (0x004DE5BA)
+          - Water splash (flags16 & 0x0002): rolls RNG_RangeOffset(&localPlr.seed,    [I] (0x004DE5BA)
             0, 1000) on rain (> 3 ticks) or Levels.Mud (> 25 ticks) intervals.
   Pass 3: WeatherGroundDraw (rain splashes & Act III mud ripples, additive mode 3).   [C] pass order (fn:sub_00473C00_WeatherGroundDraw@0x00473C00, run:2026-12-20-renderer-live)
   Pass 4: if passMask & 8 → WorldDrawFlatAndShadows (cell+0x10 flat units, DT1        [C] pass order & Pass-4 snap (fn:sub_004DF510_WorldDrawFlatAndShadows@0x004DF510, fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80, run:2026-12-20-renderer-live)
@@ -295,11 +295,11 @@ C3. WorldDraw(ctx: ViewContext*) — 8 painter's passes:                        
           shifts screenY upward by unsigned (u16)dt1.roof_height, clips, submits via DrvDrawFloorRoof.
   Pass 7: WeatherTick (falling rain/snow & lightning) + WorldFadeOverlayDraw.         [C] pass order (fn:sub_004DC000_WorldFadeOverlayDraw@0x004DC000, run:2026-12-20-renderer-live)
 
-C4. FloorTileMaterial(dt1) -> u32 (DT1 flags16 at +0x06):                             [C] (fn:sub_004CAD60_FloorTileMaterial@0x004CAD60, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
-  1. Read f: u16 ← *(u16 *)(dt1 + 6).
+C4. FloorTileMaterial(dt1) → u32 (DT1 flags16 at +0x06):                              [C] (fn:sub_004CAD60_FloorTileMaterial@0x004CAD60, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  1. Read f: u16 ← dt1.flags16 (dt1+0x06).
      (Bits 0x0001 = no-cutaway flags |= 4; 0x0002 = water; 0x0004 = wall-box          [I] (drlg/0001, 0x004DE5BA)
       flags |= 0x800; 0x0100 = animated self-lit lava.)
-  2. Strict footstep material priority (fed to UnitFootstepSoundSlot@0x004CAEB0):     [C] (run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  2. Strict footstep material priority (fed to UnitFootstepSoundSlot):                [C] (fn:sub_004CAEB0_UnitFootstepSoundSlot@0x004CAEB0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        if f & 0x0020 → 1;  else if f & 0x0008 → 2;  else if f & 0x0010 → 3;
        else if f & 0x0040 → 4;  else if f & 0x0080 → 6;  else if f & 0x0400 → 5 (snow);
        else → 0.
@@ -309,12 +309,12 @@ C4. FloorTileMaterial(dt1) -> u32 (DT1 flags16 at +0x06):                       
 
 ```mermaid
 flowchart TD
-  M["ClientUnitSetPos (player move)"] --> P["DRLG_PresetPopsUpdate (0x006671E0)"]
+  M["ClientUnitSetPos (player move)"] --> P["DRLG_PresetPopsUpdate"]
   P -->|"enter Pop rect"| P0["PresetPopSet(main, 0): 0xFF -> 0x00"]
   P -->|"leave Pop rect"| P1["PresetPopSet(main, 1): 0x00 -> 0xFF"]
-  B["DrawGridAddUpperWall (0x004DD180)"] --> C{"flags & 4 (no-cutaway)?"}
+  B["DrawGridAddUpperWall"] --> C{"flags & 4 (no-cutaway)?"}
   C -->|"yes"| K["Keep alpha = 0xFF"]
-  C -->|"no"| W["WallCutawayTest (0x004DD060)<br/>regionId != plrReg && (plrX < regX || plrY < regY)"]
+  C -->|"no"| W["WallCutawayTest<br/>regionId != plrReg && (plrX < regX || plrY < regY)"]
   W -->|"true"| W1["Target alpha = 0x80 (fadeState |= 3)"]
   W -->|"false"| W0["Target alpha = 0xFF (fadeState = (st & ~1) | 2)"]
   P0 --> R["Draw pass (Pass 4 / Pass 5 / Pass 6)"]
@@ -337,12 +337,12 @@ D1. Indoor enclosure Pop fade (DRLG_PresetPopsUpdate → PresetPopSet):         
      also arms a 500 ms hide timer (entry+0x24 |= 4) on flags & 0x200 tiles and
      reverses mid-ramp endMs proportionally.
 
-D2. WallCutawayTest(entry) -> bool:                                                   [C] (fn:sub_004DD060_WallCutawayTest@0x004DD060, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
-  1. g_WallCutawayRegionMode (0x0072A968) is statically 1 with 0 writers in Game.exe;
-     the legacy 20-subtile orientation switch (0x004DD0B8..0x004DD15F) is dead code.
-  2. reg ← entry->pLogicRegion (+0x10)
-     if reg = NULL or reg->regionId = g_PlayerRegionId then return false
-     return (g_PlayerTileX < reg->x) or (g_PlayerTileY < reg->y)                      ; strict <
+D2. WallCutawayTest(entry) → bool:                                                    [C] (fn:sub_004DD060_WallCutawayTest@0x004DD060, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  1. g_WallCutawayRegionMode is statically 1 with 0 writers in Game.exe;              ; 0x0072A968
+     the legacy 20-subtile orientation switch is dead code.                           ; 0x004DD0B8..0x004DD15F
+  2. reg ← entry.pLogicRegion (+0x10)
+     if reg = NULL or reg.regionId = g_PlayerRegionId then return false
+     return (g_PlayerTileX < reg.x) or (g_PlayerTileY < reg.y)                        ; strict <
   3. In DrawGridAddUpperWall (0x004DD180): tiles with entry.flags & 4 (DT1 bit 0)     [I] (fn:sub_004DD180_DrawGridAddUpperWall@0x004DD180)
      skip cutaway; otherwise true targets 0x80 (fadeState |= 3), false targets 0xFF.
 
@@ -366,7 +366,7 @@ D3. Alpha update, 0x400 mark and 2D vs 3D backends:
 
 ```mermaid
 flowchart TD
-  T["LightGridRebuild (0x00475800, 1/tick)"] --> O["Origin: [plrX-24..plrX+23] x [plrY-24..plrY+23]"]
+  T["LightGridRebuild (1/tick)"] --> O["Origin: [plrX-24..plrX+23] x [plrY-24..plrY+23]"]
   O --> A["RoomGetAmbientLight: Quest -> Levels RGB/I -> ActClockTables"]
   A --> B["LightGridMarkBlockers: COLL_CellTestAt(0x22)"]
   B --> Q["LightQualityLevel: 0 (-lq/low FPS), 1, 2"]
@@ -381,19 +381,19 @@ flowchart TD
 ```
 
 ```
-E1. RoomGetAmbientLight(room) -> (I, R, G, B):                                        [C] levels & clock (fn:sub_00474550_RoomGetAmbientLight@0x00474550, run:2026-12-20-renderer-live)
-  1. Quest override (QuestAmbientLight@0x0046BDD0):                                   [I] (fn:sub_0046BDD0_QuestAmbientLight@0x0046BDD0, fn:sub_0046BD50_DenOfEvilAmbientLight@0x0046BD50)
+E1. RoomGetAmbientLight(room) → (I, R, G, B):                                         [C] levels & clock (fn:sub_00474550_RoomGetAmbientLight@0x00474550, run:2026-12-20-renderer-live)
+  1. Quest override (QuestAmbientLight):                                              [I] (fn:sub_0046BDD0_QuestAmbientLight@0x0046BDD0, fn:sub_0046BD50_DenOfEvilAmbientLight@0x0046BD50)
      - Level 8 (Den of Evil): (0x50, 0xFF, 0x40, 0x30) or cosine-ramped clearing brighten.
      - Levels 107..108 (River of Flame / Chaos Sanctuary): (0xA0, 0xFF, 0x40, 0x30)
-       when Diablo's seals triggered (0x007A7460 ≠ 0 and 0x007129D0 = −1).
-     - Other levels: global Tainted Sun eclipse override (0x007A7430..0x007A7436).
+       when Diablo's seals triggered (seal flag ≠ 0 and timer = −1).                  ; 0x007A7460, 0x007129D0
+     - Other levels: global Tainted Sun eclipse override.                             ; 0x007A7430..0x007A7436
      If (R | G | B) ≠ 0, return it.
   2. Fixed level ambient (RoomGetLevelLight → LevelDefGetAmbient):                    [C] (fn:sub_00619D70_RoomGetLevelLight@0x00619D70, fn:sub_0066BFD0_LevelDefGetAmbient@0x0066BFD0, run:2026-12-20-renderer-live)
      Read LevelDefs (Intensity, Red, Green, Blue); if (R | G | B) ≠ 0, return it.
   3. Daylight clock fallback: return ActClockTables RGB/I for current act tick        [C] (0x0061C0B0, 0x0061C0E0, run:2026-12-20-renderer-live)
      (sim/frame § G1).
 
-E2. Light-source collection (g_LightListHead@0x007B5668):                             [I] (fn:sub_00474160_LightCreate@0x00474160, fn:sub_004755A0_LightUpdateAndApply@0x004755A0)
+E2. Light-source collection (g_LightListHead):                                        [I] (data:g_LightListHead@0x007B5668, fn:sub_00474160_LightCreate@0x00474160, fn:sub_004755A0_LightUpdateAndApply@0x004755A0)
   1. LightCreate clamps radius to 1..18 (< 1 returns NULL) and sets
      curRadius ← targetRadius ← radius × 8 (8..144). LightSetRadiusImmediate ignores  [I] (fn:sub_004742D0_LightSetRadiusImmediate@0x004742D0)
      any radius ≤ 0 silently. Each tick LightUpdateAndApply tracks owner position
@@ -405,16 +405,16 @@ E2. Light-source collection (g_LightListHead@0x007B5668):                       
      roll 3 client LCG draws on unit+0x20 for random (R, G, B).
   4. Objects: radius = Objects.LightDiameter >> 1, RGB from Objects.                  [I] (fn:sub_004BC580_ObjLightUpdate@0x004BC580)
   5. Missiles: Missiles.Light/Red/Green/Blue; ClientMissileFlicker rolls              [I] (fn:sub_004CD540_ClientMissileCreate@0x004CD540, fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0)
-     RNG_RangeB(&missile->seed, Missiles.Flicker) every 4th frame.
+     RNG_RangeB(&missile.seed, Missiles.Flicker) every 4th frame.
   6. Overlays: Overlay.InitRadius → Overlay.Radius and RGB (client/overlays).
 
 E3. 48×48 light grid rebuild, octagonal distance, accumulation and sampling:          [C] (run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
   1. LightGridRebuild (1/tick): g_LightMinX ← plrX − 24; g_LightMinY ← plrY − 24;     [C] (fn:sub_00475800_LightGridRebuild@0x00475800, run:2026-12-20-renderer-live)
      fill per-room ambient across visible nearRooms; mark blockers via COLL_CellTestAt(0x22) [I] (0x004756D0).
-  2. LightOctDist(dx: i32, dy: i32) -> i32:                                           [C] (fn:sub_00474080_LightOctDist@0x00474080, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  2. LightOctDist(dx: i32, dy: i32) → i32:                                            [C] (fn:sub_00474080_LightOctDist@0x00474080, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        a ← |dx|; b ← |dy|;  return (max(a, b) × 0x3D7 + min(a, b) × 0x197) >> 10
   3. LightApplyCircle(node, quality):                                                 [C] (fn:sub_004748D0_LightApplyCircle@0x004748D0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
-     - If quality = 0: remote players (type 0, id ≠ localPlr->id) cap r ← min(r, 16); [C] (run:2026-12-20-renderer-emu)
+     - If quality = 0: remote players (type 0, id ≠ localPlr.id) cap r ← min(r, 16);  [C] (run:2026-12-20-renderer-emu)
        monsters (type 1) force r ← 8; missiles (type 3) return immediately.
      - startX ← (lx & ~7) − r;  startY ← (ly & ~7) − r;  n ← ((2 × r) >> 3) + 1
      - slope ← (I << 16) ÷ r
@@ -427,7 +427,7 @@ E3. 48×48 light grid rebuild, octagonal distance, accumulation and sampling:   
        ; g_UseRgbLight (0x00712B8C) is statically 1 (0 writers):
        For C in (R, G, B):
          cell.C ← min(255, ((cell.C × I_old + C_src × atten) × inv) >> 16)
-  5. LightGridSample(x8: i32, y8: i32) -> (I, R, G, B):                               [C] (fn:sub_00475AA0_LightGridSample@0x00475AA0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
+  5. LightGridSample(x8: i32, y8: i32) → (I, R, G, B):                                [C] (fn:sub_00475AA0_LightGridSample@0x00475AA0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live)
        gx ← clamp((x8 >> 3) − g_LightMinX, 0, 47)
        gy ← clamp((y8 >> 3) − g_LightMinY, 0, 47)
        return g_LightGrid[gy][gx]
@@ -467,9 +467,9 @@ F1. WeatherUpdate & WeatherSelectActMode:                                       
        Act V snow with previous targetCount.
   3. Acts I & III (Rain = 1): 4-phase state machine (0 clear → 1 ramp-up 0..maxCount
      [32..255] → 2 steady → 3 ramp-down) with RNG_RangeOffset phase durations on
-     localPlr->seed, plus lightning white-rect flash + thunder sound (500..1 999 ticks)
+     localPlr.seed, plus lightning white-rect flash + thunder sound (500..1 999 ticks)
      and Act III Mud ground ripples (Pass 3).
-  4. WeatherParticleSpawn allocates 0x28-byte WeatherParticle on localPlr->seed       [I] (0x00473090, 0x004732C0, 0x00473470)
+  4. WeatherParticleSpawn allocates 0x28-byte WeatherParticle on localPlr.seed        [I] (0x00473090, 0x004732C0, 0x00473470)
      (screenX ∈ [0, W), groundY ∈ [40, H − 47), screenY ∈ [−20, groundY), phase ∈ [0, 511]).
      Snowflakes sway horizontally by sin((tick << 9) / 25 + phase), wrap screenX mod W,
      and draw as crossed lines; WeatherParticlesDraw is skipped entirely when -lq is active.
@@ -504,13 +504,13 @@ F1. WeatherUpdate & WeatherSelectActMode:                                       
 
 - **`IsoPxToMacroTile` off-by-one on exact negative multiples of `160`.** Any negative dividend (`u < 0` or `v < 0`) subtracts `1` after C truncating division by `160`, so `−160` maps to `−2` rather than `−1` (`[C]`, `fn:sub_00643340_IsoPxToMacroTile@0x00643340`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`).
 - **Backend selection forces Direct3D in fullscreen and drops OpenGL/DirectDraw.** `GameMain` clears `-opengl` (slot `5` is `NULL`) and sets `-d3d = !windowed` whenever `-3dfx` is absent, making DirectDraw (`3`) unreachable from `GameMain`; `-w` selects GDI (`1`) (`[C]` `-w` GDI, `run:2026-12-20-renderer-live`; `[I]` fullscreen/Glide/DDraw, `0x004065A9`, `0x00405CB3`–`0x00405D3B`, `0x004F52E0`).
-- **`g_CamY` differs from `ViewContext.camY` by `−4` px, and `panelMode = 3` skips `WorldDraw`.** `g_CamY` is `UnitGetIsoY − g_ScreenHeight ÷ 2 + 16` (`ViewContext.camY − 4`), used by `ScreenToWorldPick`, while `ViewContext.camY` uses `viewHeight ÷ 2`; when both side panels are open (`panelMode = 3`), `ClientRenderFrame` skips `WorldDraw` at `0x0044CAED` (`[C]`, `fn:sub_0044C990_ClientRenderFrame@0x0044C990`, `0x0045B440`, `0x0044CAED`, `run:2026-12-20-renderer-live`).
+- **`g_CamY` differs from `ViewContext.camY` by `−4` px, and `panelMode = 3` skips `WorldDraw`.** `g_CamY` is `UnitGetIsoY − g_ScreenHeight ÷ 2 + 16` (`ViewContext.camY − 4`), used by `ScreenToWorldPick`, while `ViewContext.camY` uses `viewHeight ÷ 2`; when both side panels are open (`panelMode = 3`), `ClientRenderFrame` skips `WorldDraw` (`[C]`, `fn:sub_0044C990_ClientRenderFrame@0x0044C990`, `0x0045B440`, `0x0044CAED`, `run:2026-12-20-renderer-live`).
 - **Wall/roof/lower-wall tiles bin at `(tx, ty − 1)` while standing units bin at `(tx, ty)`.** Because room tiles store their south-west corner `(tx, ty + 1)`, `WorldRoomCollect` subtracts `1` from `ty` on tiles so a cell's upper walls draw behind units standing inside that macro-tile (`[C]`, `fn:sub_004DDB70_WorldDrawListBuild@0x004DDB70`, `run:2026-12-20-renderer-live`).
-- **`RoomUnitsSortByIsoY` executes at most one bubble-sort pass per frame.** The outer `do-while` at `0x0064C149` jumps back to `0x0064C0E2` without reloading `cur` from `*head`, so an out-of-order unit drifts at most one slot per frame toward sorted order; equal-`isoY` ties remain stable (`<`), and multi-tile units (`SizeX = 3`) sort solely by center `isoY` (`[C]` single-pass & stability, `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, `0x0064C149`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`; `[I]` no `SizeX = 3` footprint split, `0x004DDA58`).
+- **`RoomUnitsSortByIsoY` executes at most one bubble-sort pass per frame.** The outer `do-while` (0x0064C149) jumps back to the loop test (0x0064C0E2) without reloading `cur` from `*head`, so an out-of-order unit drifts at most one slot per frame toward sorted order; equal-`isoY` ties remain stable (`<`), and multi-tile units (`SizeX = 3`) sort solely by center `isoY` (`[C]` single-pass & stability, `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, `0x0064C149`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`; `[I]` no `SizeX = 3` footprint split, `0x004DDA58`).
 - **`DrawGridAdd*` tail-skip insertion bug and `3 000`-node pool cap.** `DrawGridAddUpperWall`, `DrawGridAddLowerWall` and `DrawGridAddRoof` scan cell lists with `while (cur->next != NULL)`, never comparing against the tail node; once `ViewContext.nodeCount >= 3 000`, further nodes in that frame are silently dropped (`[I]`, `fn:sub_004DD180_DrawGridAddUpperWall@0x004DD180`, `0x004DD350`, `0x004DD460`, `struct:ViewContext+0x3C`).
 - **`Levels.DrawEdges` activates only at `800×600` with `panelMode = 0`.** Edge strips are never drawn at `640×480` or while any side panel is open (`[I]`, `fn:sub_004DE730_WorldDrawFloors@0x004DE730`, `0x004DE798`, `tbl:Levels.txt:DrawEdges`).
 - **DT1 `animated = 4` (`0x0400` in `+0x06`) is snow footstep material `5`, not an animation flag.** Only bit 8 (`0x0100`, `animated = 1`) animates (`act4/lava/floor.dt1`, self-lit `0xFF`, `+= 0x50` mod `numFrames << 8`); bit 10 (`0x0400`) maps to snow footstep material `5` in `FloorTileMaterial` (`[C]` `FloorTileMaterial`, `fn:sub_004CAD60_FloorTileMaterial@0x004CAD60`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`; `[I]` lava step, `fn:sub_0066D3B0_AnimTileStepRoom@0x0066D3B0`).
-- **Dead 20-subtile cutaway switch, 2D instant alpha snap, and Pass-4 before Pass-5 snap order.** `g_WallCutawayRegionMode` (`0x0072A968`) is statically `1` with `0` writers, making the legacy 20-subtile orientation switch (`0x004DD0B8..0x004DD15F`) dead code; `WallCutawayTest` uses strict `LogicRegion <`. On 2D backends (`g_RenderMode <= 3`), roof Pop (`0xFF ↔ 0x00`) and wall cutaway (`0xFF ↔ 0x80`) snap instantaneously (toggling `flags & 0x400`) instead of lerping over `500 ms`, with Pass-4 `DrawCellWallsFiltered` snapping walls before Pass 5 (`[C]`, `data:g_WallCutawayRegionMode@0x0072A968`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80`, `fn:sub_004DEA70_WorldDrawRoofs@0x004DEA70`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`).
+- **Dead 20-subtile cutaway switch, 2D instant alpha snap, and Pass-4 before Pass-5 snap order.** `g_WallCutawayRegionMode` (0x0072A968) is statically `1` with `0` writers, making the legacy 20-subtile orientation switch (0x004DD0B8..0x004DD15F) dead code; `WallCutawayTest` uses strict `LogicRegion <`. On 2D backends (`g_RenderMode <= 3`), roof Pop (`0xFF ↔ 0x00`) and wall cutaway (`0xFF ↔ 0x80`) snap instantaneously (toggling `flags & 0x400`) instead of lerping over `500 ms`, with Pass-4 `DrawCellWallsFiltered` snapping walls before Pass 5 (`[C]`, `data:g_WallCutawayRegionMode@0x0072A968`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80`, `fn:sub_004DEA70_WorldDrawRoofs@0x004DEA70`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`).
 - **Light-grid arithmetic quirks: `LightSetRadiusImmediate` ignores `<= 0`, `g_LightRecip` rounds white down to `254`, and 2D roofs ignore `g_LightGrid`.** `LightSetRadiusImmediate` silently ignores radii `<= 0` (`[I]`, `fn:sub_004742D0_LightSetRadiusImmediate@0x004742D0`); `LightGridAccum` multiplies `(C_old·I_old + C_src·atten)` by integer `g_LightRecip[I_new] = 65536 ÷ I_new` (`[C]`, `fn:sub_004747C0_LightGridAccum@0x004747C0`, `run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`); and on 2D backends (`g_RenderMode < 4`), `TileLightGrid8x8` fills any tile with `roof_height != 0` using uniform act-clock ambient rather than sampling `g_LightGrid` (`[I]`, `fn:sub_004DDEF0_TileLightGrid8x8@0x004DDEF0`).
 - **Weather ignores `Levels.IsInside`, giving Level `121` (Temple Entrance) permanent 256-flake blizzard snow.** `WeatherUpdate` and `WeatherSelectActMode` never read `Levels.IsInside` and explicitly include `case 0x79` (`121`) alongside `0x78` (`120` Arreat Summit) for permanent 256-flake blizzard snow; `WeatherParticlesDraw` is skipped entirely when `-lq` is active (`[I]`, `fn:sub_00473F50_WeatherUpdate@0x00473F50`, `fn:sub_004726F0_WeatherSelectActMode@0x004726F0`, `0x00473470`, `tbl:Levels.txt:Rain`, `tbl:Levels.txt:IsInside`).
 

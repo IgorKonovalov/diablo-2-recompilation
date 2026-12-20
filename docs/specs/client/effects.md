@@ -45,7 +45,7 @@ When the client receives a skill start (`S2C 0x4C`/`0x4D`), an item/proc skill t
 | `data:g_ClientLocalUnitIdSeq@0x00711F30` | `u32` (init `1`) | Monotonic counter incremented by `fn:sub_00466730_ClientUnitCreateLocal@0x00466730` (wraps `0xFFFFFFFF → 0`) |
 | `data:g_ClientLocalUnitHash@0x007A5270` | `Unit*[6][128]` (`0xC00` B) | Hash table for client-local units (`unit.flags & 0x200000 ≠ 0`); `+0xE4` descending-GUID chains (`0x00463A50`) |
 | `data:g_ClientServerUnitHash@0x007A5E70` | `Unit*[6][128]` (`0xC00` B) | Hash table for server-synced client units (`unit.flags & 0x200000 = 0`); same geometry (`0x00463A50`) |
-| Client seeds (`caster+0x20`, `missile+0x20`, `clientRoom+0x6C`, `localPlr+0x20`, ephemeral stack seeds) | `Seed64` ([rng](../rng/README.md)) | Completely isolated from D2Game server seeds (`0x0052E000..0x005FE000`) |
+| Client seeds (`caster+0x20`, `missile+0x20`, `clientRoom+0x6C`, `localPlr+0x20`, ephemeral stack seeds) | `Seed64` ([rng](../rng/README.md)) | Completely isolated from D2Game server seeds (0x0052E000..0x005FE000) |
 
 ### Constants
 
@@ -75,40 +75,40 @@ Across all four main tables, all `264` non-null entries point to distinct functi
 
 ```mermaid
 flowchart TD
-  S2C4C["S2C 0x4C / 0x4D (0x00480C10)"] --> StWrap["CltSkillStartTarget / XY"]
-  StWrap --> CltSt["CltSkillStart (0x004C6140)"]
+  S2C4C["S2C 0x4C / 0x4D"] --> StWrap["CltSkillStartTarget / XY"]
+  StWrap --> CltSt["CltSkillStart"]
   CltSt --> StTbl["g_CltSkillStFuncs (bound 70)"]
-  Anim["Anim action frame"] --> CltDo["CltSkillDo (0x004C6680)"]
-  S2C99["S2C 0x99 / 0x9A"] --> Trig["CltSkillTrigger (0x004CA060)"]
+  Anim["Anim action frame"] --> CltDo["CltSkillDo"]
+  S2C99["S2C 0x99 / 0x9A"] --> Trig["CltSkillTrigger"]
   Trig --> CltDo
   Prg["CltSkillPrgSingle / Finisher"] --> DoTbl["g_CltSkillDoFuncs (bound 130)"]
-  StTick["CltStateCltDoTick (0x004C72F0)"] --> DoTbl
+  StTick["CltStateCltDoTick"] --> DoTbl
   CltDo --> DoTbl
-  CltDo --> MissCreate["ClientMissileCreate (0x004CD540)"]
+  CltDo --> MissCreate["ClientMissileCreate"]
   S2C73["S2C 0x73 (MissileData)"] --> MissCreate
-  MissCreate --> LocalAlloc["ClientUnitCreateLocal (seq 0x00711F30, flags |= 0x600000)"]
-  LocalAlloc --> HashIns["ClientUnitHashInsert (0x00463A50)"]
-  HashIns -->|"flags bit 21 == 1"| LocHash["g_ClientLocalUnitHash (0x007A5270)"]
-  HashIns -->|"flags bit 21 == 0"| SrvHash["g_ClientServerUnitHash (0x007A5E70)"]
-  MissTick["Client missile tick"] --> MDo["CltMissileDo (0x004D2C70)"]
+  MissCreate --> LocalAlloc["ClientUnitCreateLocal (g_ClientLocalUnitIdSeq, flags bits 21-22)"]
+  LocalAlloc --> HashIns["ClientUnitHashInsert"]
+  HashIns -->|"flags bit 21 == 1"| LocHash["g_ClientLocalUnitHash"]
+  HashIns -->|"flags bit 21 == 0"| SrvHash["g_ClientServerUnitHash"]
+  MissTick["Client missile tick"] --> MDo["CltMissileDo"]
   MDo --> MDoTbl["g_CltMissileDoFuncs (bound 91, no NULL check)"]
-  MissEnd["Client missile hit / end"] --> MHit["CltMissileHit (0x004D2D70)"]
+  MissEnd["Client missile hit / end"] --> MHit["CltMissileHit"]
   MHit --> MHitTbl["g_CltMissileHitFuncs (bound 81, NULL checked)"]
 ```
 
-- A1. **Complete RNG isolation from D2Game server seeds.** Tracing the binary-wide call graph from all `264` non-null table functions plus `11` dispatchers and creators visits `2 233` reachable functions and `97` RNG-stepping functions, reaching **`0`** functions inside the D2Game server range (`0x0052E000..0x005FE000`). Every client RNG draw steps only (a) client `caster+0x20`, (b) client `missile+0x20`, (c) client `clientRoom+0x6C`, (d) client `localPlr+0x20`, or (e) an ephemeral stack seed initialized from a deterministic value (`caster.initSeed`, `caster.guid + target.guid`, `target.x`, or `pierce_idx`). [I] (`data:g_CltSkillStFuncs@0x00727A90`, `data:g_CltSkillDoFuncs@0x00727BA8`, `data:g_CltMissileDoFuncs@0x0072A398`, `data:g_CltMissileHitFuncs@0x0072A508`, [client/0004 § 3](../../findings/client/0004-clt-skills-dispatch-and-start.md#3-binary-wide-rng-seed-isolation-audit)) Across all live `run:2026-12-20-client-visuals` skill and missile dispatches (`4` `CltSkillStart`, `19` `CltSkillDo`, `385` `CltStateCltDoTick`, `838` `CltMissileDo`, `87` `CltMissileHit`), every dispatched unit had `pGame = 0`. [C] (`fn:sub_004C6140_CltSkillStart@0x004C6140`, `fn:sub_004C6680_CltSkillDo@0x004C6680`, `fn:sub_004C72F0_CltStateCltDoTick@0x004C72F0`, `fn:sub_004D2C70_CltMissileDo@0x004D2C70`, `fn:sub_004D2D70_CltMissileHit@0x004D2D70`, `run:2026-12-20-client-visuals`)
+- A1. **Complete RNG isolation from D2Game server seeds.** Tracing the binary-wide call graph from all `264` non-null table functions plus `11` dispatchers and creators visits `2 233` reachable functions and `97` RNG-stepping functions, reaching **`0`** functions inside the D2Game server range (0x0052E000..0x005FE000). Every client RNG draw steps only (a) client `caster+0x20`, (b) client `missile+0x20`, (c) client `clientRoom+0x6C`, (d) client `localPlr+0x20`, or (e) an ephemeral stack seed initialized from a deterministic value (`caster.initSeed`, `caster.guid + target.guid`, `target.x`, or `pierce_idx`). [I] (data:g_CltSkillStFuncs@0x00727A90, data:g_CltSkillDoFuncs@0x00727BA8, data:g_CltMissileDoFuncs@0x0072A398, data:g_CltMissileHitFuncs@0x0072A508, [client/0004 § 3](../../findings/client/0004-clt-skills-dispatch-and-start.md#3-binary-wide-rng-seed-isolation-audit)) Across all live `run:2026-12-20-client-visuals` skill and missile dispatches (`4` `CltSkillStart`, `19` `CltSkillDo`, `385` `CltStateCltDoTick`, `838` `CltMissileDo`, `87` `CltMissileHit`), every dispatched unit had `pGame = 0`. [C] (fn:sub_004C6140_CltSkillStart@0x004C6140, fn:sub_004C6680_CltSkillDo@0x004C6680, fn:sub_004C72F0_CltStateCltDoTick@0x004C72F0, fn:sub_004D2C70_CltMissileDo@0x004D2C70, fn:sub_004D2D70_CltMissileHit@0x004D2D70, run:2026-12-20-client-visuals)
 
 ### B. Client-local unit ID allocation, bit-21 hash partition and missile creation
 
 ```
 B1. ClientUnitCreateLocal(unitType: i32, classId: i32, x: i32, y: i32, ...) → Unit*:
-                                                                              [C] ID seq, wrap, flags (fn:sub_00466730_ClientUnitCreateLocal@0x00466730, data:g_ClientLocalUnitIdSeq@0x00711F30, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals); [I] init/register (0x004667A4..0x00466810)
+                                                                              [C] ID seq, wrap, flags (fn:sub_00466730_ClientUnitCreateLocal@0x00466730, data:g_ClientLocalUnitIdSeq@0x00711F30, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals); [I] init/register (0x004667A4..0x00466810, fn:sub_00465F20_ClientUnitRegister@0x00465F20)
   1. g_ClientLocalUnitIdSeq ← g_ClientLocalUnitIdSeq + 1                      ; u32 wrap: 0xFFFFFFFF → 0
      guid: u32 ← g_ClientLocalUnitIdSeq
-  2. Allocate unit (0x00466360 for unitType = 1, else UNIT_Alloc@0x00620290).
-  3. unit.flags ← unit.flags | 0x600000                                       ; bit 21 = client-local, bit 22 = client-only cosmetic
+  2. Allocate unit (ClientMonCreate for unitType = 1, else UNIT_Alloc).       ; 0x00466360, 0x00620290
+  3. unit.flags ← unit.flags | (1 << 21) | (1 << 22)                          ; bit 21 = client-local, bit 22 = client-only cosmetic
   4. Initialize via sub_00465FD0_UnitInit (seeds unit+0x20 from clientRoom+0x6C)
-     and register via fn:sub_00465F20_ClientUnitRegister@0x00465F20 → B2.
+     and register via ClientUnitRegister → B2.
 
 B2. ClientUnitHashInsert(unit: Unit*) → i32:                                  [C] (fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, data:g_ClientLocalUnitHash@0x007A5270, data:g_ClientServerUnitHash@0x007A5E70, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals)
   1. tbl ← ((unit.flags >> 21) & 1) ≠ 0 ? g_ClientLocalUnitHash : g_ClientServerUnitHash
@@ -188,9 +188,9 @@ D1. CltSkillSt07Cloak(caster: Unit*, skillId: i32, level: i32) → i32:         
   2. if UNIT_HasState(caster, stateId) ≠ 0: return 0                          ; refuse if already active
   3. return 1
 
-D2. CltMissHit01Explode(missile: Unit*, hitUnit: Unit*):                      [C] hardcoded 0x109 live (fn:sub_004CF250_CltMissHit01Explode@0x004CF250, run:2026-12-20-client-visuals); [I] table value ignored (0x004CF250)
+D2. CltMissHit01Explode(missile: Unit*, hitUnit: Unit*):                      [C] hardcoded 0x109 live (fn:sub_004CF250_CltMissHit01Explode@0x004CF250, run:2026-12-20-client-visuals); [I] table value ignored (0x004CF250, 0x004CEF50)
   1. if (i16) Missiles[missile.classId].CltHitSubMissile1 < 0: return         ; +0x2C gate only
-  2. Spawn radial burst via 0x004CEF50 using HARDCODED missile ID 0x109 (265 fireexplosion2) and cHitPar2.
+  2. Spawn radial burst using HARDCODED missile ID 0x109 (265 fireexplosion2) and cHitPar2.
 
 D3. CltMissHit14FreezingArrow(missile: Unit*, hitUnit: Unit*):                [C] (fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640, data:g_FreezingShardPatterns@0x006DB008, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals)
   1. if CltHitSubMissile1 ≥ 0: spawn CltHitSubMissile1 at impact.
@@ -214,11 +214,11 @@ D4. CltMissHit19Blizzard(missile: Unit*, hitUnit: Unit*):                     [C
 
 ### E. Complete `g_CltSkillStFuncs` catalogue (`51` stock + `3` unused)
 
-All `53` non-null slots of `data:g_CltSkillStFuncs@0x00727A90` plus stock OOB `id = 82` (`[I]` except `st[7]` I/O map `[C]` under `run:2026-12-20-clt-effects-emu`, and live dispatch of `st[31, 39, 48]` under `run:2026-12-20-client-visuals`). No `cltstfunc` steps any server seed; only `st[42]` (`Mosquito`) steps RNG directly (on a stack seed initialized from `caster.guid + target.guid`).
+All `53` non-null slots of `data:g_CltSkillStFuncs@0x00727A90` plus stock OOB `id = 82` ([I] except `st[7]` I/O map [C] under emulation, and live dispatch of `st[31, 39, 48]`; run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals). No `cltstfunc` steps any server seed; only `st[42]` (`Mosquito`) steps RNG directly (on a stack seed initialized from `caster.guid + target.guid`).
 
-- **Family A — Melee, weapon/ammo and multi-hit gates (`st[1, 2, 4, 6, 9, 11, 12, 13, 14, 27, 53]`):** `st[1, 2, 11, 12]` validate melee/thrown/ranged weapon via `0x004C54F0`; `st[4]` sets off-hand swing; `st[9, 27]` attach temporary attack-rate stat `68` (`0x004C7BE0`; `st[27]` uses `cltcalc1`); `st[6, 13, 14, 53]` evaluate `calc1` (`+ calc3` in `st[13]`) and store hit/target queues (`0x004C5EB0`, `0x004C7BD0`). [I] (`0x004C5F30`, `0x004C5F70`, `0x004C6020`, `0x004F20C0`, `0x004F26D0`, `0x004F4140..0x004F4450`, `0x004C7CF0`)
-- **Family B — Target, corpse, state and open-cell gates (`st[3, 5, 7, 17, 20, 21, 22, 23, 24, 26, 28, 39, 50, 51]`):** `st[3]` verifies caster's own pet; `st[5]` validates target unit & room; `st[7]` checks `!HasState(aurastate)` (`D1`); `st[17, 22]` check open cell & room (`sub_00463740_RoomAtSubtile`); `st[20, 21, 26, 28, 39, 50, 51]` verify corpse (or monster for `st[39]`) target; `st[23]` verifies metallic item; `st[24]` verifies revivable corpse and spawns `cltmissilea..c`. [I] (`0x004C5FA0`, `0x004F2010`, `0x004E39A0`, `0x004F3870..0x004F4000`, `0x004C7C90`, `0x004C7EE0`, `0x004E1740`, `0x004F0C20`, `0x004F0DD0`)
-- **Family C — Movement, leap, burrow, shapeshift and teleport (`st[25, 29, 30, 31, 32, 33, 35, 36, 37, 38, 41, 45, 48]`):** `st[25, 29, 30, 31]` set up Charge / Leap / Leap Attack / Whirlwind paths, `COLL_PatternMark`, and `dosound`; `st[32, 33, 35, 36, 37, 38, 41]` handle Maggot/Nest/Swarm/Submerge/Emerge/DiabRun collision & draw flags; `st[45]` spawns `cltoverlaya`/`cltoverlayb` by `aurastate`; `st[48]` spawns departure `cltmissilea`. [I] (`0x004C9B40`, `0x004C83C0`, `0x004C8D90`, `0x004C9120`, `0x004E0A40..0x004E1E30`, `0x004F1640`, `0x004F0350`)
+- **Family A — Melee, weapon/ammo and multi-hit gates (`st[1, 2, 4, 6, 9, 11, 12, 13, 14, 27, 53]`):** `st[1, 2, 11, 12]` validate melee/thrown/ranged weapon (0x004C54F0); `st[4]` sets off-hand swing; `st[9, 27]` attach temporary attack-rate stat `68` (0x004C7BE0; `st[27]` uses `cltcalc1`); `st[6, 13, 14, 53]` evaluate `calc1` (`+ calc3` in `st[13]`) and store hit/target queues (0x004C5EB0, 0x004C7BD0). [I] (0x004C5F30, 0x004C5F70, 0x004C6020, 0x004F20C0, 0x004F26D0, 0x004F4140..0x004F4450, 0x004C7CF0)
+- **Family B — Target, corpse, state and open-cell gates (`st[3, 5, 7, 17, 20, 21, 22, 23, 24, 26, 28, 39, 50, 51]`):** `st[3]` verifies caster's own pet; `st[5]` validates target unit & room; `st[7]` checks `!HasState(aurastate)` (`D1`); `st[17, 22]` check open cell & room (`sub_00463740_RoomAtSubtile`); `st[20, 21, 26, 28, 39, 50, 51]` verify corpse (or monster for `st[39]`) target; `st[23]` verifies metallic item; `st[24]` verifies revivable corpse and spawns `cltmissilea..c`. [I] (0x004C5FA0, 0x004F2010, 0x004E39A0, 0x004F3870..0x004F4000, 0x004C7C90, 0x004C7EE0, 0x004E1740, 0x004F0C20, 0x004F0DD0)
+- **Family C — Movement, leap, burrow, shapeshift and teleport (`st[25, 29, 30, 31, 32, 33, 35, 36, 37, 38, 41, 45, 48]`):** `st[25, 29, 30, 31]` set up Charge / Leap / Leap Attack / Whirlwind paths, `COLL_PatternMark`, and `dosound`; `st[32, 33, 35, 36, 37, 38, 41]` handle Maggot/Nest/Swarm/Submerge/Emerge/DiabRun collision & draw flags; `st[45]` spawns `cltoverlaya`/`cltoverlayb` by `aurastate`; `st[48]` spawns departure `cltmissilea`. [I] (0x004C9B40, 0x004C83C0, 0x004C8D90, 0x004C9120, 0x004E0A40..0x004E1E30, 0x004F1640, 0x004F0350)
 - **Family D — Channeled streams, pre-cast visuals and boss starts (`st[8, 15, 18, 19, 34, 40, 42, 44, 46, 47, 49, 52]`):** `st[8]` primes Blade Fury wind-up; `st[15]` spawns `prgoverlay` + `prgsound`; `st[18, 19]` spawn `cltmissilec`; `st[34]` saves aim vector; `st[40, 52]` evaluate beam duration (`cltcalc1` / `calc2`); `st[42]` draws `RNG_RangeB` on stack seed (`caster.guid + target.guid`); `st[44, 47]` set up Z-height falling/arcing missiles; `st[46]` plays `prgsound` + spawns `cltmissile`; `st[49]` spawns `cltmissilea`/`b` (`cltcalc1`). [I] (`0x004F2590`, `0x004E3060`, `0x004F34D0`, `0x004F3810`, `0x004E0C90`, `0x004E18F0`, `0x004E2320`, `0x004E27C0`, `0x004F0160`, `0x004F01F0`, `0x004F0650`, `0x004F0AB0`)
 - **Family E — Unused slots (`st[10, 16, 43]`) and OOB `id = 82`:** `st[10]` (`0x004F2870`), `st[16]` (`0x004E3350`), `st[43]` (`0x004E24D0`) have no stock caller; stock skill `285` (`Baal Corpse Explode`) sets `cltstfunc = 82 ≥ 70` and is skipped at `0x004C6450`. [I] (`0x004F2870`, `0x004E3350`, `0x004E24D0`, `0x004C6450`)
 
@@ -283,11 +283,11 @@ All `53` non-null slots of `data:g_CltSkillStFuncs@0x00727A90` plus stock OOB `i
 
 Covers all `74` `cltdofunc`, `12` `cltprgfunc1..3`, `2` `ItemCltEffect` (`10`, `96`), `6` `States.cltactivefunc` (`85..90`), `3` unused (`65`, `80`, `82`), and `1` `States.clteventfunc` (`0x004E3D70`). All internal handler bodies are `[I]`; live dispatch of `do[25, 26, 28, 29, 45, 74]` (`19/19`) and `do[87]` (`385/385`) on `pGame = 0` client units is `[C]` (`run:2026-12-20-client-visuals`).
 
-- **Melee, throw and movement finishers (`do[1, 2, 4, 16, 20, 21, 34, 37, 39, 42..45]`):** `do[1, 2, 16, 39, 42]` deliver melee/throw hits and sounds; `do[4, 20, 21]` step multi-hit sequences; `do[34]` (`Sacrifice`) draws two `RNG_Range(&caster.seed, ...)` offsets (`cltcalc1`) for blood splatters; `do[37, 43, 44, 45]` advance Charge / Leap / Leap Attack / Whirlwind motion, collision unmark and looping sound stop. [I] (`0x004C6030..0x004C9DB0`, `0x004F2160`, `0x004F4590..0x004F4C20`)
-- **Assassin Martial Arts, Traps and progressive releases (`do[3, 5..15, 70, 83]`):** direct casts `do[3, 5..8, 70]` plus `cltprgfunc1..3` releases `do[9..15, 83]` (`do[10]` is shared with `ItemCltEffect = 10` for `Frost Nova`/`Nova`, calling `0x004C70D0` 64-spoke nova). [I] (`0x004F2060..0x004F3430`, `0x004EFCF0`)
-- **Amazon, Necromancer, Paladin, Barbarian (`do[17..19, 22, 30..33, 35, 36, 38, 40, 41]`):** fan/homing/chain projectiles (`do[17..19, 22]`), curses & corpse skills (`do[30..33]`), Blessed Hammer / Fist of the Heavens / Find Potion / Find Item / Grim Ward (`do[35, 36, 38, 40, 41]`). [I] (`0x004F4610..0x004F4D90`, `0x004F3530..0x004F3E50`, `0x004C95E0`, `0x004C96D0`, `0x004C7CB0..0x004C7F50`)
-- **Sorceress, Druid and shared elemental (`do[23..29, 67..69, 84, 91..93, 96]`):** `do[25]` (`14` skills) calls `0x004C70D0` (`64`-spoke nova): when `missileId = 0xB0` (`176` `diabfire`), it **XORs flag `0x4000` (suppress light) on every alternate spoke**, and when `cltmissileb ≠ −1` in `0x004C7000`, each spoke steps an inline LCG on `caster+0x20` (`mod 6 = 0`) to substitute `cltmissileb`. `do[96]` is item-proc `Chain Lightning` starting from target unit. [I] (`0x004E2F40..0x004E3C50`, `0x004C70D0`, `0x004C7000`, `0x004F1120`, `0x004F1850..0x004F1F20`)
-- **Monster & Act-Boss casts (`do[46..64, 66, 71..79, 81, 94, 95]`):** mode/burrow/stomp (`do[75]` calls `ClientScreenShake`) and streams/sprays (`do[54, 71]` step inline LCG on `caster+0x20`). [I] (`0x004E0A30..0x004E2C20`, `0x004EFDF0..0x004F1370`)
+- **Melee, throw and movement finishers (`do[1, 2, 4, 16, 20, 21, 34, 37, 39, 42..45]`):** `do[1, 2, 16, 39, 42]` deliver melee/throw hits and sounds; `do[4, 20, 21]` step multi-hit sequences; `do[34]` (`Sacrifice`) draws two `RNG_Range(&caster.seed, ...)` offsets (`cltcalc1`) for blood splatters; `do[37, 43, 44, 45]` advance Charge / Leap / Leap Attack / Whirlwind motion, collision unmark and looping sound stop. [I] (0x004C6030..0x004C9DB0, 0x004F2160, 0x004F4590..0x004F4C20)
+- **Assassin Martial Arts, Traps and progressive releases (`do[3, 5..15, 70, 83]`):** direct casts `do[3, 5..8, 70]` plus `cltprgfunc1..3` releases `do[9..15, 83]` (`do[10]` is shared with `ItemCltEffect = 10` for `Frost Nova`/`Nova`, calling the 64-spoke nova helper; 0x004C70D0). [I] (0x004F2060..0x004F3430, 0x004EFCF0)
+- **Amazon, Necromancer, Paladin, Barbarian (`do[17..19, 22, 30..33, 35, 36, 38, 40, 41]`):** fan/homing/chain projectiles (`do[17..19, 22]`), curses & corpse skills (`do[30..33]`), Blessed Hammer / Fist of the Heavens / Find Potion / Find Item / Grim Ward (`do[35, 36, 38, 40, 41]`). [I] (0x004F4610..0x004F4D90, 0x004F3530..0x004F3E50, 0x004C95E0, 0x004C96D0, 0x004C7CB0..0x004C7F50)
+- **Sorceress, Druid and shared elemental (`do[23..29, 67..69, 84, 91..93, 96]`):** `do[25]` (`14` skills) calls the `64`-spoke nova helper (0x004C70D0): when `missileId = 0xB0` (`176` `diabfire`), it **XORs flag `0x4000` (suppress light) on every alternate spoke**, and when `cltmissileb ≠ −1` in the spoke-spawn helper (0x004C7000), each spoke steps an inline LCG on `caster+0x20` (`mod 6 = 0`) to substitute `cltmissileb`. `do[96]` is item-proc `Chain Lightning` starting from target unit. [I] (0x004E2F40..0x004E3C50, 0x004C70D0, 0x004C7000, 0x004F1120, 0x004F1850..0x004F1F20)
+- **Monster & Act-Boss casts (`do[46..64, 66, 71..79, 81, 94, 95]`):** mode/burrow/stomp (`do[75]` calls `ClientScreenShake`) and streams/sprays (`do[54, 71]` step inline LCG on `caster+0x20`). [I] (0x004E0A30..0x004E2C20, 0x004EFDF0..0x004F1370)
 - **`States.cltactivefunc` (`do[85..90]`) & `States.clteventfunc` (`ev[1]`):** ticked per frame by `CltStateCltDoTick` (`do[86, 87, 89]` step `caster+0x20`); `ev[1]` (`0x004E3D70`) fires on missile hit under `chillingarmor`. [I] (`0x004CA030`, `0x004C97C0`, `0x004E3EB0`, `0x004F0EF0`, `0x004F0F30`, `0x004F1C80`, `0x004E3D70`)
 - **Unused/orphaned (`do[65, 80, 82]`):** `do[82]` (`0x004F1430`) hardcodes skill `285` (`Baal Corpse Explode`, `285 × 0x23C = 0x27CCC`) and steps an inline LCG on `caster+0x20`, proving row `285` put `82` in `cltstfunc` by mistake. [I] (`0x004E26C0`, `0x004F11D0`, `0x004F1430`)
 
@@ -317,7 +317,7 @@ Covers all `74` `cltdofunc`, `12` `cltprgfunc1..3`, `2` `ItemCltEffect` (`10`, `
 | 22 | `fn:sub_004F4D90_CltSkillDo22LightStrike@0x004F4D90` | `Lightning Strike` | `calc1`, `calc2`, chain bolt; no direct RNG | [I] |
 | 23 | `fn:sub_004E2F40_CltSkillDo23ChargedBolt@0x004E2F40` | `Charged Bolt`, `PrimeBolt`, `BoltSentry`, `TrapNova` | `calc1` bolt count; no direct RNG | [I] |
 | 24 | `fn:sub_004E3330_CltSkillDo24Inferno@0x004E3330` | `Inferno`, `Arctic Blast` | stream emitter (`0x004E31C0`); no direct RNG | [I] |
-| 25 | `fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0` | `Frost Nova`, `Nova`, `Poison Nova`, `DiabFire` (+10) | `cltcalc1`, `0x004C70D0` (`0xB0` light toggle); `caster+0x20` if `cltmissileb` | [I] |
+| 25 | `fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0` | `Frost Nova`, `Nova`, `Poison Nova`, `DiabFire` (+10) | `cltcalc1`, 64-spoke nova (0x004C70D0; `0xB0` light toggle); `caster+0x20` if `cltmissileb` | [I] |
 | 26 | `fn:sub_004E3590_CltSkillDo26FireWall@0x004E3590` | `Fire Wall`, `VampireFirewall`, `PrimeFirewall`, `Immolation` | `cltmissilea`, cell check (`0x004C7B20`); no direct RNG | [I] |
 | 27 | `fn:sub_004E3720_CltSkillDo27ChainLight@0x004E3720` | `Chain Lightning` | `calc1` bounces; no direct RNG | [I] |
 | 28 | `fn:sub_004E3910_CltSkillDo28MeteorBliz@0x004E3910` | `Meteor`, `Blizzard`, `VampireMeteor`, `MonBlizzard`, `CatapultBlizzard` | `cltmissilea` at cell (`0x004C7B20`); no direct RNG | [I] |
@@ -523,13 +523,13 @@ All `47` non-null slots of `data:g_CltMissileHitFuncs@0x0072A508` plus stock `NU
 
 ## Outputs
 
-- **Client-local unit entries (`B1`, `B2`)**: monotonic GUIDs (`g_ClientLocalUnitIdSeq`) with `flags |= 0x600000` partitioned into `g_ClientLocalUnitHash` (`0x007A5270`), never colliding with server unit IDs in `g_ClientServerUnitHash` (`0x007A5E70`). [C] (`fn:sub_00466730_ClientUnitCreateLocal@0x00466730`, `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50`, `run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`)
-- **Client visual side effects (`C1..C5`, `E..H`)**: spawned local client missiles, attached unit overlays, dynamic light radius updates, sound playback requests, and viewport camera shake — with zero writes to any server game or unit seed. [C] dispatchers & verified handlers (`run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`), [I] remaining catalogue bodies (`0x004C5F30..0x004F4D90`)
+- **Client-local unit entries (`B1`, `B2`)**: monotonic GUIDs (`g_ClientLocalUnitIdSeq`) with `flags` bits 21–22 set (`(1 << 21) | (1 << 22)`) partitioned into `g_ClientLocalUnitHash` (0x007A5270), never colliding with server unit IDs in `g_ClientServerUnitHash` (0x007A5E70). [C] (fn:sub_00466730_ClientUnitCreateLocal@0x00466730, fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals)
+- **Client visual side effects (`C1..C5`, `E..H`)**: spawned local client missiles, attached unit overlays, dynamic light radius updates, sound playback requests, and viewport camera shake — with zero writes to any server game or unit seed. [C] dispatchers & verified handlers (run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals), [I] remaining catalogue bodies (0x004C5F30..0x004F4D90)
 
 ## Worked example
 
 1. **Bit-21 local vs server unit hash partition (`run:2026-12-20-client-visuals` & `run:2026-12-20-clt-effects-emu`):**
-   - When `CltVisSor` casts `Blizzard` and `Frozen Orb`, `ClientUnitCreateLocal` increments `g_ClientLocalUnitIdSeq` (`1 300/1 300` live calls) and sets `flags |= 0x600000`. `ClientUnitHashInsert` routes all `1 366` `bit-21 = 1` units to `g_ClientLocalUnitHash` (`0x007A5270`) and all `587` `bit-21 = 0` S2C server units to `g_ClientServerUnitHash` (`0x007A5E70`); on missile hit/expiry, `CltMissileHit` removes all `868` expired local missiles via `ClientUnitRemoveLocal` (`0x00465F00`). Ignoring bit 21 fails all `1 366` live inserts (`6` emulated inserts). [C] (`fn:sub_00466730_ClientUnitCreateLocal@0x00466730`, `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50`, `fn:sub_00465F00_ClientUnitRemoveLocal@0x00465F00`, `run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`)
+   - When `CltVisSor` casts `Blizzard` and `Frozen Orb`, `ClientUnitCreateLocal` increments `g_ClientLocalUnitIdSeq` (`1 300/1 300` live calls) and sets `flags` bits 21–22 (`(1 << 21) | (1 << 22)`). `ClientUnitHashInsert` routes all `1 366` `bit-21 = 1` units to `g_ClientLocalUnitHash` (0x007A5270) and all `587` `bit-21 = 0` S2C server units to `g_ClientServerUnitHash` (0x007A5E70); on missile hit/expiry, `CltMissileHit` removes all `868` expired local missiles via `ClientUnitRemoveLocal` (0x00465F00). Ignoring bit 21 fails all `1 366` live inserts (`6` emulated inserts). [C] (fn:sub_00466730_ClientUnitCreateLocal@0x00466730, fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, fn:sub_00465F00_ClientUnitRemoveLocal@0x00465F00, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals)
 2. **Blizzard inclusive shard pick and Glacial Spike 2-step shard scatter (`run:2026-12-20-client-visuals`, `r78p3-s1-78105-sor-eldritch.log`):**
    - Across `61/61` live Blizzard shard hits, `CltMissHit19Blizzard` draws `sub1 + RNG_RangeB(&missile.seed, sub2 − sub1 + 1)` on client `missile+0x20` (`pGame = 0`); dropping `+ 1` fails `37/61` live hits (`9/17` emulated).
    - Across `4/4` live Glacial Spike hits against Eldritch's pack, `CltMissHit14FreezingArrow` steps `missile+0x20` twice (`pat = seed1 mod 3`, `rot = seed2 & 7`) into `g_FreezingShardPatterns`; a 1-step mutation fails `4/4` live hits (`12/13` emulated).
@@ -538,12 +538,12 @@ All `47` non-null slots of `data:g_CltMissileHitFuncs@0x0072A508` plus stock `NU
 ## Reimplementation notes
 
 - **Client-local units are partitioned from server units by `flags (+0xC4)` bit 21 (`0x200000`), and `g_ClientLocalUnitIdSeq` wraps `0xFFFFFFFF → 0`.** `ClientUnitHashInsert` splits bit-21 `1` into `g_ClientLocalUnitHash` (`0x007A5270`) and `0` into `g_ClientServerUnitHash` (`0x007A5E70`) with descending-GUID chains (`+0xE4`), and `CltMissileHit` splits removal on the same bit. [C] (`fn:sub_00466730_ClientUnitCreateLocal@0x00466730`, `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50`, `fn:sub_004D2D70_CltMissileHit@0x004D2D70`, `run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`)
-- **`Baal Corpse Explode` (`id = 285`) has `cltstfunc = 82` (OOB `≥ 70`, skipped), while `g_CltSkillDoFuncs[82]` (`0x004F1430`) is its unreachable do-function.** `0x004F1430` hardcodes skill `285`'s record offset (`0x27CCC`), proving row `285` placed `82` in `cltstfunc` instead of `cltdofunc`. [I] (`0x004C6450`, `fn:sub_004F1430_CltSkillDo82BaalCorpseUnused@0x004F1430`)
+- **`Baal Corpse Explode` (`id = 285`) has `cltstfunc = 82` (OOB `≥ 70`, skipped), while `g_CltSkillDoFuncs[82]` (`fn:sub_004F1430_CltSkillDo82BaalCorpseUnused@0x004F1430`) is its unreachable do-function.** It hardcodes skill `285`'s record offset (`0x27CCC`), proving row `285` placed `82` in `cltstfunc` instead of `cltdofunc`. [I] (0x004C6450, fn:sub_004F1430_CltSkillDo82BaalCorpseUnused@0x004F1430)
 - **`CltSkillDo` overrides `cltdofunc` with `ItemCltEffect` strictly when `isItemCast ≠ 0` and `ItemCltEffect > 1` (not `≥ 1`), and `CltSkillPrgFinisher` omits `< 130` inside its `prgstack` loop.** [C] `ItemCltEffect > 1` (`fn:sub_004C6680_CltSkillDo@0x004C6680`, `run:2026-12-20-clt-effects-emu`), [I] `prgstack` missing `< 130` (`fn:sub_004C6AC0_CltSkillPrgFinisher@0x004C6AC0`, `0x004C6C1B`)
 - **`CltMissileDo` dispatches via `jmp eax` with no `NULL` check (`slots 69..90` are `NULL`), whereas `CltMissileHit` checks `≠ NULL` and safely skips `desertfireball` (`pCltHitFunc = 11`) and row `568` (`*16` = `-584`).** [C] (`fn:sub_004D2C70_CltMissileDo@0x004D2C70`, `0x004D2D5D`, `fn:sub_004D2D70_CltMissileHit@0x004D2D70`, `0x004D2F22`, `run:2026-12-20-clt-effects-emu`)
 - **`Missiles.CHitCalc1` (`+0x8C`) has zero client readers.** `CltMissHit12Immolation` (`immolationarrow`, the sole stock row setting `CHitCalc1`) instead evaluates `SHitCalc1` (`+0x88`). [I] (`fn:sub_004CF500_CltMissHit12Immolation@0x004CF500`, `0x004CF5A0`, `tbl:Missiles.txt:SHitCalc1`)
 - **`CltMissHit01Explode` hardcodes `0x109` (`fireexplosion2`), and `mhit[26]`/`mhit[46]` read server `HitSubMissile1` (`+0x24`).** `CltMissHit01Explode` checks `CltHitSubMissile1 ≥ 0` only as a boolean gate and pushes `0x109` (`265`); `CltMissHit26FistHeavens` gates on server `HitSubMissile1 ≥ 0` before spawning `CltHitSubMissile1`, and `CltMissHit46CatapultCharged` spawns `HitSubMissile1` directly. [C] hardcoded `0x109` (`fn:sub_004CF250_CltMissHit01Explode@0x004CF250`, `run:2026-12-20-client-visuals`), [I] `HitSubMissile1` reads (`fn:sub_004D0060_CltMissHit26FistHeavens@0x004D0060`, `fn:sub_004CCD20_CltMissHit46CatapultCharged@0x004CCD20`)
-- **64-spoke nova helper `0x004C70D0` XORs flag `0x4000` (suppress light) on every alternate spoke of `0xB0` (`diabfire`), and `0x004C7000` steps an inline LCG (`mod 6 = 0`) on `caster+0x20` when `cltmissileb ≠ −1`.** [I] (`0x004C70D0`, `0x004C7000`, `fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0`)
+- **The 64-spoke nova helper (0x004C70D0) XORs flag `0x4000` (suppress light) on every alternate spoke of `0xB0` (`diabfire`), and its spoke-spawn helper (0x004C7000) steps an inline LCG (`mod 6 = 0`) on `caster+0x20` when `cltmissileb ≠ −1`.** [I] (0x004C70D0, 0x004C7000, fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0)
 - **`ClientMissileFlicker` updates light radius only when `(frameFp & 0x300) = 0` (every 4 frames), and `ClientMissilePierceInit` predicts pierce on an ephemeral stack seed (forced `0` for remote players).** [C] flicker mask `0x300` (`fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0`, `run:2026-12-20-clt-effects-emu`), [I] stack-seed pierce (`fn:sub_004CD420_ClientMissilePierceInit@0x004CD420`, `0x004CD4B1`)
 - **`CltMissHit19Blizzard` draws an inclusive range `[CltHitSubMissile1, CltHitSubMissile2]`, and `CltMissHit14FreezingArrow` advances `missile+0x20` by two inline LCG steps (`seed1 mod 3`, `seed2 & 7`).** [C] (`fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80`, `fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640`, `run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`)
 

@@ -17,7 +17,8 @@ group world        2  Building the world
 group items        3  Items
 group characters   4  Characters and combat
 group running      5  The running game
-group reference    6  Reference
+group client       6  Client and media
+group reference    7  Reference
 
 # Top level: the export-only pages (Phase 5 writes them; spec-writer, reviewed like a wiki page).
 page export/index.md              -            1
@@ -49,6 +50,10 @@ page wiki/pathing.md              running      4
 page wiki/monster-ai.md           running      5
 page wiki/server-frame.md         running      6
 page wiki/messages.md             running      7
+
+page wiki/visuals.md              client       1
+page wiki/audio.md                client       2
+page wiki/interface.md            client       3
 
 page wiki/quirks.md               reference    1
 page glossary.md                  reference    2
@@ -85,6 +90,7 @@ group spec-save         26  Spec: Save files
 group spec-chain        27  Spec: Seed to world
 group spec-quirks       28  Spec: Quirks
 group spec-net          29  Spec: In-game messages
+group spec-client       30  Spec: Client presentation, UI and audio
 
 page specs/rng/README.md                      spec-rng          1  overview
 page specs/rng/seeds.md                       spec-rng          2
@@ -169,9 +175,22 @@ page specs/quirks/README.md                   spec-quirks       1  overview
 
 page specs/net/README.md                      spec-net          1  overview
 page specs/net/messages.md                    spec-net          2
+page specs/net/framing.md                     spec-net          3
+
+page specs/client/README.md                   spec-client       1  overview
+page specs/client/fonts.md                    spec-client       2
+page specs/client/compositing.md              spec-client       3
+page specs/client/overlays.md                 spec-client       4
+page specs/client/effects.md                  spec-client       5
+page specs/client/renderer.md                 spec-client       6
+page specs/client/ui.md                       spec-client       7
+page specs/client/tooltips.md                 spec-client       8
+page specs/client/automap.md                  spec-client       9
+page specs/client/prediction.md               spec-client       10
+page specs/client/audio.md                    spec-client       11
 
 # Tables over 20 body rows allowed (X6), each named by its header's source line with a reason (Phase 9 rulings).
-# Left out, so dropped whole by the builder: quirks 673 (community-claim verdicts) and 730 (the specs' coverage,
+# Left out, so dropped whole by the builder: quirks 809 (community-claim verdicts) and 866 (the specs' coverage,
 # repository bookkeeping), items/vendors 658 (the gambling list by level: item-table content), monsters/ai/README 537
 # (a per-think evidence record). monsters/special § D (once 381, with Weights and xfer columns copied from MonUMod's
 # rows) holds only our handler and draw readings since lane/x13b and is named below.
@@ -185,16 +204,24 @@ table specs/monsters/special.md    384   our per-mod table of server handlers an
 table specs/monsters/special.md    58    our index of the table columns special monsters read (a schema, no rows)
 table specs/path/README.md         62    the path record's fields (in-memory offsets, owner decision 2026-11-17)
 table specs/quirks/README.md       77    our quirk entries, group 1 (statements, not game rows)
-table specs/quirks/README.md       111   our quirk entries, group 2
-table specs/quirks/README.md       152   our quirk entries, group 4
-table specs/quirks/README.md       238   our quirk entries, group 5
-table specs/quirks/README.md       387   our quirk entries, group 6
-table specs/quirks/README.md       528   our quirk entries, group 7
-table specs/quirks/README.md       562   our quirk entries, group 8
-table specs/quirks/README.md       592   our quirk entries, group 9
+table specs/quirks/README.md       116   our quirk entries, group 2
+table specs/quirks/README.md       166   our quirk entries, group 4
+table specs/quirks/README.md       278   our quirk entries, group 5
+table specs/quirks/README.md       434   our quirk entries, group 6
+table specs/quirks/README.md       602   our quirk entries, group 7
+table specs/quirks/README.md       642   our quirk entries, group 8
+table specs/quirks/README.md       677   our quirk entries, group 9
 table specs/skills/dispatch.md     1014  our decision table of the stat-event handlers: event, effect, draws
 table specs/save/d2s.md            315   the save header's fields: offsets, widths, writers and readers (a file layout)
 table specs/save/d2s.md            1253  the worked example's item bit fields (our own example)
 table specs/skills/catalogue.md    151   our step table of every draw by seed: entry, seed, draws in order
 table specs/net/messages.md        243   our C2S message wire-layout and handler routing table (opcodes, widths, fields, owning specs)
 table specs/net/messages.md        489   our S2C message wire-layout and two-stage dispatch table (opcodes, widths, fields, send conditions)
+table specs/client/fonts.md        29    our entry-point index of the font subsystem's routines (operations and tags, no game data)
+table specs/client/effects.md      225   our decision table of the client skill-start effect handlers (skill IDs, columns read, RNG draws)
+table specs/client/effects.md      294   our decision table of the client skill-do and state-event effect handlers (IDs, callers, columns, RNG draws)
+table specs/client/effects.md      398   our decision table of the client missile-do handlers (IDs, missiles, columns, RNG draws)
+table specs/client/effects.md      473   our decision table of the client missile-hit handlers (IDs, missiles, columns, RNG draws)
+table specs/client/ui.md           91    our catalogue of all 38 UI panels (IDs, CloseAll behaviour, viewport shifts and mutual-exclusion rules)
+table specs/client/tooltips.md     235   our decision table of all 28 ItemStatCost descfunc formatting arms
+table specs/client/tooltips.md     338   our decision table of all 75 SkillDesc descline formatting arms

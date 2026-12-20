@@ -101,3 +101,20 @@ specs/objects/README.md
 wiki/messages.md
 specs/net/README.md
 specs/net/messages.md
+#
+# Review of lane/x84cut (Cut 3: net/framing + Client band), 2026-12-20:
+wiki/visuals.md
+wiki/audio.md
+wiki/interface.md
+specs/net/framing.md
+specs/client/README.md
+specs/client/fonts.md
+specs/client/compositing.md
+specs/client/overlays.md
+specs/client/effects.md
+specs/client/renderer.md
+specs/client/ui.md
+specs/client/tooltips.md
+specs/client/automap.md
+specs/client/prediction.md
+specs/client/audio.md

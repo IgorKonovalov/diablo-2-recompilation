@@ -99,6 +99,17 @@ section specs/skills/missiles.md Worked example :: illustrative seeds of the wor
 section specs/skills/README.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
 section specs/stats/aggregate.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
 section specs/stats/states.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/net/framing.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/fonts.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/compositing.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/overlays.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/effects.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/renderer.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/ui.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/tooltips.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/automap.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/prediction.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
+section specs/client/audio.md Worked example :: illustrative seeds of the worked example and the draws, masks and sums computed from them
 
 # Pinned values in the code image's range (computed by a worked example; none is a named address)
 pin 0090CE87 wiki/randomness.md :: the high word after step 4 of the worked example on seed 12345
@@ -133,6 +144,7 @@ FFFFFF00   every bit but the low byte, a mask
 FFFFF000   every bit but the low 12, a range test's mask
 1FFFFF     the largest value of 21 bits, a variable-length encoding's limit
 3FFFFFF    the largest value of 26 bits, a variable-length encoding's limit
+0226B902   0xFFFFFFFF / 119, the unsigned 32-bit overflow cutoff for the HUD XP bar multiply
 # Powers of two
 100000     2^20, a power of two (a bit or a scale)
 200000     2^21, a power of two (a bit)
