@@ -1,7 +1,7 @@
 # Net 0005 — Offline TCP Port-4000 LAN Join Handshake and `.d2s` Transfer
 
 - **Status:** confirmed (live two-client loopback wire capture `run:2026-12-20-lan-wire`; unreached refusal codes, edge caps, and unused opcodes `0x6A`/`0x6E`/`0x6F`/`0xB1`/`0xB2`/`0xB4` kept `[I]`)
-- **Plan:** [0076-lan-wire-framing-and-handshake](../../plans/0076-lan-wire-framing-and-handshake.md) (Phases 2 and 3)
+- **Plan:** [0076-lan-wire-framing-and-handshake](../../plans/done/0076-lan-wire-framing-and-handshake.md) (Phases 2 and 3)
 - **Subsystem:** `net/framing`
 - **Binary:** pinned `Game.exe` 1.14d (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`)
 - **Scope guard ([ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md)):** strictly offline local TCP/IP game hosting and joining on TCP port `4000` (`0x0FA0`). Battle.net (`gateways.txt`, `realms.bin`, BNCS/MCP), CD-key checks, copy protection, account auth, encryption and Warden are excluded.

@@ -3,7 +3,7 @@
 > **Status:** accepted (owner, 2026-12-20, with the approval of plans 0074–0081)
 > **Date:** 2026-12-20
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md), [ADR-0014](0014-scope-game-simulation.md) and [ADR-0026](0026-scope-in-game-message-layer.md) (which stopped at the uncompressed in-game message payload layer)
-> **Related plan(s):** [0076-lan-wire-framing-and-handshake](../plans/0076-lan-wire-framing-and-handshake.md)
+> **Related plan(s):** [0076-lan-wire-framing-and-handshake](../plans/done/0076-lan-wire-framing-and-handshake.md)
 
 ## Context
 
@@ -15,7 +15,7 @@ At the same time, the project's standing non-negotiables forbid touching copy pr
 
 ## Decision
 
-The **LAN TCP/IP wire framing and port-4000 pre-game handshake** enter scope as row `net/framing` under Simulation ([plan 0076](../plans/0076-lan-wire-framing-and-handshake.md)), strictly limited to offline local TCP/IP games:
+The **LAN TCP/IP wire framing and port-4000 pre-game handshake** enter scope as row `net/framing` under Simulation ([plan 0076](../plans/done/0076-lan-wire-framing-and-handshake.md)), strictly limited to offline local TCP/IP games:
 
 1. **Stream framing and Huffman compression:** the outer TCP stream packet header (length prefix and header bytes), the static Huffman codeword/tree table in `Game.exe` (documented under [ADR-0031](0031-constants-of-the-code-image.md) with a gate survey), bit-level compression (`ClientFlushPackets` wire path) and decompression, packet boundary splitting, and how single-player in-memory loopback bypasses compression.
 2. **TCP port-4000 pre-game and join handshake:** host socket listener and LAN game-info query/reply (if present on port 4000), client join request, `.d2s` character save chunking, upload, server-side load/validation and periodic/leave save-back, initial game-state handshake messages, and the exact transition point into the in-game [`net/messages`](../specs/net/messages.md) queues (`fn:sub_0054D750_SrvPacketDispatch@0x0054D750`, `fn:sub_0045F7B0_CltPacketDispatch@0x0045F7B0`).

@@ -977,6 +977,10 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/r76p3 review | 0076 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 396/396 S2C frames, 4/4 d2s sha256 match, 3rd Tier B since r76p2 |
 | 2026-12-20 | lane/r78p2c | 0078 P2c | reverser | 0 | 58 | 33 | — | — | — |
 | 2026-12-20 | lane/r78p2c review | 0078 P2c | architect-review | 0 | 4 | 2 | — | accept (Tier B) | 0; 264 Clt* funcs, 104/104 emu, 9/9 controls, 4th Tier B since r76p2 |
+| 2026-12-20 | lane/r79p2 | 0079 P2 | reverser | 0 | 55 | 35 | — | — | — |
+| 2026-12-20 | lane/r79p2 audit | 0079 P2 | architect-review | 0 | 5 | 3 | — | accept (Tier A 1-in-5 audit) | 0; 386/386 emu, 11/11 controls, verified 0x64C0C0/0x4DD060/0x4CAD60/0x72A968 in game.exe, renumbered to 0007/0008 |
+| 2026-12-20 | lane/s76p4 | 0076 P4 | spec-writer | 0 | 24 | 11 | — | — | — |
+| 2026-12-20 | lane/s76p4 review | 0076 P4 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; net/framing C 97/I 49/L 0, Q570..Q578, closed Plan 0076 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
