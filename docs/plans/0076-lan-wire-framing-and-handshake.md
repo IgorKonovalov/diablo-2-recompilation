@@ -101,3 +101,8 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
   3. **`C2S 0x67` `game_type` correction:** local TCP/IP host uses `g_GameType = 8` → `game_type = 2` (`0x00477CB9..0x00477CE3`, matching ADR-0008 `game+0x6A == 2`).
   4. **Exact `C2S 0x69` exit wire order:** `S2C 0xB3` (drained directly) → `S2C 0xB0` (`03 20 80`, sent directly) → flushed `S2C 0x05 0x06` (`03 61 08`) → `DISC` (`Q0 0x70`).
 - **Cleanup:** both slots 1 and 2 stopped (`slots.py stop 2`, `stop 1`) and restored (`saves.py --slot N restore r76p3`: `0` files, aside removed). Ready for Phase 4 (`spec-writer`).
+
+### 2026-12-20 — Phase 4: `net/framing` spec, quirks harvest, research map and wiki update (`lane/s76p4`, `spec-writer`)
+
+- **Delivered:** [docs/specs/net/framing.md](../specs/net/framing.md) (`status: reviewed`, `C: 97 / I: 49 / L: 0`, `3` Mermaid diagrams, `3` worked examples, `9` reimplementation notes), updated [docs/specs/net/README.md](../specs/net/README.md) (`C: 5 / I: 3 / L: 2`), harvested `9` quirks (`Q570`–`Q578`, `6` `[C]` / `3` `[I]`) into [docs/specs/quirks/README.md](../specs/quirks/README.md) (`578` total entries across `61` specs), updated [docs/specs/README.md](../specs/README.md) and [README.md](../../README.md) (`51` reviewed rows), and added the offline LAN TCP/IP framing and handshake section to [docs/wiki/messages.md](../wiki/messages.md) (`based_on` updated to include `docs/specs/net/framing.md 2026-12-20`).
+- **Verification:** `python3 -I tools/quirks.py check` (`0` errors: `578` entries, `61` specs, `562` notes, `530` taken) and `python3 -I tools/gate.py` (`0` errors, `0` new `W1` warnings, `0` `W4` warnings). Ready for Tier A review.

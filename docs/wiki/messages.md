@@ -2,6 +2,7 @@
 based_on:
   - docs/specs/net/README.md 2026-12-20
   - docs/specs/net/messages.md 2026-12-20
+  - docs/specs/net/framing.md 2026-12-20
 ---
 
 # In-game messages: how client and server talk
@@ -14,17 +15,20 @@ or equipping an item, advancing a quest, updating the party roster — travels a
 `0x00` to `0xAE` (`175` client table slots). Even single player runs both sides inside one process, passing messages
 across an in-memory loopback queue between [the server frame](server-frame.md) and the client view.
 
-This page explains how both pipelines frame, batch, gate, and dispatch those messages, surveys every message family in
-both directions, and walks through the bit-packed payloads and wire quirks that a compatible client or replay decoder
-must match. Everything here restates the reviewed [in-game message overview](../specs/net/README.md#purpose) and
-[message catalogue specification](../specs/net/messages.md#purpose).
+This page explains how offline LAN TCP/IP connections on port `4000` frame, Huffman-compress, and complete the pre-game
+join and [`.d2s`](saves.md) transfer handshake, how both in-game pipelines frame, batch, gate, and dispatch messages,
+surveys every message family in both directions, and walks through the bit-packed payloads and wire quirks that a
+compatible client or replay decoder must match. Everything here restates the reviewed
+[network overview](../specs/net/README.md#purpose), [LAN wire framing specification](../specs/net/framing.md#purpose),
+and [message catalogue specification](../specs/net/messages.md#purpose).
 
-Only the decompressed **in-game message layer** (`0x00` to `0x66` client-to-server and `0x00` to `0xAE`
-server-to-client) is covered. Socket transport, stream compression, encryption, online realm and lobby traffic,
-anti-cheat payload internals (`0x66` client-to-server and `0xAE` server-to-client), wall-clock arrival timing,
-pre-game and system queue-0 messages (`0x67` to `0x70` client-to-server and `0xAF` to `0xB4` server-to-client), and
-host-control queue-2 packets (`0xFF`) are out of scope and appear only where the shared sizers and framers branch on
-their opcode boundaries. What each server handler or client subsystem does after dispatch lives on its own page:
+Only offline LAN TCP/IP port-4000 framing, static Huffman stream compression, pre-game/system queue-0 handshake packets
+(`0x67` to `0x70` client-to-server and `0xAF` to `0xB4` server-to-client), and the decompressed **in-game message layer**
+(`0x00` to `0x66` client-to-server and `0x00` to `0xAE` server-to-client) are covered. Online realm and lobby traffic,
+account authentication, encryption, anti-cheat payload internals (`0x66` client-to-server and `0xAE` server-to-client),
+wall-clock arrival timing, and host-control queue-2 packets (`0xFF`) are out of scope and appear only where the shared
+sizers and framers branch on their opcode boundaries. What each server handler or client subsystem does after dispatch
+lives on its own page:
 [using items and the inventory](inventory.md), [other item paths](items-other-paths.md),
 [prices, repair, gold and wear](economy.md), [skills and missiles](skills.md), [stats and states](stats-and-states.md),
 [quests and travel](quests.md), [characters and hirelings](characters.md), [monsters](monsters.md),
@@ -42,10 +46,10 @@ for the general method):
 
 | Phrase on this page | What stands behind it | Where it stops |
 |---|---|---|
-| **Captured in play** | Observed at read-only runtime breakpoints across three fresh single-player sessions: `238` client-to-server sizer calls (`0` mismatches: `178` in-game queue-1 packets totaling `1,372` bytes across `46` distinct opcodes, all returning `0`, plus `60` pre-game/system queue-0 packets across `0x67`, `0x69`, `0x6B`, `0x6D`) and `2,482` server-to-client queue writes (`0` null-client calls, `79` builders) framing into `2,563` in-game packets (`34,519` bytes) across `88` distinct opcodes, `701` local loopback framer calls (`697` flushed in-game batches of at most `512` bytes totaling `34,506` bytes plus `4` system batches), `2,562` Stage-1 client dispatches across `67` immediate handlers, and `469` of `469` Stage-2 deferred unit dispatches (`26`-byte slot stride) across `11` deferred handlers, with `0` framing or decode errors and `0` unaccounted payload bytes (`70` client-to-server and `1,091` server-to-client bytes inside declared unread padding slots) — plus earlier single-player and two-client sessions noted on individual opcodes. | Holds only for the opcodes, builders, and branches those sessions reached. Unreached refusal returns (`1`, `2`, `3`), nine secondary server builders, the client handler of post-exit `0x7A`, and multiplayer-only wire traffic stay read from the code. |
-| **Emulated** | The program's own machine instructions run in an emulator on chosen inputs and compared bit for bit with the spec's model: all `103` client-to-server dispatch-gate branches (`0x00` to `0x66`) up to the operating-system code-pointer check, the coordinate-distance check and four item-ownership helpers, the entry-to-callee refusal gates of `19` unit, item, and [mercenary](../glossary.md) opcodes (`7` of which were not met in the three-session capture, giving `46` captured in play plus `7` emulated = `53` of `103` rows), and the party action callee behind `0x5D` and `0x5E`. | Stops at each run's declared callee or operating-system boundary and does not show which messages a live client emits. |
-| **Verified against the binary tables** | Every element of all four size and handler tables checked byte for byte against the pinned program image: `113` client-to-server size entries (`0x00` to `0x70`, covering all `103` in-game slots `0x00` to `0x66`), `103` client-to-server dispatch rows, `181` server-to-client size entries (`0x00` to `0xB4`, covering all `175` in-game slots `0x00` to `0xAE`), and `175` client packet-handler rows (`138` of `138` enabled in-game server-to-client sizes matching across both client tables). | Confirms the numbers and pointers stored in the four tables, not unreached function bodies or whether a function has callers elsewhere in the image. |
-| **Read from the code** | Read from the machine instructions without runtime capture or emulation: `50` unexercised client-to-server rows, `87` uncaptured server-to-client rows (plus `0x7A`'s client handler and nine secondary server builders), unreached refusal arms, remote network stream framing, the `3`-batch multiplayer flush cap and `5,000` ms keepalive, non-zero word-swapped `0x4F` parameters, and static scan claims such as unread table columns or uncalled builders. | No runtime session or emulation has cross-checked these paths yet. |
+| **Captured in play** | Observed at read-only runtime breakpoints across three fresh single-player sessions (`238` client-to-server sizer calls with `0` mismatches, `2,482` server-to-client queue writes framing into `2,563` in-game packets across `88` distinct opcodes, `701` loopback framer calls, `2,562` Stage-1 dispatches, and `469` of `469` Stage-2 deferred unit dispatches, with `0` errors) plus a live two-client local TCP/IP loopback session on port `4000` (`396` of `396` server-to-client frames totaling `12,170` wire bytes decompressing to `18,307` bytes across `942` packets and `62` opcodes, `3,854` raw client-to-server bytes across `99` packets and `16` opcodes, `25` of `25` live client decompressions, joiner reachability probe, `0 → 1 → 2 → 3 → 4` client state transitions, and byte-for-byte `.d2s` upload and save-back parity, with `0` errors and `0` unaccounted bytes) — plus earlier single-player and two-client sessions noted on individual opcodes. | Holds only for the opcodes, builders, and branches those sessions reached. Unreached refusal returns (`1`, `2`, `3`, and `0xB4` refusal codes), nine secondary server builders, the client handler of post-exit `0x7A`, dead pre-game/system opcodes, and unexercised multiplayer-only in-game opcodes stay read from the code. |
+| **Emulated** | The program's own machine instructions run in an emulator on chosen inputs and compared bit for bit with the spec's model: all `103` client-to-server dispatch-gate branches (`0x00` to `0x66`) up to the operating-system code-pointer check, the coordinate-distance check and four item-ownership helpers, the entry-to-callee refusal gates of `19` unit, item, and [mercenary](../glossary.md) opcodes (`7` not met in the three-session capture, giving `53` of `103` rows), the party action callee behind `0x5D` and `0x5E`, and `87` of `87` static Huffman table-build, compress, decompress, `0xF0` framing, loopback/raw bypass, and receive-loop framing cases (`0` errors, `0` unaccounted memory accesses). | Stops at each run's declared callee or operating-system boundary and does not show which messages a live client emits. |
+| **Verified against the binary tables** | Every element of the four packet size/handler tables and both static Huffman tables checked byte for byte against the pinned program image: `113` client-to-server size entries (`0x00` to `0x70`), `103` client-to-server dispatch rows, `181` server-to-client size entries (`0x00` to `0xB4`), `175` client packet-handler rows (`138` of `138` enabled in-game server-to-client sizes matching), `256` Huffman bit lengths (`1` to `11`, Kraft sum `1.0`), and `16` Huffman bitmasks. | Confirms the numbers and pointers stored in the binary tables, not unreached function bodies or whether a function has callers elsewhere in the image. |
+| **Read from the code** | Read from the machine instructions without runtime capture or emulation: `50` unexercised in-game client-to-server rows, `87` uncaptured in-game server-to-client rows (plus `0x7A`'s client handler and nine secondary server builders), unreached refusal arms (`0xB4` reasons `0x01` to `0x1A`, `8` KiB `.d2s` upload cap, zero-remainder `0x6C` trailing chunk, `0xB3` send-failure drop), the `3`-batch multiplayer flush cap and `5,000` ms keepalive, non-zero word-swapped `0x4F` parameters, Classic join `mode_const1`, dead opcodes (`0x6A`, `0x6E`, `0x6F`, `0xB1`, `0xB2`, `0xAF 0x81`), and static scan claims such as zero UDP sockets or unread table columns. | No runtime session or emulation has cross-checked these paths yet. |
 | **Unknown or out of scope** | Listed under [What is not known yet](#what-is-not-known-yet) ([messages.md § Open questions](../specs/net/messages.md#open-questions)). | Outside single-client capture or excluded by project scope. |
 
 **Counts.** All session and table counts match the spec versions dated in this page's front matter; if either spec moves
@@ -472,21 +476,97 @@ records ([messages.md § C3](../specs/net/messages.md#c-server-to-client-batchin
   which the client keeps **only the low 8 bits**, seeding random unique monster names from `0` to `255` so at most `256`
   names can appear ([monsters](monsters.md); unexercised boss-flag and component branches stay read from the code).
 
+## Offline LAN TCP/IP wire framing and port-4000 join handshake
+
+When hosting or joining a local TCP/IP game on port `4000`, server-to-client batches pass through a static Huffman
+compressor and a 1- or 2-byte outer length header, whereas client-to-server packets travel completely raw. Before
+in-game message dispatch begins, host and joiner complete a pre-game handshake over TCP port `4000` that checks
+reachability, enables compression, transfers the character's [`.d2s`](saves.md) file, and advances the client through
+states `0` to `4` ([framing.md § Overview](../specs/net/framing.md#overview),
+[§§ A–G](../specs/net/framing.md#a-static-huffman-table-construction-huffmaninit-and-huffmanbuildtables)).
+
+### Server-to-client `0xF0` framing and static Huffman compression
+
+Captured in play (`396` of `396` TCP frames, `12,170` wire bytes decompressing to `18,307` bytes, `0` errors) and
+emulated (`87` of `87` cases):
+
+- **Asymmetric wire transport.** On TCP port `4000`, only server-to-client traffic after the initial raw 2-byte
+  `0xAF 0x01` handshake is length-framed and Huffman-compressed. Client-to-server traffic is never compressed and never
+  length-framed (`3,854` raw client-to-server bytes across `99` packets captured in play). In single player, loopback
+  mode bypasses both sockets and compression completely.
+- **Outer length header switches at `0xF0` (`240`), not `0x80` (`128`).** Each compressed server-to-client batch (input
+  at most `516` bytes) is prefixed with a total byte length inclusive of the header itself:
+  - When `comp_len <= 238`, the server writes a **1-byte header** `comp_len + 1` (`2` to `239` wire bytes; `376` live
+    frames captured in play).
+  - When `comp_len >= 239`, the server writes a **2-byte big-endian header** `((total >> 8) | 0xF0), total & 0xFF`
+    where `total = comp_len + 2` (`241` to `1,034` wire bytes; `17` live frames captured in play). Wire total `240` is
+    never emitted.
+- **Static 256-symbol canonical Huffman table (no EOS symbol).** Verified against the binary tables and emulated, the
+  game stores `256` byte bit lengths (`1` to `11` bits, exact Kraft sum `1.0`) and `16` bitmasks `(1 << k) - 1`. At
+  startup, the builder sorts all `256` symbols by descending bit length (breaking ties by ascending byte value) and
+  assigns MSB-first canonical codewords starting at `0` for `0x2F` (`11` zero bits) up to `1` for `0x00` (`1` bit).
+  There is **no** 257th end-of-stream symbol: the compressor zero-pads the final `1` to `7` low bits, and the
+  decompressor terminates cleanly using the outer frame's byte length whenever adding the decoded symbol's length
+  pushes its bit counter past `32` (`1` to `7` trailing zero bits align with `0x2F`'s 11-bit prefix and never emit a
+  byte, whereas a corrupted trailing `1` bit emits a spurious `0x00`).
+- **Why `02 5C` is `S2C 0x02`, not opcode `0x5C`.** Captured in play and emulated, 1-byte `S2C 0x02`
+  (`GameLogonSuccess`) has the 6-bit codeword `010111` (`0x17`); zero-padded to one byte this is `0x5C`, and with its
+  1-byte total-length header `0x02` the wire frame is `02 5C`.
+- **Unreached edge paths (read from the code).** The `flags == 2` raw bypass (emulated as an I/O map), simulated-lag
+  loopback mode `2`, malformed zero-length headers, and an unused `0xAF 0x81` custom-table client branch (which has an
+  off-by-one bug reading nibbles from byte `1` instead of byte `2`) are never triggered by stock LAN TCP/IP play.
+
+### Port-4000 listener, reachability probe, `.d2s` transfer and clean exit
+
+Captured in play across host and joiner connections on `127.0.0.1:4000` (unreached refusal paths, dead opcodes, and
+socket option flags read from the code):
+
+1. **TCP port `4000` only and the joiner's empty reachability probe.** Read from the code, all five socket calls in the
+   program create TCP sockets (zero UDP sockets) and the host listens on port `4000` with a backlog of `25` and a
+   per-game cap of `8` clients. Captured in play, when a joiner enters the host IP and clicks OK, it opens an initial
+   TCP connection to port `4000`, receives raw `0xAF 0x01`, sends **`0` bytes**, and immediately closes before showing
+   character select; clicking OK on character select opens the actual join connection.
+2. **Game creation (`0x67`), join (`0x68`), and immediate `.d2s` upload (`0x6C`).** After receiving raw `0xAF 0x01`
+   (which turns on server-to-client Huffman decompression), the host sends 46-byte `C2S 0x67` (`CreateGame`, with LAN
+   host `game_type = 2`) and a remote joiner sends 37-byte `C2S 0x68` (`JoinGame`, `game_token = 1`, `game_version =
+   14`, Expansion `mode_const1 = 0xED5DCC50`, `mode_const2 = 0x91A519B6`; Classic `mode_const1 = 0x2185EDD6` read from
+   the code). Immediately afterward — without waiting for `S2C 0x02` — both host and joiner upload their local `.d2s`
+   file via `C2S 0x6C` in `255`-byte chunks plus a remainder chunk (for a `1,430`-byte save, six chunks
+   `[255, 255, 255, 255, 255, 155]` matching the input `.d2s` files byte-for-byte in play). Each `0x6C` packet includes
+   **1 trailing uninitialized stack pad byte** (`chunk_len + 7` bytes total); read from the code, a file whose length
+   is an exact multiple of `255` still emits a trailing 7-byte packet with `chunk_len = 0`, and uploads of `8,192` bytes
+   or larger are refused.
+3. **Validation, `client->state` `0 → 1 → 2 → 3 → 4`, and `0xB4` refusals.** Accepting `0x67` or `0x68` creates the
+   client (`state = 0`), queues `S2C 0x01` (`GameFlags`) and `0x00` (`GameLoading`), advances `state` to `1`, and
+   queues `S2C 0x02` (`GameLogonSuccess`). On `0x02`, the client sends 1-byte `C2S 0x6B` (`EnterGame`); the server
+   loads the uploaded `.d2s`, queues initial character state and `S2C 0x03` (`LoadAct`, `state = 2`), places the player
+   and sends room/unit sync (`state = 3`), and on the next tick sends `S2C 0x04` (`LoadComplete`, `state = 4`),
+   entering the in-game message loop. Read from the code, any pre-check or `.d2s` mismatch (bad token/version, full
+   game, missing/corrupt save, Expansion/Classic or Hardcore/Softcore mismatch) replies with 5-byte `S2C 0xB4` carrying
+   a refusal code (`1` to `26`, with code `22` unmapped and falling through to default error `9`) and closes the socket.
+4. **Periodic and exit `.d2s` save-back (`0xB3`) and exact `0x69` leave wire order.** In LAN TCP/IP games, the host
+   streams updated `.d2s` bytes back to each client via `S2C 0xB3` (`<= 255`-byte chunks, `chunk_len + 7` bytes):
+   throttled during play (read from the code: 1 chunk per `6` flushes; `>= 3` send failures drop the client) and drained
+   back-to-back on `C2S 0x69` (`LeaveGame`), matching both post-exit `.d2s` files byte-for-byte in play. Because
+   `S2C 0x05` and `0x06` are buffered in the batch queue while `0xB3` and `0xB0` are sent directly before the final
+   flush, the actual wire order on clean exit is **`S2C 0xB3` chunks → `S2C 0xB0` (`03 20 80`) → flushed `S2C 0x05 0x06`
+   (`03 61 08`) → socket close** (captured in play; `100` ms pre-close delay and dead opcodes `0x6A`, `0x6E`, `0x6F`,
+   `0xB1`, `0xB2` read from the code).
+
 ## What is not known yet
 
-From [net overview § Open questions](../specs/net/README.md#open-questions) and
+From [network overview § Open questions](../specs/net/README.md#open-questions) and
 [messages.md § Open questions](../specs/net/messages.md#open-questions):
 
-- **Two-client network wire capture (remote stream framing and multiplayer-only messages).** Because runtime packet
-  capture ran on a single local client by scope ruling, remote network stream framing, the `3`-batch per-flush
-  multiplayer cap (`1,536` bytes/tick), the `5,000` ms `0x02` idle keepalive, non-zero word-swapped `0x4F` gold
-  parameters on the wire, and multiplayer-only resurrect, party, trade, hostility, corpse, and peer-motion wire packets
-  (`0x41`, `0x5D`, `0x5E` client-to-server; `0x0F`, `0x10`, `0x20`, `0x5C`, `0x74`, `0x78`, `0x79`, `0x8B`, `0x8C`,
-  `0x8E`, `0x90`, `0x92` server-to-client) remain read from the code (alongside server-side trade sends observed in an
-  earlier two-client trade session).
+- **Unexercised multiplayer-only in-game messages.** While offline LAN TCP/IP stream framing, Huffman compression, and
+  the port-4000 join/save-back handshake are captured in play, the `3`-batch per-flush multiplayer cap (`1,536`
+  bytes/tick), the `5,000` ms `0x02` idle keepalive, non-zero word-swapped `0x4F` gold parameters on the wire, and
+  unexercised multiplayer-only in-game resurrect, party, trade, hostility, corpse, and peer-motion wire packets (`0x41`,
+  `0x5D`, `0x5E` client-to-server; `0x0F`, `0x10`, `0x20`, `0x74`, `0x78`, `0x79`, `0x8B`, `0x8C`, `0x8E`, `0x90`,
+  `0x92` server-to-client) remain read from the code (alongside server-side trade sends observed in an earlier
+  two-client trade session).
 - **Two unreachable community forum threads.** Two community packet-documentation forum threads returned HTTP 403 during
   the 318-claim community cross-check and could not be read or compared.
-- **Out-of-scope protocol layers.** Socket transport, stream compression, encryption, online realm and lobby protocols,
-  wall-clock arrival order, pre-game and system queue-0 handshake packets (`0x67` to `0x70` client-to-server and `0xAF`
-  to `0xB4` server-to-client), host-control queue-2 (`0xFF`), and anti-cheat payload internals (`0x66` client-to-server
-  and `0xAE` server-to-client) lie outside project scope.
+- **Out-of-scope protocol layers.** Online realm and lobby protocols, account authentication, encryption, wall-clock
+  arrival order, host-control queue-2 (`0xFF`), and anti-cheat payload internals (`0x66` client-to-server and `0xAE`
+  server-to-client) lie outside project scope.

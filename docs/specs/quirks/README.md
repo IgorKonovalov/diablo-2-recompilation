@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 445, I: 133, L: 3}
+tags: {C: 451, I: 136, L: 3}
 updated: 2026-12-20
 ---
 
@@ -64,13 +64,13 @@ flowchart LR
 | [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 | 9 |
 | [2. Rounding and float](#2-rounding-and-float) | 21 | 17 | 4 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 85 | 65 | 20 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 87 | 66 | 21 |
 | [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 | 20 |
 | [6. Data-dependent branches](#6-data-dependent-branches) | 138 | 118 | 20 |
 | [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 | 8 |
-| [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 88 | 53 | 35 |
-| **Total** | 569 | 440 | 129 |
+| [8. Multiplayer edges](#8-multiplayer-edges) | 26 | 20 | 6 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 92 | 55 | 37 |
+| **Total** | 578 | 446 | 132 |
 
 ### 1. Arithmetic width and sign
 
@@ -238,6 +238,8 @@ flowchart LR
 | Q559 | `FONT_GetTextWidthN` (used by `FONT_WrapText`) strips `ÿc<d>` only when `i + 3 < nChars` (strictly less) and `'0' ≤ p[2] ≤ '6'`; `ÿc7..ÿc<`, `ÿC`, `ÿm` and slice-end escapes (`i + 3 == nChars`) are measured as three visible glyphs. | [C] | fn:FONT_GetTextWidthN@0x00501730, fn:FONT_WrapText@0x00502970, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n8 |
 | Q560 | `FONT_WrapText`'s outer loop tests `start <= len`, so a break landing on `end == len − 1` runs one extra iteration with `start = len` and appends an empty trailing line node. | [I] | fn:FONT_WrapText@0x00502970, 0x00502B45, 0x00502C26 | [client/fonts](../client/fonts.md#reimplementation-notes) n10 |
 | Q561 | `TEXTBOX_TruncateToWidth` and `FONT_TruncateWithEllipsis` measure with `FONT_GetRawWidthN` (no `ÿc` stripping) and stop at the first prefix `>= maxWidth` (not `>`), so an exact-width string is truncated. | [C] | fn:TEXTBOX_TruncateToWidth@0x004FBEE0, fn:FONT_TruncateWithEllipsis@0x00503EC0, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n11 |
+| Q570 | S2C TCP outer length header switches from 1 byte to 2 bytes at `0xF0` (`240`), not `0x80` (`128`), and wire total `240` is never emitted (`comp_len <= 238` emits `2..239`; `comp_len >= 239` emits 2-byte big-endian `0xF0 + (total >> 8), total & 0xFF` for `total = comp_len + 2` in `241..1034`). | [C] | fn:sub_0052B330_NetSendToClient@0x0052B330, 0x0052B3EA, fn:sub_0052AB00_CltRecvThread@0x0052AB00, 0x0052AC56, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n1 |
+| Q571 | `CltSendSaveUpload6C` unconditionally sends a trailing `C2S 0x6C` remainder packet after the `total_size ÷ 255` full chunks, emitting a 7-byte packet with `chunk_len == 0` plus 1 pad byte whenever `total_size mod 255 == 0`. | [I] | fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0 | [net/framing](../net/framing.md#reimplementation-notes) n6 |
 
 ### 5. Draw order and dead draws
 
@@ -592,6 +594,9 @@ flowchart LR
 | Q536 | The trade's gold button (8) writes no state: a gold offer alone leaves a partner's accept standing; the stock client's button 7 before each entry is what un-accepts. | [I] | 0x005683DC, 0x00568497 | [items/trade](../items/trade.md#reimplementation-notes) n7 |
 | Q537 | A player saved mid-trade is saved with the opening snapshot of its item list, not the live list. | [C] | fn:sub_005675E0_TradeSnapshotCopy@0x005675E0, run:2026-11-10-trade | [items/trade](../items/trade.md#reimplementation-notes) n8 |
 | Q538 | Waypoint travel ends no trade: the traveller's interaction is cleared and both trade states and records stay. | [I] | fn:sub_00584F60_WaypointTravel@0x00584F60 | [items/trade](../items/trade.md#reimplementation-notes) n10 |
+| Q572 | Over TCP port `4000`, C2S traffic is never compressed or length-framed, and S2C `AF 01` is sent raw (`3,854` raw C2S bytes / `99` packets and `3` raw `AF 01` frames in `run:2026-12-20-lan-wire`). | [C] | fn:sub_0052B330_NetSendToClient@0x0052B330, 0x0052B39D, fn:sub_0052AE00_CltTcpSend@0x0052AE00, fn:sub_006C08A0_FogServerRecvFrame@0x006C08A0, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n3 |
+| Q573 | On IP-box OK, a LAN joiner opens an empty TCP reachability probe (`cid=2`) to port `4000`, receives raw `AF 01`, sends `0` C2S bytes, and disconnects (`Q0 0x70`) before character select opens the actual join connection. | [C] | fn:sub_0052B720_SrvOnClientConnect@0x0052B720, fn:sub_0052B750_SrvOnClientDisconnect@0x0052B750, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n4 |
+| Q574 | On `C2S 0x69` exit, `SrvLeaveGame69` sends `S2C 0xB3` and `S2C 0xB0` (`03 20 80`) directly before flushing buffered `S2C 0x05 0x06` (`03 61 08`), so `0xB3` and `0xB0` arrive on the wire ahead of `0x05 0x06`. | [C] | fn:sub_005303D0_SrvLeaveGame69@0x005303D0, 0x00530481, 0x005304A6, fn:sub_0053B220_SendGameEndB0@0x0053B220, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n7 |
 
 ### 9. Deliberate oddities that look like bugs
 
@@ -687,6 +692,10 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q567 | `FONT_GetTextWidth` and `FONT_GetLineWidth` strip any `0x00FF` plus 2 units regardless of the middle character, adding glyph `'m'`'s width whenever `p[1]` matches `'m'` or `'M'` (case-insensitive via `UNICODE_Strnicmp`). | [C] | fn:FONT_GetTextWidth@0x00501840, fn:FONT_GetLineWidth@0x00501910, fn:UNICODE_Strnicmp@0x00526610, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n7 |
 | Q568 | `UNICODE_LoadFontMap` copies each 4-byte `default.map` pair by reading only low bytes `+0` and `+2`; `D2WinFont.cpp` never reads `default.map`, and all four `pairs`/`indices` ANSI↔UTF-16 converters (`0x00527B00..0x00527CA0`) have zero callers in `Game.exe`. | [I] | fn:UNICODE_LoadFontMap@0x00527790, 0x00527953 | [client/fonts](../client/fonts.md#reimplementation-notes) n13 |
 | Q569 | `FONT_DrawTextEx` ignores `g_FontLineSpacingNum` and hard-codes `-(height × 16) ÷ 10` on `'\n'`; unreferenced `FONT_DrawTextNoColor` enters an infinite loop whenever `len > 0`. | [I] | fn:FONT_DrawTextEx@0x00501C30, fn:FONT_DrawTextNoColor@0x00502190, 0x00502238, 0x00502267 | [client/fonts](../client/fonts.md#reimplementation-notes) n14 |
+| Q575 | The static Huffman table has no 257th EOS symbol; `HuffmanDecompress` terminates on `free_bits > 32` using `in_len`, relying on `0x2F` (`00000000000₂`, 11 bits) so `1..7` trailing zero pad bits never emit a byte while a trailing `1` bit emits `0x00` (`1₂`). | [C] | data:g_NetHuffBitLens@0x007076C0, fn:sub_0040ADB0_HuffmanBuildTables@0x0040ADB0, fn:sub_0040B260_HuffmanDecompress@0x0040B260, 0x0040B2D6, run:2026-12-20-net-huffman-emu | [net/framing](../net/framing.md#reimplementation-notes) n2 |
+| Q576 | `C2S 0x6C` (`SaveUploadChunk`) appends 1 uninitialized stack pad byte (`pkt[1] + 7` instead of `pkt[1] + 6`; live `0xBA`/`0x67`) and is transmitted immediately after `0x67`/`0x68` before `S2C 0x02`. | [C] | fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0, fn:sub_0052BC20_SrvPacketGetSize@0x0052BC20, 0x0052BD10, fn:sub_00538CE0_ClientAppendSaveChunk@0x00538CE0, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n5 |
+| Q577 | In `CltStreamFrame`, the dead `S2C 0xAF 0x81` custom-table branch unpacks 128 nibble bytes from `pkt + 1` instead of `pkt + 2`, consuming the `0x81` flag byte itself and dropping byte `129`. | [I] | fn:sub_0052A8D0_CltStreamFrame@0x0052A8D0, 0x0052A991, 0x0052A9A5 | [net/framing](../net/framing.md#reimplementation-notes) n8 |
+| Q578 | Pre-game/system opcodes `C2S 0x6A`, `0x6E`, `0x6F` and `S2C 0xB1`, `0xB2` are unused in 1.14d, and `S2C 0xB4` reason `0x16` (`22`) is unmapped in jump table `0x0045C7E8`, falling through to default error `0x09`. | [I] | fn:sub_00478010_CltSendGameListQuery6A@0x00478010, fn:sub_00530270_SrvHandleDrop6E@0x00530270, fn:sub_0053B1B0_SendJoinInfoB2@0x0053B1B0, fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0, 0x0045C7E8 | [net/framing](../net/framing.md#reimplementation-notes) n9 |
 
 ## Crash and hang paths
 
@@ -802,6 +811,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [monsters/spawn](../monsters/spawn.md#reimplementation-notes) | 13 | 13 | — | — | — | — | — |
 | [monsters/special](../monsters/special.md#reimplementation-notes) | 12 | 11 | n1 | — | — | — | — |
 | [monsters/stats](../monsters/stats.md#reimplementation-notes) | 11 | 11 | — | — | — | — | — |
+| [net/framing](../net/framing.md#reimplementation-notes) | 9 | 9 | — | — | — | — | — |
 | [net/messages](../net/messages.md#reimplementation-notes) | 17 | 17 | — | — | — | — | — |
 | [objects/README](../objects/README.md#reimplementation-notes) | 16 | 16 | — | — | — | — | — |
 | [path/README](../path/README.md#reimplementation-notes) | 8 | 8 | — | — | — | — | — |
@@ -820,7 +830,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 553 | 521 | — | — | — | — | — |
+| **Total** | 562 | 530 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states

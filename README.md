@@ -117,7 +117,7 @@ each row.
 | [`player/creation`](docs/specs/player/creation.md) | starting stats and items, experience curve, level-up ([overview](docs/specs/player/README.md), 2026-11-03) | reviewed | 2026-12-19 |
 | [`player/party`](docs/specs/player/party.md) | party experience split for 1 to 8 players, share radius, hireling and minion credit, and every player-count effect | reviewed | 2026-12-19 |
 
-**Simulation** ([ADR-0014](docs/adrs/0014-scope-game-simulation.md), [ADR-0022](docs/adrs/0022-scope-server-frame.md), [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md))
+**Simulation** ([ADR-0014](docs/adrs/0014-scope-game-simulation.md), [ADR-0022](docs/adrs/0022-scope-server-frame.md), [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md), [ADR-0042](docs/adrs/0042-scope-lan-wire-framing-and-handshake.md))
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
@@ -136,6 +136,7 @@ each row.
 | [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-12-20 |
 | [`sim/frame`](docs/specs/sim/frame.md) | the server frame: the tick and its passes, the message drain, the ten walks over the unit events, the queue, the periodic timers, rooms in the frame, the draws per pass and the shared seeds, and what the frame windows test | reviewed | 2026-11-17 |
 | [`net/messages`](docs/specs/net/messages.md) | every in-game client-to-server and server-to-client message: opcode, length, fields, handler or send condition, and the spec owning its effect ([overview](docs/specs/net/README.md), 2026-12-20) | reviewed | 2026-12-20 |
+| [`net/framing`](docs/specs/net/framing.md) | offline LAN TCP/IP port-4000 wire framing (`0xF0` 1-/2-byte headers), static 256-symbol canonical Huffman compression, joiner reachability probe, pre-game `.d2s` upload (`0x6C`) and save-back (`0xB3`), `client->state` hand-off and clean leave (`0x69`) | reviewed | 2026-12-20 |
 
 **Game rules** ([ADR-0017](docs/adrs/0017-scope-quests-travel-economy.md), [ADR-0025](docs/adrs/0025-scope-item-use-inventory.md), [ADR-0033](docs/adrs/0033-scope-player-trade.md))
 
@@ -157,12 +158,12 @@ each row.
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (569 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (578 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-19 |
 
 ### Plans
 
-All 50 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 51 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

@@ -4,14 +4,17 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [sim/frame, save/d2s]
 consumed_by: [sim/frame, skills/dispatch, items/inventory, items/use, items/trade, items/cube, items/vendors, items/economy, items/sockets-runewords, anim/movement, path/search, quests/progression, quests/travel, player/creation, player/party, hirelings, objects, drlg/lifecycle, drlg/warps]
-tags: {C: 4, I: 3, L: 2}
+tags: {C: 5, I: 3, L: 2}
 updated: 2026-12-20
 ---
 
-# In-game messages: client-to-server requests and server-to-client updates
+# Network layer: offline LAN wire framing and in-game messages
 
 ## Purpose
 
+The network subsystem covers two layers: the offline LAN TCP/IP port-4000 wire framing, static Huffman compression, and
+pre-game join / `.d2s` transfer handshake ([framing.md](framing.md), [ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md)),
+and the decompressed **in-game message layer** ([messages.md](messages.md), [ADR-0026](../../adrs/0026-scope-in-game-message-layer.md)).
 Once a client has joined a game, every player action reaches the server as a client-to-server (C2S) message in
 `0x01..0x66` (`103` table slots `0x00..0x66` in `data:g_SrvPacketTable@0x006E0D18`), and every world, unit, item,
 stat, state, quest, or roster update reaches the client as a server-to-client (S2C) message in `0x00..0xAE` (`175`
@@ -19,18 +22,19 @@ table slots in `data:g_ClientPktHandlers@0x007114D0`). The C2S table defines the
 input surface between ticks ([sim/frame § C](../sim/frame.md#c-the-message-drain)); the S2C side defines the framing,
 wire codecs, and two-stage dispatch that a compatible client or replay decoder (`tools/netmsg.py`) consumes.
 
-Scope is [ADR-0026](../../adrs/0026-scope-in-game-message-layer.md): only the decompressed **in-game message layer**
-(`C2S 0x00..0x66` and `S2C 0x00..0xAE`) is covered. TCP/UDP socket transport, Huffman stream compression
-(`0x006C03A0`), encryption, Battle.net / MCP / realm traffic, Warden payload internals (`C2S 0x66` and `S2C 0xAE`),
-wall-clock packet arrival order ([ADR-0022](../../adrs/0022-scope-server-frame.md)), and pre-game/system queue-0
-(`C2S 0x67..0x70`, `S2C 0xAF..0xB4`) and host-control queue-2 (`0xFF`) traffic stay out of scope and are named only
-where the shared sizers and framers branch on their opcode boundaries. This page is the subsystem map; the full
-pipelines, wire codecs, and complete `103`-slot C2S and `175`-slot S2C catalogues are in [messages.md](messages.md).
+Out of scope under [ADR-0001](../../adrs/0001-target-toolchain-evidence-sources.md),
+[ADR-0026](../../adrs/0026-scope-in-game-message-layer.md) and
+[ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md): online realm and lobby protocols, CD-key/account
+auth, encryption, Warden payload internals (`C2S 0x66` and `S2C 0xAE`), wall-clock packet arrival order
+([ADR-0022](../../adrs/0022-scope-server-frame.md)), and host-control queue-2 (`0xFF`) traffic. This page is the
+subsystem map; the wire framing and handshake live in [framing.md](framing.md) and the full in-game catalogues live in
+[messages.md](messages.md).
 
 ## Files
 
 | File | Covers |
 |---|---|
+| [framing.md](framing.md) | Offline LAN TCP/IP port-4000 listener and joiner reachability probe; static 256-symbol canonical Huffman codec ([NetHuffmanTable](../../tables/NetHuffmanTable.md)); `0xF0`-threshold 1-/2-byte S2C outer framing, raw bypasses (`AF 01`, loopback, `flags == 2`) and raw uncompressed C2S; queue-0 C2S (`0x67..0x70`) and system S2C (`0xAF..0xB4`); `.d2s` upload (`0x6C`) and save-back (`0xB3`), `0xB4` refusal codes, `client->state` `0→1→2→3→4` hand-off and `C2S 0x69` clean leave |
 | [messages.md](messages.md) | C2S sizing, framing, queue-1 drain and mode-gated dispatch (`0x00..0x66`, 103 slots); S2C `0x208`-byte batching, flushing, loopback/stream framing and two-stage `f0`/`f2` client dispatch (`0x00..0xAE`, 175 slots); bit-packed and variable-length wire codecs (`0x16`, `0x18`, `0x26`, `0x3E`, `0x4F`, `0x5B`, `0x94`, `0x95`, `0x96`, `0x9C`, `0x9D`, `0xA8`, `0xAA`, `0xAC`); worked examples and reimplementation notes |
 
 Not covered here: what each server handler or client subsystem does after message dispatch (owned by the target specs
@@ -104,6 +108,15 @@ flowchart TD
   frames `pkt[1]` bytes (`7..16`) for its 5-field bitstream yet always pushes `34` bytes to `ClientQueuePacket`,
   emitting `34 - pkt[1]` trailing 1-byte `0x00` no-op packets (`3` calls + `81` trailing `0x00` packets in
   `run:2026-12-20-netmsg`). ([messages.md § E](messages.md#e-bit-packed-and-variable-length-wire-codecs))
+- [C] **Offline LAN TCP/IP wire framing, static Huffman compression, and port-4000 handshake.** Over TCP port `4000`,
+  `fn:sub_0052B330_NetSendToClient@0x0052B330` sends initial `{0xAF, 0x01}` raw and wraps every subsequent S2C batch in
+  a 1-byte (`< 0xF0`, `2..239`) or 2-byte big-endian (`>= 0xF0`, `241..1034`; `240` never emitted) length header plus
+  MSB-first static 256-symbol canonical Huffman compression (`data:g_NetHuffBitLens@0x007076C0`, no EOS symbol), while
+  C2S travels raw (`396/396` S2C frames / `12,170` wire B and `99` C2S packets / `3,854` wire B decoded with `0` errors
+  in `run:2026-12-20-lan-wire`). Pre-game queue-0 (`0x67..0x70`) and system S2C (`0xAF..0xB4`) handle the joiner's
+  empty TCP reachability probe, game creation/join, `.d2s` chunk upload (`0x6C`) and save-back (`0xB3`), `client->state`
+  `0→1→2→3→4` hand-off, and clean exit (`0x69`: `0xB3 → 0xB0 → 0x05 0x06 → DISC`). (run:2026-12-20-net-huffman-emu,
+  run:2026-12-20-lan-wire; [framing.md](framing.md))
 - [I] **Registry-gated `S2C 0x16` trailing pad.** When `"PlayerPos"` (`data:g_SrvSendPlayerPosFlag@0x00883D4C`) is
   enabled, `fn:sub_0053E130_SendUnitsCoords16@0x0053E130` sets `u16(pkt+1) = 9 × count + 13` (`0x0053E148`), embedding
   `9` zeroed trailing pad bytes inside the `0x16` frame itself. ([messages.md § E](messages.md#e-bit-packed-and-variable-length-wire-codecs))
@@ -115,10 +128,11 @@ Unit types (`0..5`), modes, storage pages, `ilvl`, `StatList`, and `.d2s` item b
 
 ## Open questions
 
-- [L] **Two-client TCP/IP runtime capture (`CltStreamFrame` and multiplayer-only opcodes).** By the 2026-12-19 owner
-  scope ruling ([plan 0061](../../plans/done/0061-message-catalogue.md)), Phase 2 ran on a single local client (Slot 1),
-  leaving network stream framing (`CltStreamFrame`) and unexercised multiplayer party, trade, hostility, corpse, and
-  peer-motion opcodes inferred on wire bytes ([messages.md § Open questions](messages.md#open-questions)).
-- [L] **Transport, Huffman compression, Battle.net/realm and Warden internals.** Excluded from project scope by
-  [ADR-0001](../../adrs/0001-target-toolchain-evidence-sources.md) and
-  [ADR-0026](../../adrs/0026-scope-in-game-message-layer.md).
+- [L] **Unexercised multiplayer-only in-game opcodes in `net/messages`.** While `CltStreamFrame` and LAN TCP/IP framing
+  are confirmed in [framing.md](framing.md) (`run:2026-12-20-lan-wire`), multiplayer-only in-game party, trade,
+  hostility, corpse, and peer-motion opcodes in `net/messages` remain inferred on wire bytes
+  ([messages.md § Open questions](messages.md#open-questions)).
+- [L] **Online realm, authentication, encryption and Warden internals.** Excluded from project scope by
+  [ADR-0001](../../adrs/0001-target-toolchain-evidence-sources.md),
+  [ADR-0026](../../adrs/0026-scope-in-game-message-layer.md) and
+  [ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md).
