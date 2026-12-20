@@ -835,10 +835,11 @@ K2. For each window, reader rev 2 (tools/frame_xs.py) keeps each chained seed's 
       a chained seed is the game seed, or a unit's or room's seed from its first reading in the window
       for each XS line (one at each of the 852 LCG sites) whose low word matches a chained seed: apply Step
       arithmetic  every logged reading equals the kept value exactly
-      class       own: that unit's event is open
-                  game: the game seed, inside an open pair
-                  touch: another unit's event, or a room's RU0, is open: its site and trigger must be listed (K4)
-                  no pair open: the site must be listed as a pass draw
+      class       checked in precedence order (matching § K4 and golden-trace.md's frame.seeds.step_counts [own, game, pass, kill, room, combat]):
+                  game: the game seed, inside an open pair (else pass)
+                  no pair open: the site must be listed as a pass draw (pass)
+                  own: any step on the open UE0's unit, the open MSG0's player, or the open RU0's room — checked before touch regardless of static PC site_kind (4/6/7)
+                  touch: another unit's event, or another room's RU0, is open: its site and trigger must be listed (K4: kill/killev, room, owner/defender → kill/room/combat)
       KD          per KD, the steps at ItemSeedInit+0xF (items) are no more than those at UnitSeedInit+0x41 (units)
       first       a missile's first reading is Init of a game-seed low stepped in that event
       order       walks in rank order, slot events in QE order, every-frame events newest QF first
