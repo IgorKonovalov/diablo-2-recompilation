@@ -521,3 +521,89 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   ```
 - **Branches not reached by emulation (stay `[I]`):** `fn:sub_00455F20_UiSetState@0x00455F20` / `UiOnPanelOpen` / `UiOnPanelClose` / `UiCloseAll` / `UiDrawAll` side effects and cursor warp, `0x05`/`0x09` `100` ms `GetTickCount()` cooldown and dead-player respawn path in `UiCanOpenPanel`, `fn:sub_00496DD0_HudSmoothStat@0x00496DD0` x87 `CRT_ftol2` interpolation (`g_ClientFrame >= 2`), `fn:sub_00497110_HudDrawManaOrb@0x00497110`, inventory/vendor/belt/speed-bar click-to-C2S callers, `fn:sub_0046AAE0_KeymapInit@0x0046AAE0` file I/O (`<char>.key` / `default.key`), `fn:sub_0044EFA0_ClientMainFrame@0x0044EFA0` / `ClientRunTicks` / `ClientMirrorServerUnit` / `ClientPlayerStep` / `CltMissDo01Linear`, post-`UnitSpriteOnScreen` off-screen fallthrough in `ClientPosReconcile`, and `S2C 0x15` `fn:sub_004DBFE0_ScreenFadeIn500Ms@0x004DBFE0`.
 - **Conclusion:** Upgrades the emulated I/O maps (up to declared observed boundaries) of all `17` tested functions to `[C]` (`run:2026-12-20-ui-prediction-emu`, ADR-0015 / ADR-0021) in [0011-ui-panels-and-input.md](0011-ui-panels-and-input.md) and [0012-client-prediction.md](0012-client-prediction.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence above `I`.
+
+## run:2026-12-20-client-ui-live
+
+- **Question:** (plan 0080 Phase 3) On a live single-player `Game.exe` client under `-w` (`800×600`), do item & `SkillDesc` hover tooltips (`ITEMDESC_FormatStat` post-`_vsnprintf` formatting, `dgrp` merging, live Runeword/Set/Book/Magic/Rare/Unique assembly, `SkillDesc` multi-synergy tree/HUD tooltips & `descline` lines), `AutoMap.txt` cell matching + dedicated RNG + tile projection + octagonal reveal + `.map`/`.ma0` persistence & reload, UI panel mutual exclusion + `UiSetState`/`UiCloseAll` + HUD orbs/stamina(`stambarblue`)/XP(shifted & unshifted)/belt hit-testing + `<char>.key`/`default.key` (v37), and client prediction (`ClientMirrorServerUnit`, `ClientPlayerStep`, `CltMissDo01Linear` frame-1 double-step, S2C `0x18`/`0x95`/`0x96`/`0x15` & `ClientPosReconcile`) match independent Python models in `tools/client_ui_check.py` and `tools/automap_ma.py` with `0` mismatches?
+- **Setup:**
+  - Pinned `workspace/runtime/game/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) under wine on harness **slot 2** (`:9`, `workspace/wineprefix-2`, `-w -ns`), single-player Normal difficulty, fresh process per session (`stage=hr.NO_SHARING`, `MemoryMax=4G`).
+  - **Tools (strictly read-only gdb logging, zero memory/register writes, [ADR-0003](../../adrs/0003-runtime-experiments.md)):**
+    - `tools/gdb/client-ui.gdb` (`d0727c90…5ad`) sourcing `tools/gdb/pilot.py` and `tools/gdb/client-ui.py` (`98bcc25a…cc0`; first 3 sessions at logger `v: 2`, 4th session `act1_catacombs_combat` at `v: 3` adding `0x00497634` `UNIT_HasStateFlag(plr, 0x18)` capture).
+    - Runner `tools/r80p3_sessions.py` (`f532c0cd…fda`, on `tools/harness_runner.py`), checker `tools/client_ui_check.py` (`96b748fe…f8`) and `tools/automap_ma.py` (`126a04df…09`, extended with chained-block parsing and `check` mode).
+  - **Characters (stock items/affixes built with `tools/d2s.py build` on `workspace/samples/d2s-owner/smpsor-l50.d2s`):**
+    - `UiTestSor.d2s` (`tools/d2s_recipes/r80p3-ui.json`, lv 80 Expansion Sorceress, `experience = 735 000 000` triggering `gained >= 0x0226B902` `>> 7` XP overflow guard; equipped Uniques `Harlequin Crest`, `Skin of the Vipermagi`, `Mara's Kaleidoscope`, `Eschuta's temper`, `Lidless Wall`, `Arachnid Mesh`, `Magefist`, `Wartraveler`, `The Stone of Jordan` ×2; inventory socketed `qui` with `r07` Tal + loose `r05` Eth inserted live via `C2S 0x28` to form `Stealth` runeword, Magic `cm2` `descfunc 14`, Rare `rin`, Magic `cap` `descfunc 15`, Tome `tbk`, Gem `gpw`, Set `Sigon's Visor`, Potions `vps`/`hp5`/`mp5`/`rvl`; multi-synergy Fire/Lightning/Cold skills).
+    - `UiSetSor.d2s` (`tools/d2s_recipes/r80p3-set.json`, lv 30 Expansion Sorceress, `experience = 5 100 000` unshifted XP bar; wearing full 3-piece `Civerb's Vestments` + partial 2-of-3 `Hsarus' Defense`).
+  - **Four kept sessions (`0` failures, `0` `LOGERR`):**
+    1. `r80p3-s2-8031-ui_tooltips_automap.log` (seed `8031`, `UiTestSor`): live Runeword `Stealth` formation + all item/set/book/gem/potion/magic/rare/unique tooltips, `12` Skill Tree + `5` HUD skill tooltips, panel mutual exclusion (`i`/`c`/`t`/`q`/`h`/`i`-blocked/`Escape`/`s`), belt hit-test + belt keys `1`–`3`, weapon swap, Automap `Tab` + Act I Town walk, Save & Exit writing `UiTestSor.{map,ma0,key}`.
+    2. `r80p3-s2-8031-automap_reload.log` (seed `8031`, `UiTestSor` preloaded with session 1's `.map`/`.ma0`/`.key`): `KeymapLoadCharFile` v37 load (`char_ok=1288`), `AUTOMAP_OpenSlotFile` cache hit, `AUTOMAP_LoadLayerFile` reload (`AMLOAD` header `[0, 0, 0, 2290800222, 3474, 1008, 0, 0]`, `754` preloaded `fSaved=1` cells suppressed from re-serialization), Save & Exit.
+    3. `r80p3-s2-8032-set_full_partial_xp30.log` (seed `8032`, `UiSetSor`): lv 30 unshifted XP bar (`fill=62`), Set item tooltips (`Hsarus' Iron Stay`, `Hsarus' Iron Heel`, green/red member list & partial set bonuses), Act I Town walk, Save & Exit.
+    4. `r80p3-s2-5501-act1_catacombs_combat.log` (seed `5501`, `UiTestSor`): live `stambarblue` (`sblue=1 → color 151` BLUE after drinking `vps`), WP `1,9` (`--wp-at 4884,5629`) → Catacombs Level 2 (`lid=35`, `AMSWITCH 0 → 22`, `FADEIN500` on `S2C 0x15 snap=1`), `12` local Fire Ball linear missiles hitting `CltMissDo01Linear` frame-1 double-step, Teleport `S2C 0x15` → `ClientUnitSetPos`, multi-layer `.ma0` (`slot 0` + `slot 22`), Save & Exit.
+  - **Kept artefacts & manifest:** `workspace/logs/r80p3/manifest.sha256` (`e810503a…98`, `23/23 OK` via `(cd workspace/logs/r80p3 && sha256sum -c manifest.sha256)`), covering `check-live.txt` (`67d25c50…ee`), the `4` kept `.log` files, `4` `.marks.tsv` files, `2` `.status.json` files, and `12` saved `.map`/`.ma0`/`.key` files under `save_files/`. Earlier rev-1/rev-2 smoke runs are preserved untouched under `workspace/logs/r80p3/dev/`.
+- **Procedure:**
+  1. `python3 -I tools/r80p3_sessions.py --slot 2 --only ui_tooltips_automap automap_reload set_full_partial_xp30`
+  2. `python3 -I tools/r80p3_sessions.py --slot 2 --only act1_catacombs_combat`
+  3. `python3 -I tools/slots.py stop 2 && python3 -I tools/saves.py --slot 2 restore r80p3`
+  4. `python3 -I tools/client_ui_check.py --out workspace/logs/r80p3/check-live.txt workspace/logs/r80p3`
+  5. `(cd workspace/logs/r80p3 && sha256sum -c manifest.sha256)`
+- **Observed** (copied verbatim from `workspace/logs/r80p3/check-live.txt`, `67d25c50…ee`):
+  ```text
+  CHECK client_ui_live logs=4 total_checked=19338 mismatches=0 logerr=0 controls=22/22
+  per_family:
+    family=am_cell_find           checked= 11051 mismatches=   0
+    family=am_ma_files            checked=  2291 mismatches=   0
+    family=am_reveal_dist         checked=    42 mismatches=   0
+    family=am_tile_proj           checked=  3026 mismatches=   0
+    family=belt_hit_test          checked=     3 mismatches=   0
+    family=hud_life_orb           checked=    74 mismatches=   0
+    family=hud_mana_orb           checked=   221 mismatches=   0
+    family=hud_stamina_bar        checked=     6 mismatches=   0
+    family=hud_xp_bar             checked=     4 mismatches=   0
+    family=item_eval_stat         checked=    69 mismatches=   0
+    family=item_format_stat       checked=    69 mismatches=   0
+    family=item_tooltip_struct    checked=    18 mismatches=   0
+    family=keymap_files           checked=     5 mismatches=   0
+    family=keymap_init_lookup     checked=    35 mismatches=   0
+    family=pos_reconcile          checked=  1186 mismatches=   0
+    family=s2c15_setpos           checked=     8 mismatches=   0
+    family=s2c_unpack_18          checked=     2 mismatches=   0
+    family=s2c_unpack_95          checked=    86 mismatches=   0
+    family=s2c_unpack_96          checked=     6 mismatches=   0
+    family=sd_descline_fmt        checked=    56 mismatches=   0
+    family=sd_descline_tbl        checked=   284 mismatches=   0
+    family=sd_helpers             checked=    32 mismatches=   0
+    family=sd_tooltip_struct      checked=    17 mismatches=   0
+    family=sp_mirror_and_miss     checked=   433 mismatches=   0
+    family=ui_can_open            checked=   151 mismatches=   0
+    family=ui_close_all           checked=    42 mismatches=   0
+    family=ui_set_state_vp        checked=   118 mismatches=   0
+    family=ui_world_rect          checked=     3 mismatches=   0
+  negative_controls:
+    mutation=stat_no_valshift         family=item_eval_stat     mismatches=    6 (PASS)
+    mutation=stat_no_op_scale         family=item_eval_stat     mismatches=    4 (PASS)
+    mutation=item_emit_all_dgrp       family=item_format_stat   mismatches=    9 (PASS)
+    mutation=item_ctc_no_pct_adv      family=item_format_stat   mismatches=    1 (PASS)
+    mutation=item_no_descstr2         family=item_format_stat   mismatches=    4 (PASS)
+    mutation=sd_lvlmana_unsigned      family=sd_descline_fmt    mismatches=    2 (PASS)
+    mutation=sd_rad_half_wrong        family=sd_descline_fmt    mismatches=    3 (PASS)
+    mutation=am_excl_end_seq          family=am_cell_find       mismatches=  871 (PASS)
+    mutation=am_tile_no_div10         family=am_tile_proj       mismatches= 3026 (PASS)
+    mutation=am_keep_all_dups         family=am_ma_files        mismatches=    6 (PASS)
+    mutation=am_reveal_manhattan      family=am_reveal_dist     mismatches=   40 (PASS)
+    mutation=ui_allow_rule2           family=ui_can_open        mismatches=    1 (PASS)
+    mutation=vp_flip_shift_sign       family=ui_set_state_vp    mismatches=    7 (PASS)
+    mutation=ui_close_ignore_flags    family=ui_close_all       mismatches=    7 (PASS)
+    mutation=ui_close_no_help_mini    family=ui_close_all       mismatches=   29 (PASS)
+    mutation=hud_life_off1            family=hud_life_orb       mismatches=   74 (PASS)
+    mutation=stam_ignore_stambarblue  family=hud_stamina_bar    mismatches=    1 (PASS)
+    mutation=xp_no_overflow_shift     family=hud_xp_bar         mismatches=    3 (PASS)
+    mutation=keymap_no_mouse_cb       family=keymap_init_lookup mismatches=    4 (PASS)
+    mutation=unpack_95_16b_hp         family=s2c_unpack_95      mismatches=   54 (PASS)
+    mutation=rec_force_zero_thresh    family=pos_reconcile      mismatches=    8 (PASS)
+    mutation=miss_no_double_step      family=sp_mirror_and_miss mismatches=   12 (PASS)
+  ```
+- **Refinements and corrections discovered by live capture:**
+  - `UiOnPanelClose(0x21)` (`Help Screen`) closes `0x15` (`Mini-Panel`) as a side effect inside `fn:sub_00456300_UiCloseAll@0x00456300` even though `g_UiPanelCloseFlags[0x15] == 0` (`29/29` observed cases; `ui_close_no_help_mini` fails `29`).
+  - `Skills.bin` `lvlmana` (`+0x18C`) is signed `s16` (`Teleport` has `lvlmana = -1`, giving `Mana Cost: 3` at lv 22 and `Mana Cost: 2` at lv 23; `sd_lvlmana_unsigned` fails `2`).
+  - Corrected two static address typos: `S2C 0x15` (`ReassignUnit`) handler is `fn:sub_0045D160_CltPkt15Reassign@0x0045D160` (not `0x0045EC50`, which is inside `CltPkt9CWorldItem`'s jump table), and belt hotkeys `1..4` (`0x00498C50`) invoke `fn:sub_00498A90_BeltClick@0x00498A90` (whereas `fn:sub_00499040_HudDrawBeltIcons@0x00499040` is the per-frame HUD belt icon renderer).
+- **Branches not exercised live (stay `[I]` or ADR-0015 `[C]` only):** `ITEMDESC_FormatStat` `descfunc` arms outside the `10` live-verified IDs (`{1, 2, 3, 4, 6, 13, 14, 15, 19, 24}`, i.e. `5, 7..12, 16..18, 20..23, 25..28`), `ITEMDESC_BuildGambleTooltip` (`0x0048DB80`), `SKILLDESC_BuildSpeedbarTooltip` (`0x004EF410`), `SKILLDESC_FormatRadiusHalf` (`0x004E83E0`, `[C]` via ADR-0015), `SkillDesc` `descline` bodies outside the `20` live-exercised IDs (`{0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 18, 19, 22, 23, 27, 28, 29, 30, 40, 63}`), `descdam` `1..24` / `descatt` `1..5` full bodies, `AUTOMAP_AddUnitMarker` (`0x00457E80`, `0` live hits in town/Catacombs L2), `.ma*` chained `next_block_offset != 0` multi-block append & `act_misc_seed` mismatch `list2` skip, `.map` 4-slot eviction, `orient >= 16` `+24` live tile shift (corroborated `[C]` via ADR-0015 in `run:2026-12-20-tooltips-automap-emu`), `640×480` live `g_InvResSet == 0`, `UiCanOpenPanel` modal-box lock / `100` ms ESC cooldown / dead-player respawn / rule `3` & `4` live paths (emulated `[C]` in `run:2026-12-20-ui-prediction-emu`), `KeymapRebind` live UI rebinding, `ClientSendPacket` duplicate drop timing, `ClientSkipCapFromFps` (`DAT_007A0610 >= 2` multiplayer), `ClientCheckStaminaRun` `0`-stamina downgrade, and multiplayer `ClientPosReconcile` desync (`C2S 0x5F` / remote snap / monster snap, emulated `[C]` in `run:2026-12-20-ui-prediction-emu`).
+- **Conclusion:** Raises the live-verified claims in [0009-item-and-skill-tooltips.md](0009-item-and-skill-tooltips.md), [0010-automap.md](0010-automap.md), [0011-ui-panels-and-input.md](0011-ui-panels-and-input.md), and [0012-client-prediction.md](0012-client-prediction.md) to `[C]` (`run:2026-12-20-client-ui-live`) and promotes `62` live-verified symbols (`50` functions + `12` data globals) `I → C` in `re/symbols.csv` and the findings' Functions tables.

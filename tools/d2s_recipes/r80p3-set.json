@@ -1,0 +1,55 @@
+{
+  "game": "expansion",
+  "class": "Sorceress",
+  "seed": 803000002,
+  "name": "UiSetSor",
+  "progression": 15,
+  "difficulty": [128, 128, 128],
+  "waypoints": {
+    "normal": "all",
+    "nightmare": "all",
+    "hell": "all"
+  },
+  "quests": "all",
+  "stats": {
+    "strength": 80,
+    "energy": 100,
+    "dexterity": 40,
+    "vitality": 120,
+    "hitpoints": 320,
+    "maxhp": 500,
+    "mana": 180,
+    "maxmana": 300,
+    "stamina": 120,
+    "maxstamina": 200,
+    "level": 30,
+    "experience": 5100000,
+    "gold": 100000,
+    "goldbank": 100000
+  },
+  "skills": {
+    "Fire Bolt": 10,
+    "Fire Ball": 10,
+    "Teleport": 1,
+    "Nova": 5,
+    "Static Field": 1,
+    "Telekinesis": 1
+  },
+  "mouse": {
+    "left": "Fire Ball",
+    "right": "Nova"
+  },
+  "hotkeys": ["Nova", "Fire Ball", "Teleport"],
+  "keep_items": [],
+  "items": [
+    {"set": "Civerb's Cudgel", "equip": "rarm"},
+    {"set": "Civerb's Ward", "equip": "larm"},
+    {"set": "Civerb's Icon", "equip": "neck"},
+    {"set": "Hsarus' Iron Stay", "equip": "belt"},
+    {"set": "Hsarus' Iron Heel", "equip": "feet"},
+    {"code": "hp5", "belt_slot": 0},
+    {"code": "mp5", "belt_slot": 1},
+    {"code": "vps", "belt_slot": 2},
+    {"code": "rvl", "belt_slot": 3}
+  ]
+}
