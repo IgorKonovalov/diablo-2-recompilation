@@ -4,8 +4,8 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [chain, rng, rng/seeds, drlg/outdoor, drlg/maze, monsters/pool, items/tc, items/quality, combat/to-hit, combat/damage, combat/reductions, combat/delivery, skills/dispatch, skills/missiles, monsters/ai/overview, monsters/ai/machinery, monsters/ai/catalogue, sim/frame, quirks]
 consumed_by: []
-tags: {C: 73, I: 45, L: 2}
-updated: 2026-12-19
+tags: {C: 75, I: 46, L: 2}
+updated: 2026-12-20
 ---
 
 # Conformance: running the golden traces against a reimplementation
@@ -391,6 +391,38 @@ output of that case. Ids are `Q<n>` and **permanent**: an id is never renumbered
 | Combat | Q26, Q52 (to-hit truncation and 5..95 clamp), Q53, Q134 (exclusive damage max and element order), Q7, Q55, Q57, Q59 (DR/MDR before resistance, penalty before cap, immunity, steal loop), Q54, Q406, Q455 (sub-point life death and crushing blow), Q131 to Q133 (attacker/defender seeds and discarded or skipped draws) |
 | Monster AI | Q484 to Q486 (refused move without draw, repeated `aip` draws, `chance` short-circuit order), Q491 (row kind follows stored state), Q500, Q501 (mode-end entry and `Idle` queueing), Q515, Q516, Q518 (life reader, row 21 `Idle` fall-through, row 34 override) |
 | Server frame | Q487 (wanderer tick across the act's rooms), Q502 (post-tick message drain frame stamp), Q503 to Q505 (`EventQueueAt` frame bounds and mod-64 buckets), Q506 (new-rooms walk clear), Q526 (`g_HitClassCounter` process state) |
+
+## Clean-room implementation test
+
+Under [ADR-0032](../../adrs/0032-clean-room-implementation-test.md), fresh isolated implementers working solely from
+`docs/specs/`, `docs/tables/`, `docs/formats/` and `docs/glossary.md` inside a `tools/cleanroom.py` sandbox (with
+`expected` stripped from `cases.jsonl` and zero access to `docs/findings/`, `re/`, `tools/` or `Game.exe`, verified by
+`tools/cleanroom.py audit`) are scored against the golden sets on their first pass before seeing any diff. [I]
+(fmt:golden-trace#checking, [ADR-0032](../../adrs/0032-clean-room-implementation-test.md), `tools/cleanroom.py`)
+
+- **Set v1 (`world,drops,drlg`, [plan 0064](../../plans/done/0064-clean-room-test.md) and
+  [plan 0073](../../plans/done/0073-cleanroom-and-static-sweep.md)):** `0` different on Run 1 across all four chain
+  slices (`307 315 / 307 315` fields): seeds `S1` `62 035 / 62 035` (`0` different, 649 world cases,
+  [S1-rerun](../../plans/0064-cleanroom/S1-rerun.md)), drops `S2` `32 320 / 32 320` (`0` different, 4 040 drop cases,
+  [S2-rerun](../../plans/0064-cleanroom/S2-rerun.md)), pools `S3` `211 140 / 211 140` (`0` different, 612 world cases,
+  [S3-rerun](../../plans/0064-cleanroom/S3-rerun.md)) and DRLG `S4` `1 820 / 1 820` (`0` different, 384 DRLG cases,
+  [S4-rerun2](../../plans/0064-cleanroom/S4-rerun2.md)). [C] (fmt:golden-trace#set-v1-coverage-per-spec-step,
+  `tools/cleanroom.py score`, [S1-rerun](../../plans/0064-cleanroom/S1-rerun.md),
+  [S2-rerun](../../plans/0064-cleanroom/S2-rerun.md), [S3-rerun](../../plans/0064-cleanroom/S3-rerun.md),
+  [S4-rerun2](../../plans/0064-cleanroom/S4-rerun2.md))
+- **Set v2 (`combat,ai,frame`, [plan 0075](../../plans/0075-simulation-clean-room-test.md)):** `488 327 / 488 327`
+  (`0` different) across all `77 226` observed cases, with every transcript passing `cleanroom.py audit: clean`:
+  combat `S5` `360 129 / 360 129` (`0` different on Run 1, 49 224 cases, [S5](../../plans/0075-cleanroom/S5.md));
+  monster AI `S6` `0` different on all 5 behavioral simulation fields on Run 1/Run 2 ([S6](../../plans/0075-cleanroom/S6.md)),
+  followed by fresh re-run `S6r` (`cleanroom.py audit: clean` over 79 tool calls) scoring `123 322 / 123 386`
+  (`99.948%`) on Run 1 with `0` behavioral diffs across all 27 601 cases (`64` diffs strictly from two compiler
+  stack-slot upper-byte encodings in `ai.decision.calls`: `R14` `Ring` and `R73` `Ovr`, now documented in
+  [golden-trace § AI cases](../../formats/golden-trace.md#ai-cases)) and `123 386 / 123 386` (`0` different) on Run 3
+  ([S6-rerun](../../plans/0075-cleanroom/S6-rerun.md)); and server frame `S7` `4 812 / 4 812` (`0` different on Run 1,
+  401 cases, [S7](../../plans/0075-cleanroom/S7.md)). [C] (fmt:golden-trace#set-v2-simulation-events,
+  `tools/cleanroom.py score`, `tools/cleanroom.py audit`, [S5](../../plans/0075-cleanroom/S5.md),
+  [S6](../../plans/0075-cleanroom/S6.md), [S6-rerun](../../plans/0075-cleanroom/S6-rerun.md),
+  [S7](../../plans/0075-cleanroom/S7.md))
 
 ## What Sets v1 and v2 do not cover
 

@@ -57,7 +57,9 @@ Across the six areas sit two cross-cutting deliverables and an independent test 
 community bug claims), the golden-trace [conformance](docs/specs/conformance/README.md) tests (observed and predicted
 worlds, drops, DRLG windows and simulation events tied field by field to spec steps), and the clean-room implementation test
 ([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)), where fresh implementers working from the specs alone
-score 0 different on the first pass across all four chain slices (seeds, drops, monster pools and DRLG).
+score 0 different on the first pass across all four Set v1 chain slices (seeds, drops, monster pools and DRLG) and reach
+0 different across all 77 226 Set v2 simulation cases (combat and server frame on the first pass; monster AI with 0
+behavioral differences on the first pass and 0 different overall).
 
 Out of scope: Battle.net and realm protocols, CD-key/account authentication, encryption, Warden, OS graphics and
 audio driver wrappers (Win32, DirectDraw, Direct3D, Glide, DirectSound), Bink/Smacker video codecs, and wall-clock
@@ -159,7 +161,7 @@ each row.
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
 | [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (578 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
-| [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-19 |
+| [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-20 |
 
 ### Plans
 
