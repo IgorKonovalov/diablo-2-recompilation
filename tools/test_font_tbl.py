@@ -165,6 +165,73 @@ class TestFontTbl(unittest.TestCase):
             _w("fontx.tbl", make_woo(bad_glyphs, height=10, unk_0b=8))
             self.assertEqual(ft.survey(tmp), 1)
 
+    def test_text_measurement_and_wrap_model(self):
+        # Build a 256-glyph Latin table with distinct widths
+        glyphs = []
+        for i in range(256):
+            if i == 0:
+                w = 12
+            elif i == 31:
+                w = 19
+            elif i == 0x20:
+                w = 4
+            elif i == 0x57:
+                w = 16
+            elif i == 0x6D:
+                w = 10
+            elif i == 0xFF:
+                w = 11
+            else:
+                w = 8
+            glyphs.append((i, 0, w, 10, 1, 0, i, 0))
+        font = ft.parse_font_tbl(make_woo(glyphs, height=10, unk_0b=20))
+
+        self.assertEqual(ft.lookup_latin(font, 0x57)["width"], 16)
+        self.assertEqual(ft.lookup_latin(font, 0x0410)["index"], 0)
+        self.assertEqual(ft.lookup_bsearch(font, 0x0410)["index"], 31)
+
+        # width_n skips ÿc0..ÿc6 only when i + 3 < n_chars, does NOT skip ÿc7..ÿc<
+        self.assertEqual(ft.measure_width_n(font, "\xffc0A", 4), 8)
+        self.assertEqual(ft.measure_width_n(font, "\xffc0A", 3), 11 + 8 + 8)
+        self.assertEqual(ft.measure_width_n(font, "\xffc7A", 4), 11 + 8 + 8 + 8)
+        # raw_width does not strip escapes
+        self.assertEqual(ft.measure_raw_width(font, "\xffc0A"), 11 + 8 + 8 + 8)
+        # text_width & line_width strip ÿc*, add width('m') for ÿm/ÿM
+        self.assertEqual(ft.measure_text_width(font, "AB\n\xffc9WWW\nC"), 48)
+        self.assertEqual(ft.measure_line_width(font, "\xffm0A\nWWW"), 18)
+        self.assertEqual(ft.measure_line_width(font, "\xffM0A"), 18)
+        self.assertEqual(ft.measure_text_height(font, "A\nB", line_height_num=16), 32)
+
+        # draw_text_steps: signed < 13 lets negative pass through, >= 13 -> 0
+        steps = ft.draw_text_steps(font, "\xffc4\nA", 100, 200, 300, 0, centered=0)
+        self.assertEqual(steps, [(0x41, 100, 184, 4)])
+        steps_neg = ft.draw_text_steps(font, "\xffc/A", 10, 20, 100, 5, centered=0)
+        self.assertEqual(steps_neg, [(0x41, 10, 20, -1)])
+        steps_ovf = ft.draw_text_steps(font, "\xffc=A", 10, 20, 100, 5, centered=0)
+        self.assertEqual(steps_ovf, [(0x41, 10, 20, 0)])
+
+        # valid_char bitmap: 193 bits set, minus explicit 0xFF rejection = 192 allowed, 64 disallowed
+        allowed = [b for b in range(256) if ft.is_valid_char(b)]
+        self.assertEqual(len(allowed), 192)
+        self.assertEqual(ft.is_valid_char(0xFF), 0)
+
+        # word_break & wrap_text & truncate
+        self.assertEqual(ft.is_word_break(ft.to_utf16_units("ab cd"), 3, lang_id=0), 1)
+        self.assertEqual(ft.is_word_break(ft.to_utf16_units("\u3042\u3002"), 1, lang_id=6), 0)
+        self.assertEqual(ft.is_word_break(ft.to_utf16_units("\u3042\u3044"), 1, lang_id=6), 1)
+        lines = ft.wrap_text(font, "ab cd ef", 24, lang_id=0)
+        self.assertEqual(["".join(chr(u) for u in ln) for ln in lines], ["ab ", "cd ", "ef"])
+        self.assertEqual(ft.truncate_to_width(font, "WW", 16), [])
+        keep, out = ft.truncate_with_ellipsis(font, "WW", 20)
+        self.assertEqual((keep, out), (1, [0x57, 0x2E, 0x2E, 0x2E]))
+
+        # map_to_unicode
+        fmap = ft.parse_font_map(make_kamap(ranges=((0x20, 0x22), (0xA0, 0xA1))))
+        self.assertEqual(ft.map_to_unicode(fmap, 0x0A), 0x0A)
+        self.assertEqual(ft.map_to_unicode(fmap, 0x21), 0x21)
+        self.assertEqual(ft.map_to_unicode(fmap, 0x7F), 0xFFFFFFFF)
+        self.assertEqual(ft.map_to_unicode(fmap, 0xA1), 0xA1)
+
 
 if __name__ == "__main__":
     unittest.main()
