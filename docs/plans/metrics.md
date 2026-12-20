@@ -1008,6 +1008,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/r80p3 review | 0080 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 19338/19338 live checks, 22/22 controls, 2291/2291 .ma0 cells, 62 I->C, 3rd Tier B since r80p2c audit |
 | 2026-12-20 | lane/s80p4 | 0080 P4 | spec-writer | 0 | 52 | 17 | — | — | — |
 | 2026-12-20 | lane/s80p4 review | 0080 P4 | architect-review | 0 | 6 | 3 | — | accept (Tier A) | 0; client/{tooltips,automap,ui,prediction}, Q641..Q674, wiki/interface.md, 60/60 reviewed specs, closed Plan 0080 |
+| 2026-12-20 | lane/a83fmt | 0080 sync | archivist | 0 | 16 | 3 | — | — | — |
+| 2026-12-20 | lane/a83fmt review | 0080 sync | architect-review | 0 | 2 | 1 | — | accept (Tier B) | 0; synced keymap/automap-ma/Inventory, closed backlog entry, 4th Tier B since r80p2c audit |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
