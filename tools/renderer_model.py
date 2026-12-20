@@ -30,11 +30,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
+import csv
 import hashlib
 import json
 import random
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -1221,15 +1224,513 @@ def check(out_dir: Path) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Live client gdb log checker (Plan 0079 Phase 3)
+# ---------------------------------------------------------------------------
+
+PASS_ORDER = [
+    "lower_walls",
+    "floors",
+    "weather_ground",
+    "flat_shadows",
+    "walls_units",
+    "roofs",
+    "weather_tick",
+    "fade_overlay",
+]
+PASS_RANK = {name: i for i, name in enumerate(PASS_ORDER)}
+G_GDI_VTABLE_VA = 0x0074C4A8
+
+
+def load_levels_ambient(levels_txt: Path) -> dict[int, tuple[int, int, int, int]]:
+    out: dict[int, tuple[int, int, int, int]] = {}
+    if not levels_txt.exists():
+        return out
+    with levels_txt.open(encoding="latin-1") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            lid_s = row.get("Id", "").strip()
+            if not lid_s or not lid_s.lstrip("-").isdigit():
+                continue
+            lid = int(lid_s)
+            out[lid] = (
+                int(row.get("Intensity") or 0),
+                int(row.get("Red") or 0),
+                int(row.get("Green") or 0),
+                int(row.get("Blue") or 0),
+            )
+    return out
+
+
+def unpack_grid4(z_str: str) -> list[tuple[int, int, int, int]]:
+    raw = zlib.decompress(base64.b64decode(z_str))
+    assert len(raw) == 48 * 48 * 4
+    return [(raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) for i in range(0, len(raw), 4)]
+
+
+def unpack_grid8(z_str: str) -> list[tuple[int, int, int, int]]:
+    raw = zlib.decompress(base64.b64decode(z_str))
+    assert len(raw) == 48 * 48 * 8
+    return [(raw[i + 4], raw[i + 5], raw[i + 6], raw[i + 7]) for i in range(0, len(raw), 8)]
+
+
+def expected_panel_layout(pm: int, sw: int, sh: int, *, zero_shift: bool = False) -> tuple[int, list[int], list[int]]:
+    vw, vh = sw, sh - 40
+    q = 0 if zero_shift else (sw // 4)
+    if pm == 0 or pm == 3:
+        psx = 0
+        vrect = [0, 0, vw, vh]
+    elif pm == 1:
+        psx = -q
+        vrect = [-q, 0, vw - q, vh]
+    elif pm == 2:
+        psx = q
+        vrect = [q, 0, vw + q, vh]
+    else:
+        raise ValueError(f"unexpected panel_mode={pm}")
+    crect = [-80, -80, sw + 80, sh - 47]
+    return psx, vrect, crect
+
+
+def expected_passes(pmask: int) -> list[str]:
+    out = []
+    if pmask & 1:
+        out.append("lower_walls")
+    out.append("floors")
+    out.append("weather_ground")
+    if pmask & 8:
+        out.append("flat_shadows")
+    out.append("walls_units")
+    if pmask & 2:
+        out.append("roofs")
+    out.append("weather_tick")
+    out.append("fade_overlay")
+    return out
+
+
+def check_live(log_paths: list[Path], levels_txt: Path, out_path: Path | None) -> int:
+    levels_amb = load_levels_ambient(levels_txt)
+
+    counts: dict[str, int] = {}
+    mismatches: dict[str, int] = {}
+    details: list[str] = []
+
+    def rec(fam: str, ok: bool, msg: str = "") -> None:
+        counts[fam] = counts.get(fam, 0) + 1
+        mismatches.setdefault(fam, 0)
+        if not ok:
+            mismatches[fam] += 1
+            if len(details) < 40:
+                details.append(f"MISMATCH [{fam}] {msg}")
+
+    # Track summary coverage metrics
+    seen_res: set[tuple[int, int]] = set()
+    seen_lids: set[int] = set()
+    seen_pms: set[int] = set()
+    seen_pop_modes: set[int] = set()
+    roof_fade_out = 0
+    roof_fade_in = 0
+    wall_cut_0 = 0
+    wall_cut_1 = 0
+    wall_snap_cut_on = 0
+    wall_snap_cut_off = 0
+    wall_snap_pop = 0
+    sort_unsorted = 0
+    sort_ties = 0
+    mat_snow_400 = 0
+    amb_clock_checked = 0
+    amb_level_checked = 0
+    lcircle_cells_checked = 0
+    lcircle_q0_monsters = 0
+    lcircle_q0_players = 0
+    lsample_paired = 0
+    lsample_unpaired = 0
+    logerr_count = 0
+
+    # Single-rule live negative mutation controls (each flips one exercised live rule)
+    neg: dict[str, int] = {
+        "live_cam_no_y16": 0,
+        "live_panel_zero_shift": 0,
+        "live_pick_no_cam": 0,
+        "live_grid_no_wall_ty_sub1": 0,
+        "live_sort_multi_pass": 0,
+        "live_sort_unstable_tie": 0,
+        "live_cutaway_le_or_same_reg": 0,
+        "live_roof_no_0x400": 0,
+        "live_material_drop_snow_400": 0,
+        "live_lstat_ignore_stat89": 0,
+        "live_amb_ignore_clock": 0,
+        "live_light_unweighted_rgb": 0,
+        "live_light_manhattan_dist": 0,
+    }
+
+    PROJ_DISPATCH = {
+        "subtile_to_iso_px": model_subtile_to_iso_px,
+        "subtile_to_iso": model_subtile_to_iso,
+        "macro_to_iso_px": model_macro_to_iso_px,
+        "iso_px_to_macro": model_iso_px_to_macro,
+        "room_corner_to_iso": model_room_corner_to_iso,
+        "subtile_to_iso_off": model_subtile_to_iso_offset,
+        "iso_px_to_subtile": model_iso_px_to_subtile,
+    }
+
+    for lp in log_paths:
+        frame_light_grid: tuple[int, int, list[tuple[int, int, int, int]]] | None = None
+        for raw_line in lp.read_text(errors="replace").splitlines():
+            if not raw_line or raw_line.startswith("#"):
+                continue
+            sp = raw_line.split(" ", 1)
+            tag = sp[0]
+            if tag == "LOGERR":
+                logerr_count += 1
+                continue
+            if len(sp) < 2:
+                continue
+            if tag not in (
+                "RSTATE", "PANEL", "PM3", "PICK", "PROJ", "FRAME", "SORT",
+                "POPSET", "ROOFSNAP", "WALLCUT", "WALLSNAP", "MAT",
+                "LSTAT", "LIGHT", "LACCUM", "LCIRCLE", "LSAMPLE",
+            ):
+                continue
+            d = json.loads(sp[1])
+
+            if tag == "RSTATE":
+                sw, sh = d["sw"], d["sh"]
+                vw, vh = d["vw"], d["vh"]
+                pm, psx = d["pm"], d["psx"]
+                seen_res.add((sw, sh))
+                seen_pms.add(pm)
+                plr = d.get("plr") or {}
+                if plr.get("lid") is not None:
+                    seen_lids.add(plr["lid"])
+                exp_psx, exp_vrect, exp_crect = expected_panel_layout(pm, sw, sh)
+                ok_be = (d["rmode"] == 1 and d["bid"] == 1 and d["vtbl"] == G_GDI_VTABLE_VA and d["pu"] == 0 and d["pl"] == 0)
+                ok_vp = (
+                    (sw, sh) in ((640, 480), (800, 600))
+                    and vw == sw and vh == sh - 40
+                    and pm != 3
+                    and psx == exp_psx
+                    and d["vrect"] == exp_vrect
+                    and d["crect"] == exp_crect
+                )
+                # Player 16.16 -> iso px & camera centering
+                ix_exp, iy_exp = model_subtile_to_iso(u32(plr["x_fp"]) >> 11, u32(plr["y_fp"]) >> 11)
+                ok_iso = (plr["iso_x"] == ix_exp and plr["iso_y"] == iy_exp)
+                vcam_exp = [
+                    plr["iso_x"] - (d["vrect"][2] - d["vrect"][0]) // 2,
+                    plr["iso_y"] - (d["vrect"][3] - d["vrect"][1]) // 2,
+                ]
+                cx_exp = plr["iso_x"] - sw // 2
+                cy_exp = plr["iso_y"] - sh // 2 + 16
+                ok_cam = (d["vcam"] == vcam_exp and d["cx"] == cx_exp and d["cy"] == cy_exp)
+                if d["cy"] != plr["iso_y"] - sh // 2:
+                    neg["live_cam_no_y16"] += 1
+                # Grid geometry
+                goffy_exp = vw // 160 + 11
+                gspany_exp = vh // 80 + 12
+                gdim_exp = (vw // 160 + 11) + (vh // 80 + 11)
+                ctx, cty = model_iso_px_to_macro(d["vcam"][0], d["vcam"][1])
+                gorg_exp = [ctx - 3, cty - goffy_exp]
+                ok_grid = (d["gdim"] == gdim_exp and d["goffy"] == goffy_exp and d["gspany"] == gspany_exp and d["gorg"] == gorg_exp)
+                rec("rstate", ok_be and ok_vp and ok_iso and ok_cam and ok_grid, f"{lp.name} frame={d.get('frame')} be={ok_be} vp={ok_vp} iso={ok_iso} cam={ok_cam} grid={ok_grid} d={d}")
+
+            elif tag == "PANEL":
+                pm, sw, sh = d["pm"], d["sw"], d["sh"]
+                seen_pms.add(pm)
+                seen_res.add((sw, sh))
+                exp_psx, exp_vrect, exp_crect = expected_panel_layout(pm, sw, sh)
+                ok = (d["vw"] == sw and d["vh"] == sh - 40 and d["psx"] == exp_psx and d["vrect"] == exp_vrect and d["crect"] == exp_crect)
+                rec("panel", ok, f"{lp.name} pm={pm} got={(d['psx'], d['vrect'], d['crect'])} exp={(exp_psx, exp_vrect, exp_crect)}")
+                mut_psx, mut_vrect, _ = expected_panel_layout(pm, sw, sh, zero_shift=True)
+                if d["psx"] != mut_psx or d["vrect"] != mut_vrect:
+                    neg["live_panel_zero_shift"] += 1
+
+            elif tag == "PM3":
+                seen_pms.add(d["pm"])
+                rec("pm3_skip", d["pm"] == 3 and d["eax"] == 3 and d["psx"] == 0, f"{lp.name} {d}")
+
+            elif tag == "PICK":
+                exp = list(model_screen_to_world_pick(
+                    d["in"][0], d["in"][1], d["cx"], d["cy"], d["psx"], d["sw"], d["pu"], d["pl"],
+                ))
+                rec("pick", d["out"] == exp, f"{lp.name} in={d['in']} got={d['out']} exp={exp}")
+                if list(model_iso_px_to_subtile(d["in"][0], d["in"][1])) != d["out"]:
+                    neg["live_pick_no_cam"] += 1
+
+            elif tag == "PROJ":
+                fn = d["fn"]
+                exp = list(PROJ_DISPATCH[fn](d["in"][0], d["in"][1]))
+                rec(f"proj_{fn}", d["out"] == exp, f"{lp.name} {fn} in={d['in']} got={d['out']} exp={exp}")
+
+            elif tag == "FRAME":
+                exp_p = expected_passes(d["pmask"])
+                rec("frame_passes", d["passes"] == exp_p, f"{lp.name} f={d['frame']} pmask={d['pmask']} got={d['passes']} exp={exp_p}")
+                g = d.get("grid")
+                if g:
+                    gorg_x, gorg_y = g["gorg"]
+                    for u in g.get("units", []):
+                        lx, ly, tx, ty, ut, uid, ix, iy, wx8, wy8 = u
+                        mtx, mty = model_iso_px_to_macro(ix, iy)
+                        ok = (tx == mtx and ty == mty and lx == tx - gorg_x and ly == ty - gorg_y)
+                        rec("grid_unit_bin", ok, f"{lp.name} unit={u} exp={(mtx, mty)}")
+                    for bucket_name, items in (("wall", g.get("walls", [])), ("roof", g.get("roofs", [])), ("lower", g.get("lowers", []))):
+                        for t in items:
+                            lx, ly, tx, ty, sx, sy = t[:6]
+                            mtx, mty = model_iso_px_to_macro(sx, sy)
+                            ok = (tx == mtx and ty == mty - 1 and lx == tx - gorg_x and ly == ty - gorg_y)
+                            rec("grid_tile_bin", ok, f"{lp.name} {bucket_name}={t[:7]} exp={(mtx, mty - 1)}")
+                            if ty != mty:
+                                neg["live_grid_no_wall_ty_sub1"] += 1
+                blits = d.get("blits") or []
+                if blits:
+                    # 1) Pass monotonic order across all blits
+                    ranks = [PASS_RANK[b[0]] for b in blits]
+                    ok_mono = all(ranks[i] <= ranks[i + 1] for i in range(len(ranks) - 1))
+                    rec("blit_pass_order", ok_mono, f"{lp.name} f={d['frame']} non-monotonic pass ranks")
+                    # 2) Pass 5 walls_units diagonal scan: (ty, tx) monotonic & walls before units in each cell
+                    wu = [b for b in blits if b[0] == "walls_units"]
+                    ok_diag = True
+                    ok_wbu = True
+                    prev_cell = None
+                    seen_unit_in_cell = False
+                    for b in wu:
+                        _, kind, tx, ty, _, _, alpha_or_uid = b
+                        cell = (ty, tx)
+                        if prev_cell is not None and cell < prev_cell:
+                            ok_diag = False
+                        if cell != prev_cell:
+                            prev_cell = cell
+                            seen_unit_in_cell = False
+                        if kind == "unit":
+                            seen_unit_in_cell = True
+                        elif kind in ("wall_opq", "wall_alp"):
+                            if seen_unit_in_cell:
+                                ok_wbu = False
+                            if kind == "wall_opq" and alpha_or_uid != 255:
+                                ok_wbu = False
+                            if kind == "wall_alp" and not (0 < alpha_or_uid < 255):
+                                ok_wbu = False
+                    if wu:
+                        rec("blit_diag_order", ok_diag and ok_wbu, f"{lp.name} f={d['frame']} diag={ok_diag} wbu={ok_wbu} n={len(wu)}")
+                frame_light_grid = None
+
+            elif tag == "SORT":
+                before = [(u[0], u[2]) for u in d["before"]]
+                after_ids = [u[0] for u in d["after"]]
+                exp_ids = model_room_units_sort(before)
+                rec("room_units_sort", after_ids == exp_ids, f"{lp.name} before={before} got={after_ids} exp={exp_ids}")
+                if any(before[i][1] > before[i + 1][1] for i in range(len(before) - 1)):
+                    sort_unsorted += 1
+                if any(before[i][1] == before[i + 1][1] for i in range(len(before) - 1)):
+                    sort_ties += 1
+                if model_room_units_sort(before, multi_pass=True) != after_ids:
+                    neg["live_sort_multi_pass"] += 1
+                if model_room_units_sort(before, unstable_tie=True) != after_ids:
+                    neg["live_sort_unstable_tie"] += 1
+
+            elif tag == "POPSET":
+                seen_pop_modes.add(d["mode"])
+                rec("popset", d["mode"] in (0, 1), f"{lp.name} {d}")
+
+            elif tag == "ROOFSNAP":
+                ok_2d = (d["rmode"] <= 3)
+                exp_a = d["tgt_a"]
+                exp_f = (d["old_f"] | 0x400) if exp_a == 0 else (d["old_f"] & ~0x400)
+                exp_st = d["old_st"] & ~2
+                ok = ok_2d and d["new_a"] == exp_a and d["new_f"] == exp_f and d["new_st"] == exp_st
+                rec("roof_snap_2d", ok, f"{lp.name} {d}")
+                if d["old_a"] == 255 and exp_a == 0:
+                    roof_fade_out += 1
+                    if (d["new_f"] & 0x400) != 0 and (d["old_f"] & 0x400) == 0:
+                        neg["live_roof_no_0x400"] += 1
+                elif d["old_a"] == 0 and exp_a == 255:
+                    roof_fade_in += 1
+
+            elif tag == "WALLCUT":
+                exp = model_wall_cutaway(
+                    bool(d["has_reg"]), d["rid"], d["rx"], d["ry"], d["prid"], d["ptx"], d["pty"]
+                )
+                ok = (d["mode"] == 1 and d["ret"] == exp)
+                rec("wall_cutaway", ok, f"{lp.name} {d} exp={exp}")
+                if d["ret"] == 0:
+                    wall_cut_0 += 1
+                else:
+                    wall_cut_1 += 1
+                # Negative control: strict < vs <= OR ignoring regionId == plrRegionId
+                mut_le = model_wall_cutaway(
+                    bool(d["has_reg"]), d["rid"], d["rx"], d["ry"], d["prid"], d["ptx"], d["pty"], use_le=True
+                )
+                mut_no_reg = (1 if (d["has_reg"] and (d["ptx"] < d["rx"] or d["pty"] < d["ry"])) else 0)
+                if mut_le != d["ret"] or mut_no_reg != d["ret"]:
+                    neg["live_cutaway_le_or_same_reg"] += 1
+
+            elif tag == "WALLSNAP":
+                ok_2d = (d["rmode"] <= 3)
+                exp_a = d["tgt_a"]
+                exp_f = (d["old_f"] | 0x400) if exp_a == 0 else (d["old_f"] & ~0x400)
+                exp_st = d["old_st"] & ~2
+                ok = ok_2d and d["new_a"] == exp_a and d["new_f"] == exp_f and d["new_st"] == exp_st
+                rec("wall_snap_2d", ok, f"{lp.name} {d}")
+                if d["old_a"] == 255 and exp_a == 128:
+                    wall_snap_cut_on += 1
+                elif d["old_a"] == 128 and exp_a == 255:
+                    wall_snap_cut_off += 1
+                elif exp_a == 0 or d["old_a"] == 0:
+                    wall_snap_pop += 1
+
+            elif tag == "MAT":
+                exp = model_floor_tile_material(bool(d["has_tile"]), d["flags16"])
+                rec("floor_material", d["ret"] == exp, f"{lp.name} {d} exp={exp}")
+                if (d["flags16"] & 0x0400) and d["ret"] == 5:
+                    mat_snow_400 += 1
+                if model_floor_tile_material(bool(d["has_tile"]), d["flags16"], drop_snow_400=True) != d["ret"]:
+                    neg["live_material_drop_snow_400"] += 1
+
+            elif tag == "LSTAT":
+                if d["ut"] == 0:
+                    base = 13 + d["val"]
+                    if base > 0:
+                        exp_r = max(1, min(18, base)) * 8
+                        ok = (d["new_r"] == exp_r and d["new_tr"] == exp_r)
+                        rec("light_stat_radius", ok, f"{lp.name} {d} exp_r={exp_r}")
+                        if d["new_r"] != 13 * 8:
+                            neg["live_lstat_ignore_stat89"] += 1
+
+            elif tag == "LIGHT":
+                plr = d.get("plr")
+                ok_orig = (plr is not None and d["mx"] == plr[0] - 24 and d["my"] == plr[1] - 24 and d["use_rgb"] == 1)
+                ok_lq = (d["qual"] == 0) if d["lq"] != 0 else (d["qual"] in (0, 1, 2))
+                rec("light_rebuild_hdr", ok_orig and ok_lq, f"{lp.name} tick={d['tick']} mx={d['mx']} my={d['my']} plr={plr} qual={d['qual']} lq={d['lq']}")
+                clk = d.get("clk")
+                for ar in d.get("amb_rooms", []):
+                    rlid = ar["lid"]
+                    if rlid is None or rlid not in levels_amb:
+                        continue
+                    li, lr, lg, lb = levels_amb[rlid]
+                    if (lr | lg | lb) != 0:
+                        # Fixed level ambient (skip quest-overridden Den of Evil 8 or CS 107..108 if overridden)
+                        if rlid not in (8, 107, 108):
+                            ok_a = (ar["i"], ar["r"], ar["g"], ar["b"]) == (li, lr, lg, lb)
+                            rec("light_ambient_level", ok_a, f"{lp.name} lid={rlid} got={ar} exp={(li, lr, lg, lb)}")
+                            amb_level_checked += 1
+                    else:
+                        # Outdoor ActClockTables ambient
+                        if clk is not None:
+                            ok_a = (ar["i"], ar["r"], ar["g"], ar["b"]) == (clk["i"], clk["r"], clk["g"], clk["b"])
+                            rec("light_ambient_clock", ok_a, f"{lp.name} lid={rlid} got={ar} clk={clk}")
+                            amb_clock_checked += 1
+                            if (ar["i"], ar["r"], ar["g"], ar["b"]) != (li, lr, lg, lb):
+                                neg["live_amb_ignore_clock"] += 1
+                grid = unpack_grid8(d["grid_z"])
+                frame_light_grid = (d["mx"], d["my"], grid)
+
+            elif tag == "LACCUM":
+                exp = model_light_accum_cell(*d["old"], *d["add"])
+                got = tuple(d["new"])
+                rec("light_accum", got == exp, f"{lp.name} old={d['old']} add={d['add']} got={got} exp={exp}")
+                if model_light_accum_cell(*d["old"], *d["add"], unweighted_rgb=True) != got:
+                    neg["live_light_unweighted_rgb"] += 1
+
+            elif tag == "LCIRCLE":
+                before_g = unpack_grid4(d["before_z"])
+                after_g = unpack_grid4(d["after_z"])
+                exp_g = model_light_apply_circle(
+                    before_g, d["mx"], d["my"], d["ut"], d["uid"], d["plr_id"],
+                    d["lx"], d["ly"], d["cr"], d["i"], d["r"], d["g"], d["b"], d["qual"],
+                )
+                ok = (after_g == exp_g)
+                rec("light_apply_circle", ok, f"{lp.name} ut={d['ut']} uid={d['uid']} qual={d['qual']} cr={d['cr']}")
+                lcircle_cells_checked += 48 * 48
+                if d["qual"] == 0 and d["ut"] == 1:
+                    lcircle_q0_monsters += 1
+                elif d["qual"] == 0 and d["ut"] == 0:
+                    lcircle_q0_players += 1
+                # Negative controls on live LCIRCLE
+                # 1) Manhattan distance
+                mut_man = list(before_g)
+                rad = d["cr"]
+                if d["qual"] == 0:
+                    if d["ut"] == 0 and d["uid"] != d["plr_id"] and rad >= 16:
+                        rad = 16
+                    elif d["ut"] == 1:
+                        rad = 8
+                    elif d["ut"] == 3:
+                        rad = 0
+                if 1 <= rad <= 255:
+                    sx0 = (d["lx"] - (d["lx"] & 7)) - rad
+                    sy0 = (d["ly"] - (d["ly"] & 7)) - rad
+                    n = ((rad * 2) >> 3) + 1
+                    slope = c_div(d["i"] << 16, rad)
+                    for jj in range(n):
+                        cy_ = sy0 + jj * 8
+                        for ii in range(n):
+                            cx_ = sx0 + ii * 8
+                            dm = model_light_oct_dist(d["lx"] - cx_, d["ly"] - cy_, manhattan=True)
+                            att = sar32(s32(s32(rad - dm) * slope), 16)
+                            if att > 0:
+                                gx, gy = (cx_ >> 3) - d["mx"], (cy_ >> 3) - d["my"]
+                                if 0 <= gx < 48 and 0 <= gy < 48:
+                                    idx = gy * 48 + gx
+                                    mut_man[idx] = model_light_accum_cell(*mut_man[idx], att, d["r"], d["g"], d["b"])
+                if mut_man != after_g:
+                    neg["live_light_manhattan_dist"] += 1
+
+            elif tag == "LSAMPLE":
+                if frame_light_grid is not None and (d["mx"], d["my"]) == (frame_light_grid[0], frame_light_grid[1]):
+                    exp = model_light_grid_sample(frame_light_grid[2], d["mx"], d["my"], d["x8"], d["y8"])
+                    got = tuple(d["out"])
+                    rec("light_grid_sample", got == exp, f"{lp.name} x8={d['x8']} y8={d['y8']} got={got} exp={exp}")
+                    lsample_paired += 1
+                else:
+                    lsample_unpaired += 1
+
+    total_checked = sum(counts.values())
+    total_mm = sum(mismatches.values())
+    lines = [
+        f"logs={len(log_paths)} total_checked={total_checked} mismatches={total_mm} logerr={logerr_count}",
+        f"coverage: resolutions={sorted(seen_res)} levels={sorted(seen_lids)} panel_modes={sorted(seen_pms)} pop_modes={sorted(seen_pop_modes)}",
+        f"  roof_fade: out={roof_fade_out} in={roof_fade_in} | wall_cutaway: ret0={wall_cut_0} ret1={wall_cut_1} | wall_snap: cut_on={wall_snap_cut_on} cut_off={wall_snap_cut_off} pop={wall_snap_pop}",
+        f"  sort: unsorted={sort_unsorted} ties={sort_ties} | snow_mat_0x400={mat_snow_400}",
+        f"  lighting: amb_clock={amb_clock_checked} amb_level={amb_level_checked} lcircle_cells={lcircle_cells_checked} (q0_plr={lcircle_q0_players} q0_mon={lcircle_q0_monsters}) lsample_paired={lsample_paired} lsample_unpaired={lsample_unpaired}",
+        "per_family:",
+    ]
+    for fam in sorted(counts):
+        lines.append(f"  family={fam:26s} checked={counts[fam]:5d} mismatches={mismatches[fam]}")
+    lines.append("negative_controls:")
+    controls_ok = True
+    for k, v in neg.items():
+        status = "PASS" if v > 0 else "SKIP/FAIL"
+        if v == 0:
+            controls_ok = False
+        lines.append(f"  mutation={k:28s} mismatches={v:5d} ({status})")
+    if details:
+        lines.append("FIRST MISMATCHES:")
+        lines.extend("  " + x for x in details)
+
+    report = "\n".join(lines) + "\n"
+    if out_path is not None:
+        out_path.write_text(report)
+    print(report, end="")
+    return 0 if (total_mm == 0 and logerr_count == 0 and controls_ok) else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["generate", "check"])
-    ap.add_argument("--out-dir", type=Path, required=True)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_gen = sub.add_parser("generate")
+    p_gen.add_argument("--out-dir", type=Path, required=True)
+    p_chk = sub.add_parser("check")
+    p_chk.add_argument("--out-dir", type=Path, required=True)
+    p_live = sub.add_parser("check-live")
+    p_live.add_argument("logs", nargs="+", type=Path)
+    p_live.add_argument("--levels", type=Path, default=Path("workspace/merged/data/global/excel/levels.txt"))
+    p_live.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
     if args.cmd == "generate":
         generate(args.out_dir)
         return 0
-    return check(args.out_dir)
+    if args.cmd == "check":
+        return check(args.out_dir)
+    return check_live(args.logs, args.levels, args.out)
 
 
 if __name__ == "__main__":
