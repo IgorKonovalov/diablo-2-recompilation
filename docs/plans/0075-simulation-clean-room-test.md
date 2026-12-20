@@ -97,3 +97,13 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
 - **Verification:**
   - `python3 -I tools/cleanroom.py audit --slice S5|S6|S7 <transcript>`: all three Phase 2 transcripts exit `0` (`audit: clean`).
   - `python3 -I tools/test_cleanroom.py`: all `30` tests pass; `python3 -I tools/gate.py`: green (`0` errors).
+
+### 2026-12-20 — Phase 5: Set v2 clean-room re-run archive (`S6r`), `golden-trace.md` clarifications & conformance sync (`lane/s75p5`, spec-writer)
+
+- **Outputs:**
+  - [`docs/plans/0075-cleanroom/S6-rerun.md`](0075-cleanroom/S6-rerun.md): archived `workspace/cleanroom/S6r/LEDGER.md` (normalised local paths to `workspace/cleanroom/S6r/...`) and appended Phase 5 Architect Triage classifying `G1`–`G3` (`spec defect (format)`) and `G4` (`spec-reading note`): `S6r` scored `123 322 / 123 386` (`99.948%`) on Run 1 with `0` behavioral simulation diffs across all `27 601` cases and `123 386 / 123 386` (`100.000%`, `0` different) on Run 3, `cleanroom.py audit: clean` over 79 tool calls.
+  - [`docs/formats/golden-trace.md`](../formats/golden-trace.md): clarified line 73 (`inputs.mon_flags` holds `MonsterData+0x54`, tested by `AiMonState3or19`: `{3, 19}`, not `MonData+0x16`) and added two bullets under `§ AI cases` (`Per-callee args tuple schema`) documenting the compiler stack-slot upper-byte preservation cases compared verbatim in `ai.decision.calls`: `64 Ring` (`R14`, `[-3, r]`) and `63 Ovr` (`R73` step 7, `[2, 0, s32((seed.low & 0xFFFFFF00) | (6 + (seed.low & 1)))]`).
+  - [`docs/specs/conformance/README.md`](../specs/conformance/README.md): added `## Clean-room implementation test` recording Set v1 (`S1`–`S4`, `307 315 / 307 315`, `0` different on Run 1) and Set v2 (`S5` `360 129 / 360 129` on Run 1, `S6`/`S6r` `123 322 / 123 386` with `0` behavioral diffs on Run 1 and `123 386 / 123 386` on Run 3, `S7` `4 812 / 4 812` on Run 1 — total `488 327 / 488 327`, `0` different across all `77 226` Set v2 cases, all transcripts `cleanroom.py audit: clean`); updated frontmatter `updated: 2026-12-20` and `tags: {C: 75, I: 46, L: 2}`.
+  - [`docs/specs/README.md`](../specs/README.md) and [`README.md`](../../README.md): synced the `conformance` research-map row, date and current-state clean-room summary to cover both Set v1 (`S1`–`S4`) and Set v2 (`S5`–`S7`).
+- **Verification:**
+  - `python3 -I tools/test_cleanroom.py` and `python3 -I tools/gate.py` green (`0` errors, `0` new `W1`, `0` `W4`).
