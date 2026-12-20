@@ -311,7 +311,7 @@ B1. ApplyDamage(att, def, pkt, doReductions: bool):                  [C] (fn:COM
       if (not hostile(att, def) and not (pkt.flags & 0x1000)) or def has no room: pkt.result &= ~0x3; return   ; the prologue to `def is dead`: run:2026-11-16-sweep2-s5e3 (0x0057C6D5–0x0057C78E)
       if def is in town and not (att is a monster with the town-capable MonStats bit): pkt.result &= ~0x2; return
       if def is a monster and not MonStats.killable: return
-      if def is dead: return
+      if UnitIsDead(def): return                                           ; +0xC6 bit 0, monster mode ∈ {0, 12}, player mode ∈ {0, 17}, or other type (not stat(def, 6) ≤ 0)
 B2.   if doReductions: ApplyReductions(att, def, pkt)                  ; missiles
 B3.   if (pkt.result & 0x1) and not (pkt.result & 0x20):               ; [I] for the order of 5 and 1 and for event 6 (0x0057C7A5–0x0057C7F3)
         if not doReductions:
@@ -342,8 +342,10 @@ Step notes:
   attacker's relation entry for the defender; otherwise hostile unless both align alike) and a defender with no room
   both clear `0x3` and return; a town level (1, 40, 75, 103, 109) clears `0x2` and returns unless the attacker is a
   monster with MonStats `+0x0D` bit `0x04`; a monster without `+0x0D` bit `0x80` (`killable`) and a dead defender
-  return unchanged (216 cases past it, each test separated). [C] (fn:COMBAT_ApplyDamage@0x0057C6C0,
-  0x0057C6D5–0x0057C78E, run:2026-11-16-sweep2-s5e3, [combat/0001 § 21](../../findings/combat/0001-formulas.md#21-plan-0066-batch-s5e-part-3-the-defence-roll-with-a-shield-unit_getdefense-and-the-delivery-prologue-run2026-11-16-sweep2-s5e3)) The owner redirect through `GameFindUnit` and
+  (`UnitIsDead`: `+0xC6` bit 0, monster death animation mode `0` or `12`, player death animation mode `0` or `17`, or
+  any other unit type — not `stat(def, 6) ≤ 0`) return unchanged (216 cases past it, each test separated). [C]
+  (fn:COMBAT_ApplyDamage@0x0057C6C0, fn:sub_005541B0_UnitIsDead@0x005541B0, 0x0057C6D5–0x0057C78E,
+  run:2026-11-16-sweep2-s5e3, [combat/0001 § 21](../../findings/combat/0001-formulas.md#21-plan-0066-batch-s5e-part-3-the-defence-roll-with-a-shield-unit_getdefense-and-the-delivery-prologue-run2026-11-16-sweep2-s5e3)) The owner redirect through `GameFindUnit` and
   a missile attacker's `+0xC8` bit 10 were not run. [I] (fn:COMBAT_ApplyDamage@0x0057C6C0)
 - B3. The event numbers: 5 the attacker's and 1 the defender's on a melee hit, 2 the defender's on a missile hit, in
   the kept logs' handler lines. [C] (run:2026-10-16-combat, [combat/experiments § S5a part 1](../../findings/combat/experiments.md#addendum-2026-11-15-plan-0066-batch-s5a-part-1-new-checks-over-the-kept-combat-and-skills-logs-lanen66j)) No delivery held both 5 and 1,

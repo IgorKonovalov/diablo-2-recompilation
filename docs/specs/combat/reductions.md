@@ -86,7 +86,9 @@ A1. ApplyReductions(att, def, pkt):                                   [C] (fn:CO
       ctx.reduce ← [0, DR, MDR]
       P: i32 ← DamagePercent(ctx)                                     ; § A2
       if P ≠ 100:
-        for row in Rows: if row.scaled and pkt[row.field] > 0: pkt[row.field] ← MulDiv(pkt[row.field], P, 100)
+        for row in Rows (in table order, § B):
+          if row.monsterOnly and not ctx.attIsMon: break
+          if row.scaled and pkt[row.field] > 0: pkt[row.field] ← MulDiv(pkt[row.field], P, 100)
       DispatchEvent(11 absorbdamage, unit: def, other: att, pkt)       ; [I] (fn:UNIT_DispatchEvent@0x005C0C30): handlers not read
       LengthImmunities(ctx)                                           ; § A3
       bypass: bool ← def is a monster ? ((undead and pkt.flags & 0x100) or (demon and pkt.flags & 0x200)
