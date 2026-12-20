@@ -553,6 +553,7 @@ address,kind,name,signature,confidence,subsystem,evidence
 0x00547BB0,func,sub_00547BB0_MonRegionGet,,I,monsters/pool,docs/findings/monsters/0001-level-pool.md
 0x00547BC0,func,sub_00547BC0_MonRegionFindAdd,,C,monsters/pool,docs/findings/monsters/0001-level-pool.md
 0x00547D20,func,sub_00547D20_MonRegionsInit,,C,monsters/pool,docs/findings/monsters/0001-level-pool.md
+0x00547E90,func,sub_00547E90_MonRegionDeadDec,,I,drlg/collision,docs/findings/path/0008-corpse-remainders.md
 0x00547ED0,func,sub_00547ED0_MonRegionUnitLeave,,C,monsters/spawn,docs/findings/monsters/0002-room-population.md
 0x00547F50,func,sub_00547F50_PlayerWaypointRecord,,I,save/d2s,docs/findings/save/0002-quest-words.md
 0x00548A50,func,sub_00548A50_InteractWalkTo,,I,player/creation,docs/findings/player/0001-creation.md
@@ -929,6 +930,7 @@ address,kind,name,signature,confidence,subsystem,evidence
 0x00573470,func,sub_00573470_MonPropRec,,C,monsters/stats,docs/findings/monsters/0004-stats.md
 0x005734E0,func,sub_005734E0_MonData54Get,,I,monsters/ai,docs/findings/ai/0001-machinery.md
 0x005735A0,func,sub_005735A0_MonInitMode,,I,drlg/collision,docs/findings/drlg/0005-collision.md
+0x00573780,func,sub_00573780_MonAiRequeueEvent,,I,drlg/collision,docs/findings/path/0008-corpse-remainders.md
 0x005738F0,func,sub_005738F0_PlayerHpPct,,C,monsters/stats,docs/findings/monsters/0004-stats.md
 0x00573910,func,sub_00573910_PlayerXpPct,,C,monsters/stats,docs/findings/monsters/0004-stats.md
 0x00573930,func,sub_00573930_MonPlayerBonus,,C,monsters/stats,docs/findings/monsters/0004-stats.md
@@ -3178,6 +3180,7 @@ address,kind,name,signature,confidence,subsystem,evidence
 0x00643060,func,sub_00643060_LevelUnloadCheck,,I,rng/seeds,docs/findings/rng/0002-seed-tree.md
 0x00643200,func,sub_00643200_ActLevelsUnloadTick,,I,drlg/lifecycle,docs/findings/drlg/0009-room-lifecycle.md
 0x00643260,func,sub_00643260_SubtileToScreen,,I,drlg/warps,docs/findings/drlg/0007-warps.md
+0x00643290,func,sub_00643290_SubtileToIso,,I,drlg/collision,docs/findings/path/0008-corpse-remainders.md
 0x00643560,func,sub_00643560_TileToSubtile,,I,drlg/preset,docs/findings/drlg/0004-preset-units.md
 0x00643990,func,sub_00643990_SkillListSetUsed,,I,skills/catalogue,docs/findings/skills/0012-barbarian.md
 0x006439F0,func,SKILLS_GetUnitSkill,,I,player/creation,docs/findings/player/0001-creation.md
