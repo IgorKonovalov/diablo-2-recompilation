@@ -932,6 +932,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/r61p1c` review | 0061 P1.3 | architect-review | 0 | 8 | 5 | — | accept (Tier A) | 0; verdict lane per ADR-0030, outside the Tier B audit count |
 | 2026-12-20 | `lane/r61p2` | 0061 P2 | reverser-harness | 1 831 376 | 231 | 63 | 1 | — | — |
 | 2026-12-20 | `lane/r61p2` audit | 0061 P2 | architect-review | 0 | 12 | 10 | — | accept with fixes (Tier A audit, single pass covering the Tier B list) | audit of lane/r61p2: 3: overclaim 1, misread 1, stale cross-reference 1; no reject-grade miss (5th Tier B after the n66sb audit; count restarts) |
+| 2026-12-20 | `lane/s61p3` | 0061 P3 | spec-writer | 838 670 | 127 | 28 | — | — | — |
+| 2026-12-20 | `lane/s61p3` review | 0061 P3 | architect-review | 0 | 11 | 7 | — | accept (Tier A) | 0 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
