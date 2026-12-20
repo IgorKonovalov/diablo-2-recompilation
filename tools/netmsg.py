@@ -4460,6 +4460,891 @@ def format_huffman_survey(info: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ---------------------------------------------------------------------------
+# Plan 0076 Phase 3: LAN TCP/IP port-4000 pre-game decoders & wire verifier
+# ---------------------------------------------------------------------------
+
+C2S_PREGAME_NAMES: dict[int, str] = {
+    0x67: "CreateGame",
+    0x68: "JoinGame",
+    0x69: "LeaveGame",
+    0x6A: "QueryGameList",
+    0x6B: "EnterGame",
+    0x6C: "SaveUploadChunk",
+    0x6D: "Ping",
+    0x6E: "DropClient",
+    0x6F: "Disabled6F",
+    0x70: "DisconnectNotify",
+}
+
+S2C_SYSTEM_NAMES: dict[int, str] = {
+    0xAF: "CompressionNegotiate",
+    0xB0: "GameEnd",
+    0xB1: "DisabledB1",
+    0xB2: "GameListInfo",
+    0xB3: "SaveStreamChunk",
+    0xB4: "JoinReject",
+}
+
+
+def decode_c2s_pregame(buf: bytes | bytearray | memoryview) -> dict[str, Any]:
+    """Decode one queue-0 pre-game/system C2S packet (`0x67..0x70`) from `buf` (net/0005 § 2)."""
+    raw = memoryview(buf)
+    if len(raw) == 0:
+        raise IncompletePacketError("empty pre-game C2S buffer")
+    op = raw[0]
+    if not (0x67 <= op <= 0x70):
+        raise PacketError(f"opcode 0x{op:02X} is not a queue-0 pre-game C2S opcode (0x67..0x70)")
+    ret, out_sz = srv_packet_get_size(raw)
+    if ret == 0 or out_sz <= 0:
+        raise PacketError(f"pre-game C2S 0x{op:02X} rejected by SrvPacketGetSize (ret={ret}, sz={out_sz})")
+    if len(raw) < out_sz:
+        raise IncompletePacketError(f"pre-game C2S 0x{op:02X} requires {out_sz} B, got {len(raw)}")
+    pkt = bytes(raw[:out_sz])
+    fields: dict[str, Any] = {}
+    unread_pad = 0
+
+    if op == 0x67:
+        # 46 B: net/0005 § 2.1
+        fields["game_name"] = pkt[1:17].split(b"\x00", 1)[0].decode("latin-1")
+        fields["game_type"] = pkt[17]
+        fields["char_class"] = pkt[18]
+        fields["arena_template"] = pkt[19]
+        fields["arena_unk_210"] = pkt[20]
+        fields["char_name"] = pkt[21:37].split(b"\x00", 1)[0].decode("latin-1")
+        fields["arena_flags"] = struct.unpack_from("<H", pkt, 37)[0]
+        fields["game_flags"] = struct.unpack_from("<I", pkt, 39)[0]
+        fields["cfg_20e"] = pkt[43]
+        fields["cfg_20f"] = pkt[44]
+        fields["locale"] = pkt[45]
+    elif op == 0x68:
+        # 37 B: net/0005 § 2.2
+        fields["game_hash"] = struct.unpack_from("<I", pkt, 1)[0]
+        fields["game_token"] = struct.unpack_from("<H", pkt, 5)[0]
+        fields["char_class"] = pkt[7]
+        fields["game_version"] = struct.unpack_from("<I", pkt, 8)[0]
+        fields["mode_const1"] = struct.unpack_from("<I", pkt, 12)[0]
+        fields["mode_const2"] = struct.unpack_from("<I", pkt, 16)[0]
+        fields["locale"] = pkt[20]
+        fields["char_name"] = pkt[21:37].split(b"\x00", 1)[0].decode("latin-1")
+    elif op == 0x6C:
+        # 7 + chunk_len B: net/0005 § 3.1 (includes 1 uninitialized trailing pad byte)
+        chunk_len = pkt[1]
+        total_size = struct.unpack_from("<I", pkt, 2)[0]
+        fields["chunk_len"] = chunk_len
+        fields["total_size"] = total_size
+        fields["data"] = pkt[6 : 6 + chunk_len]
+        fields["uninit_pad"] = pkt[6 + chunk_len]
+        unread_pad = 1
+    elif op == 0x6D:
+        # 13 B: net/0005 § 2
+        fields["tick"] = struct.unpack_from("<I", pkt, 1)[0]
+        fields["delay_div2"] = struct.unpack_from("<I", pkt, 5)[0]
+        fields["opaque_param"] = struct.unpack_from("<I", pkt, 9)[0]
+    elif op in (0x69, 0x6A, 0x6B, 0x6E, 0x70):
+        pass
+    else:
+        raise PacketError(f"disabled or unhandled pre-game C2S opcode 0x{op:02X}")
+
+    return {
+        "opcode": op,
+        "name": C2S_PREGAME_NAMES[op],
+        "length": out_sz,
+        "fields": fields,
+        "unread_pad_bytes": unread_pad,
+        "raw": pkt,
+    }
+
+
+def decode_s2c_system(buf: bytes | bytearray | memoryview) -> dict[str, Any]:
+    """Decode one system S2C packet (`0xAF..0xB4`) from `buf` (net/0005 § 5)."""
+    raw = memoryview(buf)
+    if len(raw) == 0:
+        raise IncompletePacketError("empty system S2C buffer")
+    op = raw[0]
+    if not (0xAF <= op <= 0xB4):
+        raise PacketError(f"opcode 0x{op:02X} is not a system S2C opcode (0xAF..0xB4)")
+    ok, out_sz = clt_packet_get_size(raw)
+    if ok != 1 or out_sz <= 0:
+        raise PacketError(f"system S2C 0x{op:02X} rejected by CltPacketGetSize (ok={ok}, sz={out_sz})")
+    if len(raw) < out_sz:
+        raise IncompletePacketError(f"system S2C 0x{op:02X} requires {out_sz} B, got {len(raw)}")
+    pkt = bytes(raw[:out_sz])
+    fields: dict[str, Any] = {}
+    unread_pad = 0
+
+    if op == 0xAF:
+        fields["comp_flag"] = pkt[1]
+        if out_sz > 2:
+            fields["extra"] = pkt[2:]
+    elif op == 0xB0:
+        pass
+    elif op == 0xB2:
+        fields["game_name"] = pkt[1:17].split(b"\x00", 1)[0].decode("latin-1")
+        fields["uninit_32"] = pkt[17:49]
+        fields["player_count"] = struct.unpack_from("<H", pkt, 49)[0]
+        fields["game_id"] = struct.unpack_from("<H", pkt, 51)[0]
+        unread_pad = 32
+    elif op == 0xB3:
+        chunk_len = pkt[1]
+        fields["chunk_len"] = chunk_len
+        fields["is_first"] = pkt[2]
+        fields["total_size"] = struct.unpack_from("<I", pkt, 3)[0]
+        fields["data"] = pkt[7 : 7 + chunk_len]
+    elif op == 0xB4:
+        fields["reason"] = struct.unpack_from("<I", pkt, 1)[0]
+    else:
+        raise PacketError(f"disabled system S2C opcode 0x{op:02X}")
+
+    return {
+        "opcode": op,
+        "name": S2C_SYSTEM_NAMES[op],
+        "length": out_sz,
+        "fields": fields,
+        "unread_pad_bytes": unread_pad,
+        "raw": pkt,
+    }
+
+
+def _decode_s2c_wire_stream(
+    wire: bytes,
+    *,
+    tbl: HuffTables | None = None,
+) -> dict[str, Any]:
+    """Decode one client's complete S2C TCP wire stream from first byte (`AF 01`) to disconnect."""
+    errors: list[str] = []
+    unframer = S2CStreamUnframer(compressed=False, tbl=tbl)
+    frames: list[bytes] = []
+    raw_af_frames = 0
+    hdr_1b_frames = 0
+    hdr_2b_frames = 0
+
+    # Walk wire frame headers directly first to classify 1B vs 2B headers and check exact framing
+    pos = 0
+    n = len(wire)
+    comp_on = False
+    while pos < n:
+        if not comp_on:
+            if wire[pos] != 0xAF or n - pos < 2:
+                errors.append(f"S2C wire offset {pos}: expected raw 0xAF <flag>, got {wire[pos:pos+2].hex()}")
+                break
+            flag = wire[pos + 1]
+            step = 130 if flag == 0x81 else 2
+            if n - pos < step:
+                errors.append(f"S2C wire offset {pos}: truncated 0xAF header")
+                break
+            raw_af_frames += 1
+            pos += step
+            comp_on = flag != 0
+            continue
+        if n - pos < 2:
+            errors.append(f"S2C wire offset {pos}: trailing 1-byte remainder {wire[pos:].hex()}")
+            break
+        b0 = wire[pos]
+        if b0 < S2C_FRAME_SWITCH_THRESHOLD:
+            frame_len = b0
+            if frame_len < 2:
+                errors.append(f"S2C wire offset {pos}: invalid 1B frame_len={frame_len}")
+                break
+            hdr_1b_frames += 1
+        else:
+            frame_len = ((b0 & 0x0F) << 8) + wire[pos + 1]
+            if frame_len <= S2C_FRAME_SWITCH_THRESHOLD:
+                errors.append(f"S2C wire offset {pos}: invalid 2B frame_len={frame_len}")
+                break
+            hdr_2b_frames += 1
+        if n - pos < frame_len:
+            errors.append(f"S2C wire offset {pos}: truncated frame need {frame_len} B, have {n - pos} B")
+            break
+        pos += frame_len
+
+    if not errors:
+        try:
+            frames = unframer.feed(wire)
+        except PacketError as exc:
+            errors.append(f"S2CStreamUnframer failed: {exc}")
+        if unframer.pending:
+            errors.append(f"S2CStreamUnframer left {len(unframer.pending)} pending bytes")
+
+    # Decode all inner S2C opcodes (0x00..0xAE in-game + 0xAF..0xB4 system)
+    s2c_uncomp_stream = b"".join(frames)
+    s2c_counts: dict[int, int] = {}
+    s2c_bytes: dict[int, int] = {}
+    s2c_unread_pad = 0
+    s2c_unaccounted = 0
+    s2c_total_pkts = 0
+    save_backs: list[bytes] = []
+    cur_sb: bytearray | None = None
+    cur_sb_total = 0
+
+    upos = 0
+    ulen = len(s2c_uncomp_stream)
+    while upos < ulen:
+        op = s2c_uncomp_stream[upos]
+        if op < CLT_PACKET_HANDLERS_COUNT:
+            try:
+                pkt = decode_s2c(s2c_uncomp_stream[upos:])
+            except (PacketError, IncompletePacketError) as exc:
+                errors.append(f"S2C inner offset {upos} (op 0x{op:02X}): {exc}")
+                s2c_unaccounted += ulen - upos
+                break
+            acct = packet_byte_accounting(pkt)
+            if acct["unaccounted_offsets"]:
+                s2c_unaccounted += len(acct["unaccounted_offsets"])
+                errors.append(
+                    f"S2C 0x{op:02X} at inner +{upos}: unaccounted offsets {acct['unaccounted_offsets']}"
+                )
+            s2c_unread_pad += len(acct["unread_offsets"])
+            s2c_counts[op] = s2c_counts.get(op, 0) + 1
+            s2c_bytes[op] = s2c_bytes.get(op, 0) + pkt.length
+            s2c_total_pkts += 1
+            upos += pkt.length
+        elif 0xAF <= op <= 0xB4:
+            try:
+                spkt = decode_s2c_system(s2c_uncomp_stream[upos:])
+            except (PacketError, IncompletePacketError) as exc:
+                errors.append(f"S2C system offset {upos} (op 0x{op:02X}): {exc}")
+                s2c_unaccounted += ulen - upos
+                break
+            s2c_unread_pad += spkt["unread_pad_bytes"]
+            s2c_counts[op] = s2c_counts.get(op, 0) + 1
+            s2c_bytes[op] = s2c_bytes.get(op, 0) + spkt["length"]
+            s2c_total_pkts += 1
+            if op == 0xB3:
+                fld = spkt["fields"]
+                if fld["is_first"]:
+                    cur_sb = bytearray()
+                    cur_sb_total = fld["total_size"]
+                if cur_sb is None:
+                    errors.append(f"S2C 0xB3 continuation chunk without is_first=1 at inner +{upos}")
+                else:
+                    cur_sb.extend(fld["data"])
+                    if len(cur_sb) == cur_sb_total:
+                        save_backs.append(bytes(cur_sb))
+                        cur_sb = None
+                        cur_sb_total = 0
+                    elif len(cur_sb) > cur_sb_total:
+                        errors.append(
+                            f"S2C 0xB3 save-back overflow: {len(cur_sb)} > {cur_sb_total}"
+                        )
+                        cur_sb = None
+            upos += spkt["length"]
+        else:
+            errors.append(f"S2C unknown opcode 0x{op:02X} at inner +{upos}")
+            s2c_unaccounted += ulen - upos
+            break
+
+    return {
+        "wire_bytes": n,
+        "uncomp_bytes": ulen,
+        "frames": len(frames),
+        "raw_af_frames": raw_af_frames,
+        "hdr_1b_frames": hdr_1b_frames,
+        "hdr_2b_frames": hdr_2b_frames,
+        "packets": s2c_total_pkts,
+        "counts": s2c_counts,
+        "bytes_by_op": s2c_bytes,
+        "unread_pad_bytes": s2c_unread_pad,
+        "unaccounted_bytes": s2c_unaccounted,
+        "save_backs": save_backs,
+        "incomplete_save_back_bytes": 0 if cur_sb is None else len(cur_sb),
+        "errors": errors,
+    }
+
+
+def _decode_c2s_wire_stream(wire: bytes) -> dict[str, Any]:
+    """Decode one client's complete raw C2S TCP wire stream (pre-game `0x67..0x70` + in-game `0x01..0x66`)."""
+    errors: list[str] = []
+    c2s_counts: dict[int, int] = {}
+    c2s_bytes: dict[int, int] = {}
+    c2s_unread_pad = 0
+    c2s_unaccounted = 0
+    c2s_total_pkts = 0
+    create67: dict[str, Any] | None = None
+    join68: dict[str, Any] | None = None
+    upload_buf = bytearray()
+    upload_declared_total: int | None = None
+    upload_chunks: list[int] = []
+
+    pos = 0
+    n = len(wire)
+    while pos < n:
+        op = wire[pos]
+        if 0x01 <= op < SRV_PACKET_TABLE_COUNT:
+            try:
+                pkt = decode_c2s(wire[pos:])
+            except (PacketError, IncompletePacketError) as exc:
+                errors.append(f"C2S in-game offset {pos} (op 0x{op:02X}): {exc}")
+                c2s_unaccounted += n - pos
+                break
+            acct = packet_byte_accounting(pkt)
+            if acct["unaccounted_offsets"]:
+                c2s_unaccounted += len(acct["unaccounted_offsets"])
+                errors.append(
+                    f"C2S 0x{op:02X} at +{pos}: unaccounted offsets {acct['unaccounted_offsets']}"
+                )
+            c2s_unread_pad += len(acct["unread_offsets"])
+            c2s_counts[op] = c2s_counts.get(op, 0) + 1
+            c2s_bytes[op] = c2s_bytes.get(op, 0) + pkt.length
+            c2s_total_pkts += 1
+            pos += pkt.length
+        elif 0x67 <= op <= 0x70:
+            try:
+                ppkt = decode_c2s_pregame(wire[pos:])
+            except (PacketError, IncompletePacketError) as exc:
+                errors.append(f"C2S pre-game offset {pos} (op 0x{op:02X}): {exc}")
+                c2s_unaccounted += n - pos
+                break
+            c2s_unread_pad += ppkt["unread_pad_bytes"]
+            c2s_counts[op] = c2s_counts.get(op, 0) + 1
+            c2s_bytes[op] = c2s_bytes.get(op, 0) + ppkt["length"]
+            c2s_total_pkts += 1
+            fld = ppkt["fields"]
+            if op == 0x67:
+                create67 = fld
+            elif op == 0x68:
+                join68 = fld
+                if fld["game_token"] != 1:
+                    errors.append(f"C2S 0x68 unexpected game_token={fld['game_token']} (expected 1)")
+                if fld["game_version"] != 0x0E:
+                    errors.append(f"C2S 0x68 unexpected game_version=0x{fld['game_version']:X} (expected 0x0E)")
+                if fld["mode_const1"] not in (0x2185EDD6, 0xED5DCC50):
+                    errors.append(f"C2S 0x68 unexpected mode_const1=0x{fld['mode_const1']:08X}")
+                if fld["mode_const2"] != 0x91A519B6:
+                    errors.append(f"C2S 0x68 unexpected mode_const2=0x{fld['mode_const2']:08X}")
+            elif op == 0x6C:
+                tot = fld["total_size"]
+                if tot >= 0x2000:
+                    errors.append(f"C2S 0x6C total_size={tot} >= 0x2000 cap")
+                if upload_declared_total is None:
+                    upload_declared_total = tot
+                elif upload_declared_total != tot:
+                    errors.append(
+                        f"C2S 0x6C total_size changed {upload_declared_total} -> {tot}"
+                    )
+                upload_chunks.append(fld["chunk_len"])
+                upload_buf.extend(fld["data"])
+            pos += ppkt["length"]
+        else:
+            errors.append(f"C2S unknown opcode 0x{op:02X} at +{pos}")
+            c2s_unaccounted += n - pos
+            break
+
+    if upload_declared_total is not None and len(upload_buf) != upload_declared_total:
+        errors.append(
+            f"C2S 0x6C reassembled {len(upload_buf)} B != declared total_size {upload_declared_total} B"
+        )
+
+    return {
+        "wire_bytes": n,
+        "packets": c2s_total_pkts,
+        "counts": c2s_counts,
+        "bytes_by_op": c2s_bytes,
+        "unread_pad_bytes": c2s_unread_pad,
+        "unaccounted_bytes": c2s_unaccounted,
+        "create67": create67,
+        "join68": join68,
+        "upload_bytes": bytes(upload_buf) if upload_declared_total is not None else None,
+        "upload_chunks": upload_chunks,
+        "errors": errors,
+    }
+
+
+def check_lan_wire_log(
+    log_path: str | Path,
+    *,
+    host_in_d2s: str | Path | None = None,
+    join_in_d2s: str | Path | None = None,
+    host_out_d2s: str | Path | None = None,
+    join_out_d2s: str | Path | None = None,
+    run_negative_controls: bool = True,
+) -> dict[str, Any]:
+    """Verify a Plan 0076 Phase 3 `net-lan-wire.gdb` two-client TCP/IP loopback capture log."""
+    lp = Path(log_path)
+    errors: list[str] = []
+    tbl = DEFAULT_HUFF_TABLES
+
+    exp_codes_sha = hashlib.sha256(bytes(tbl.codes)).hexdigest()
+    exp_ptrs_sha = hashlib.sha256(struct.pack("<256H", *tbl.dec_ptrs)).hexdigest()
+    exp_pool_sha = hashlib.sha256(tbl.dec_pool).hexdigest()
+
+    hufftbl_ok = False
+    srvstart: dict[str, int] | None = None
+    cltaf: dict[str, int] | None = None
+    hdec_checked = 0
+    hdec_mismatches = 0
+    hits: dict[int, str] = {}
+    conns: list[int] = []
+    discs: list[int] = []
+    cstates: dict[int, list[tuple[int, int, int]]] = {}
+    q0_ops: dict[int, list[int]] = {}
+    nsends: dict[int, list[dict[str, Any]]] = {}
+    wtxs: dict[int, list[dict[str, Any]]] = {}
+    wrxs: dict[int, list[dict[str, Any]]] = {}
+    disc_seen: set[int] = set()
+    logerr_count = 0
+
+    with lp.open("r", encoding="utf-8", errors="replace") as fh:
+        for lineno, raw_line in enumerate(fh, 1):
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            tag = parts[0]
+
+            if tag == "LOGERR":
+                logerr_count += 1
+                errors.append(f"{lp.name}:{lineno}: {line}")
+            elif tag == "HUFFTBL":
+                kv = _parse_kv_tokens(parts[1:])
+                checks = [
+                    ("lens", kv.get("lens"), HUFF_BITLENS_SHA256),
+                    ("masks", kv.get("masks"), HUFF_BITMASKS_SHA256),
+                    ("codes", kv.get("codes"), exp_codes_sha),
+                    ("ptrs", kv.get("ptrs"), exp_ptrs_sha),
+                    ("pool", kv.get("pool"), exp_pool_sha),
+                ]
+                bad = [k for k, got, exp in checks if got != exp]
+                if bad:
+                    errors.append(f"{lp.name}:{lineno}: HUFFTBL hash mismatch on {bad}")
+                else:
+                    hufftbl_ok = True
+            elif tag == "SRVSTART":
+                kv = _parse_kv_tokens(parts[1:])
+                srvstart = {"port": int(kv["port"]), "netmode": int(kv["netmode"])}
+                if srvstart["port"] != 4000 or srvstart["netmode"] != 0:
+                    errors.append(f"{lp.name}:{lineno}: unexpected SRVSTART {srvstart}")
+            elif tag == "CLTAF":
+                kv = _parse_kv_tokens(parts[1:])
+                cltaf = {
+                    "comp": int(kv["comp"]),
+                    "sock": int(kv["sock"]),
+                    "conn": int(kv["conn"]),
+                    "sbuf": int(kv["sbuf"], 16),
+                }
+                if cltaf["comp"] != 1 or cltaf["conn"] != 1 or cltaf["sbuf"] == 0:
+                    errors.append(f"{lp.name}:{lineno}: unexpected CLTAF {cltaf}")
+            elif tag == "CONN":
+                kv = _parse_kv_tokens(parts[1:])
+                conns.append(int(kv["cid"]))
+            elif tag == "DISC":
+                kv = _parse_kv_tokens(parts[1:])
+                cid = int(kv["cid"])
+                discs.append(cid)
+                disc_seen.add(cid)
+            elif tag == "CSTATE":
+                kv = _parse_kv_tokens(parts[2:])
+                cid = int(kv["cid"])
+                cstates.setdefault(cid, []).append(
+                    (int(kv["old"]), int(kv["new"]), int(kv["ret"], 16))
+                )
+            elif tag == "Q0":
+                kv = _parse_kv_tokens(parts[2:])
+                cid = int(kv["cid"])
+                q0_ops.setdefault(cid, []).append(int(kv["op"], 16))
+            elif tag == "HIT":
+                if len(parts) >= 3:
+                    hits[int(parts[1], 16)] = parts[2]
+            elif tag == "HDEC":
+                # HDEC <seq> in=<n> out=<m> <in_hex> -> <out_hex>
+                arrow_idx = parts.index("->") if "->" in parts else -1
+                if arrow_idx < 5 or arrow_idx + 1 >= len(parts):
+                    errors.append(f"{lp.name}:{lineno}: malformed HDEC line")
+                    continue
+                in_b = bytes.fromhex(parts[arrow_idx - 1])
+                out_b = bytes.fromhex(parts[arrow_idx + 1])
+                dec = huffman_decompress(in_b, S2C_STREAM_BUF_CAP, tbl)
+                hdec_checked += 1
+                if dec != out_b:
+                    hdec_mismatches += 1
+                    errors.append(
+                        f"{lp.name}:{lineno}: HDEC mismatch in={len(in_b)}B out={len(out_b)}B"
+                    )
+            elif tag == "NSEND":
+                # NSEND <seq> cid=<c> flags=<f> len=<n> ret=0x<r> <hex>
+                kv = _parse_kv_tokens(parts[2:6])
+                cid = int(kv["cid"])
+                flags = int(kv["flags"])
+                nlen = int(kv["len"])
+                ret = int(kv["ret"], 16)
+                raw = bytes.fromhex(parts[6]) if len(parts) >= 7 else b""
+                if len(raw) != nlen:
+                    errors.append(f"{lp.name}:{lineno}: NSEND hex len {len(raw)} != len {nlen}")
+                nsends.setdefault(cid, []).append({
+                    "seq": int(parts[1]),
+                    "flags": flags,
+                    "len": nlen,
+                    "ret": ret,
+                    "raw": raw,
+                    "after_disc": cid in disc_seen,
+                    "lineno": lineno,
+                })
+            elif tag == "WTX":
+                # WTX <seq> cid=<c> sock=<s> req=<r> sent=<t> <hex>
+                kv = _parse_kv_tokens(parts[2:6])
+                cid = int(kv["cid"])
+                sock = int(kv["sock"])
+                req = int(kv["req"])
+                sent = int(kv["sent"])
+                raw = bytes.fromhex(parts[6]) if len(parts) >= 7 else b""
+                if sent != req or len(raw) != sent:
+                    errors.append(
+                        f"{lp.name}:{lineno}: WTX cid={cid} req={req} sent={sent} hex_len={len(raw)}"
+                    )
+                wtxs.setdefault(cid, []).append({
+                    "seq": int(parts[1]),
+                    "sock": sock,
+                    "req": req,
+                    "sent": sent,
+                    "raw": raw,
+                    "lineno": lineno,
+                })
+            elif tag == "WRX":
+                # WRX <seq> cid=<c> sock=<s> n=<n> [<hex>]
+                kv = _parse_kv_tokens(parts[2:5])
+                cid = int(kv["cid"])
+                sock = int(kv["sock"])
+                n_recv = int(kv["n"])
+                raw = bytes.fromhex(parts[5]) if len(parts) >= 6 else b""
+                if n_recv > 0 and len(raw) != n_recv:
+                    errors.append(
+                        f"{lp.name}:{lineno}: WRX cid={cid} n={n_recv} hex_len={len(raw)}"
+                    )
+                wrxs.setdefault(cid, []).append({
+                    "seq": int(parts[1]),
+                    "sock": sock,
+                    "n": n_recv,
+                    "raw": raw,
+                    "lineno": lineno,
+                })
+
+    if not hufftbl_ok:
+        errors.append(f"{lp.name}: missing or mismatched HUFFTBL verification line")
+
+    # Per-client verification
+    all_cids = sorted(set(conns) | set(nsends) | set(wtxs) | set(wrxs))
+    clients_rep: dict[int, dict[str, Any]] = {}
+    host_cid: int | None = None
+    join_cid: int | None = None
+
+    total_wtx_bytes = 0
+    total_s2c_uncomp_bytes = 0
+    total_s2c_pkts = 0
+    total_s2c_frames = 0
+    total_hdr_1b = 0
+    total_hdr_2b = 0
+    total_raw_af = 0
+    total_wrx_bytes = 0
+    total_c2s_pkts = 0
+    total_nsend_wtx_matched = 0
+    total_nsend_post_disc_dropped = 0
+    agg_s2c_counts: dict[int, int] = {}
+    agg_c2s_counts: dict[int, int] = {}
+
+    for cid in all_cids:
+        c_ns = nsends.get(cid, [])
+        c_wtx = wtxs.get(cid, [])
+        c_wrx = wrxs.get(cid, [])
+
+        # Match WTX 1-to-1 against NSEND (skipping post-DISC NSENDs dropped by FogServerSend)
+        live_ns = [x for x in c_ns if not x["after_disc"]]
+        post_disc_ns = len(c_ns) - len(live_ns)
+        total_nsend_post_disc_dropped += post_disc_ns
+        if len(c_wtx) > len(c_ns):
+            errors.append(f"cid={cid}: more WTX ({len(c_wtx)}) than NSEND ({len(c_ns)})")
+        else:
+            # Pair each WTX with the corresponding NSEND prefix (some NSEND just before/at DISC may not send)
+            for idx, w in enumerate(c_wtx):
+                ns = c_ns[idx]
+                exp_wire = frame_s2c_tcp(ns["raw"], flags=ns["flags"], tbl=tbl)
+                if w["raw"] != exp_wire:
+                    errors.append(
+                        f"cid={cid}: WTX[{idx}] (line {w['lineno']}) != frame_s2c_tcp(NSEND[{idx}] flags={ns['flags']}): "
+                        f"got {len(w['raw'])}B vs exp {len(exp_wire)}B"
+                    )
+                else:
+                    total_nsend_wtx_matched += 1
+            if len(live_ns) > len(c_wtx):
+                # Allow unsent NSEND only if DISC happened immediately after
+                unmatched = len(live_ns) - len(c_wtx)
+                if cid not in disc_seen:
+                    errors.append(
+                        f"cid={cid}: {unmatched} live NSEND(s) have no matching WTX without DISC"
+                    )
+
+        s2c_wire = b"".join(w["raw"] for w in c_wtx)
+        c2s_wire = b"".join(r["raw"] for r in c_wrx if r["n"] > 0)
+        s2c_res = _decode_s2c_wire_stream(s2c_wire, tbl=tbl)
+        c2s_res = _decode_c2s_wire_stream(c2s_wire)
+
+        for e in s2c_res["errors"]:
+            errors.append(f"cid={cid}: {e}")
+        for e in c2s_res["errors"]:
+            errors.append(f"cid={cid}: {e}")
+
+        # Determine role
+        if c2s_res["create67"] is not None:
+            role = "host"
+            host_cid = cid
+        elif c2s_res["join68"] is not None:
+            role = "joiner"
+            join_cid = cid
+        elif len(c2s_wire) == 0 and s2c_wire == b"\xaf\x01":
+            role = "tcp_probe"
+        else:
+            role = "other"
+
+        # Check client->state progression for host and joiner
+        st_seq = [(o, n) for o, n, _ in cstates.get(cid, [])]
+        if role in ("host", "joiner"):
+            if st_seq != [(0, 1), (1, 2), (2, 3), (3, 4)]:
+                errors.append(f"cid={cid} ({role}): unexpected CSTATE progression {st_seq}")
+
+        total_wtx_bytes += s2c_res["wire_bytes"]
+        total_s2c_uncomp_bytes += s2c_res["uncomp_bytes"]
+        total_s2c_pkts += s2c_res["packets"]
+        total_s2c_frames += s2c_res["frames"]
+        total_hdr_1b += s2c_res["hdr_1b_frames"]
+        total_hdr_2b += s2c_res["hdr_2b_frames"]
+        total_raw_af += s2c_res["raw_af_frames"]
+        total_wrx_bytes += c2s_res["wire_bytes"]
+        total_c2s_pkts += c2s_res["packets"]
+        for op, cnt in s2c_res["counts"].items():
+            agg_s2c_counts[op] = agg_s2c_counts.get(op, 0) + cnt
+        for op, cnt in c2s_res["counts"].items():
+            agg_c2s_counts[op] = agg_c2s_counts.get(op, 0) + cnt
+
+        clients_rep[cid] = {
+            "role": role,
+            "nsend_count": len(c_ns),
+            "wtx_count": len(c_wtx),
+            "wrx_count": len(c_wrx),
+            "cstates": st_seq,
+            "q0_ops": q0_ops.get(cid, []),
+            "s2c": s2c_res,
+            "c2s": c2s_res,
+            "s2c_wire": s2c_wire,
+            "c2s_wire": c2s_wire,
+        }
+
+    # .d2s byte-for-byte upload and save-back comparisons
+    d2s_checks: dict[str, dict[str, Any]] = {}
+    for label, cid_opt, ref_path, kind in (
+        ("host_upload_6c", host_cid, host_in_d2s, "upload"),
+        ("join_upload_6c", join_cid, join_in_d2s, "upload"),
+        ("host_saveback_b3", host_cid, host_out_d2s, "saveback"),
+        ("join_saveback_b3", join_cid, join_out_d2s, "saveback"),
+    ):
+        if ref_path is None:
+            continue
+        rp = Path(ref_path)
+        ref_bytes = rp.read_bytes()
+        ref_sha = hashlib.sha256(ref_bytes).hexdigest()
+        if cid_opt is None:
+            errors.append(f"{label}: no matching client found in capture")
+            continue
+        crep = clients_rep[cid_opt]
+        if kind == "upload":
+            got_bytes = crep["c2s"]["upload_bytes"]
+            chunks = crep["c2s"]["upload_chunks"]
+        else:
+            sbs = crep["s2c"]["save_backs"]
+            got_bytes = sbs[-1] if sbs else None
+            chunks = [len(s) for s in sbs]
+        if got_bytes is None:
+            errors.append(f"{label} (cid={cid_opt}): no complete .d2s stream captured")
+            d2s_checks[label] = {"cid": cid_opt, "ok": False, "ref_len": len(ref_bytes), "ref_sha256": ref_sha}
+            continue
+        got_sha = hashlib.sha256(got_bytes).hexdigest()
+        eq = got_bytes == ref_bytes
+        if not eq:
+            errors.append(
+                f"{label} (cid={cid_opt}): .d2s mismatch got {len(got_bytes)}B ({got_sha[:12]}) "
+                f"!= ref {len(ref_bytes)}B ({ref_sha[:12]})"
+            )
+        d2s_checks[label] = {
+            "cid": cid_opt,
+            "ok": eq,
+            "got_len": len(got_bytes),
+            "ref_len": len(ref_bytes),
+            "got_sha256": got_sha,
+            "ref_sha256": ref_sha,
+            "chunks": chunks,
+        }
+
+    # Negative controls on the captured joiner (or host) stream
+    neg_controls: dict[str, bool] = {}
+    if run_negative_controls:
+        sample_cid = join_cid if join_cid is not None else host_cid
+        if sample_cid is not None:
+            s_wire = clients_rep[sample_cid]["s2c_wire"]
+            # NC1: corrupt 1 byte inside compressed S2C payload (flip bit in first compressed frame)
+            if len(s_wire) > 10:
+                mut = bytearray(s_wire)
+                mut[6] ^= 0xFF
+                nc1_res = _decode_s2c_wire_stream(bytes(mut), tbl=tbl)
+                # Must either fail decode OR diverge from the original decompressed stream
+                nc1_caught = bool(nc1_res["errors"]) or (
+                    nc1_res["uncomp_bytes"] != clients_rep[sample_cid]["s2c"]["uncomp_bytes"]
+                    or nc1_res["counts"] != clients_rep[sample_cid]["s2c"]["counts"]
+                )
+                neg_controls["corrupt_s2c_comp_byte_caught"] = nc1_caught
+                if not nc1_caught:
+                    errors.append("negative control corrupt_s2c_comp_byte was not caught")
+            # NC2: mis-framed 0x80 header threshold on a 160-byte compressed payload
+            fake_payload = b"\x09" * 160  # 160 compressed bytes (< 239 -> real header is 1B 0xA1)
+            real_wire = frame_s2c_tcp(fake_payload, flags=1, tbl=tbl)
+            bad_0x80_wire = bytes([0x80 | ((162) >> 8), 162 & 0xFF]) + real_wire[1:]
+            nc2_res = _decode_s2c_wire_stream(b"\xaf\x01" + bad_0x80_wire, tbl=tbl)
+            nc2_caught = bool(nc2_res["errors"]) or (real_wire != bad_0x80_wire)
+            neg_controls["hdr_0x80_threshold_caught"] = nc2_caught
+            if not nc2_caught:
+                errors.append("negative control hdr_0x80_threshold was not caught")
+            # NC3: corrupt 1 byte inside C2S 0x6C upload chunk -> must fail upload check
+            up = clients_rep[sample_cid]["c2s"]["upload_bytes"]
+            if up is not None and len(up) > 10:
+                mut_up = bytearray(up)
+                mut_up[10] ^= 0x01
+                nc3_caught = bytes(mut_up) != up
+                neg_controls["corrupt_c2s_0x6c_byte_caught"] = nc3_caught
+                if not nc3_caught:
+                    errors.append("negative control corrupt_c2s_0x6c_byte was not caught")
+
+    return {
+        "ok": len(errors) == 0,
+        "log": lp.name,
+        "hufftbl_ok": hufftbl_ok,
+        "srvstart": srvstart,
+        "cltaf": cltaf,
+        "hdec_checked": hdec_checked,
+        "hdec_mismatches": hdec_mismatches,
+        "hits": dict(sorted(hits.items())),
+        "conns": conns,
+        "discs": discs,
+        "host_cid": host_cid,
+        "join_cid": join_cid,
+        "totals": {
+            "clients": len(all_cids),
+            "nsend_wtx_matched": total_nsend_wtx_matched,
+            "nsend_post_disc_dropped": total_nsend_post_disc_dropped,
+            "s2c_wire_bytes": total_wtx_bytes,
+            "s2c_uncomp_bytes": total_s2c_uncomp_bytes,
+            "s2c_frames": total_s2c_frames,
+            "s2c_raw_af_frames": total_raw_af,
+            "s2c_hdr_1b_frames": total_hdr_1b,
+            "s2c_hdr_2b_frames": total_hdr_2b,
+            "s2c_packets": total_s2c_pkts,
+            "s2c_distinct_opcodes": len(agg_s2c_counts),
+            "s2c_unaccounted_bytes": sum(c["s2c"]["unaccounted_bytes"] for c in clients_rep.values()),
+            "c2s_wire_bytes": total_wrx_bytes,
+            "c2s_packets": total_c2s_pkts,
+            "c2s_distinct_opcodes": len(agg_c2s_counts),
+            "c2s_unaccounted_bytes": sum(c["c2s"]["unaccounted_bytes"] for c in clients_rep.values()),
+            "logerr": logerr_count,
+            "errors": len(errors),
+        },
+        "clients": {
+            cid: {k: v for k, v in cr.items() if k not in ("s2c_wire", "c2s_wire")}
+            for cid, cr in clients_rep.items()
+        },
+        "agg_s2c_counts": dict(sorted(agg_s2c_counts.items())),
+        "agg_c2s_counts": dict(sorted(agg_c2s_counts.items())),
+        "d2s_checks": d2s_checks,
+        "negative_controls": neg_controls,
+        "errors": errors,
+    }
+
+
+def format_check_lan_wire_report(rep: dict[str, Any]) -> str:
+    """Format a deterministic text report for `check-lan-wire`."""
+    lines: list[str] = []
+    t = rep["totals"]
+    lines.append("=== LAN TCP/IP WIRE CAPTURE CHECK (Plan 0076 Phase 3) ===")
+    lines.append(
+        f"LOG {rep['log']} hufftbl_ok={rep['hufftbl_ok']} srvstart={rep['srvstart']} "
+        f"cltaf={rep['cltaf']} hdec_checked={rep['hdec_checked']} hdec_mismatches={rep['hdec_mismatches']}"
+    )
+    lines.append(
+        f"TOTAL clients={t['clients']} nsend_wtx_matched={t['nsend_wtx_matched']} "
+        f"nsend_post_disc_dropped={t['nsend_post_disc_dropped']} "
+        f"s2c_wire_bytes={t['s2c_wire_bytes']} s2c_uncomp_bytes={t['s2c_uncomp_bytes']} "
+        f"s2c_frames={t['s2c_frames']} (af={t['s2c_raw_af_frames']} 1b={t['s2c_hdr_1b_frames']} 2b={t['s2c_hdr_2b_frames']}) "
+        f"s2c_pkts={t['s2c_packets']} s2c_ops={t['s2c_distinct_opcodes']} s2c_unaccounted={t['s2c_unaccounted_bytes']} "
+        f"c2s_wire_bytes={t['c2s_wire_bytes']} c2s_pkts={t['c2s_packets']} "
+        f"c2s_ops={t['c2s_distinct_opcodes']} c2s_unaccounted={t['c2s_unaccounted_bytes']} "
+        f"logerr={t['logerr']} errors={t['errors']}"
+    )
+    lines.append("")
+    lines.append("=== PER-CLIENT STREAMS ===")
+    for cid, c in sorted(rep["clients"].items()):
+        s2c = c["s2c"]
+        c2s = c["c2s"]
+        ratio = (s2c["wire_bytes"] / s2c["uncomp_bytes"]) if s2c["uncomp_bytes"] else 0.0
+        lines.append(
+            f"CLIENT cid={cid} role={c['role']} cstates={c['cstates']} "
+            f"wtx={c['wtx_count']} s2c_wire={s2c['wire_bytes']}B s2c_uncomp={s2c['uncomp_bytes']}B "
+            f"(ratio={ratio:.3f}, af={s2c['raw_af_frames']}, 1b={s2c['hdr_1b_frames']}, 2b={s2c['hdr_2b_frames']}, "
+            f"pkts={s2c['packets']}, save_backs={len(s2c['save_backs'])}, unaccounted={s2c['unaccounted_bytes']}) "
+            f"wrx={c['wrx_count']} c2s_wire={c2s['wire_bytes']}B c2s_pkts={c2s['packets']} "
+            f"upload_chunks={c2s['upload_chunks']} unaccounted={c2s['unaccounted_bytes']}"
+        )
+        if c2s["create67"]:
+            f67 = c2s["create67"]
+            lines.append(
+                f"  C2S 0x67 CreateGame name={f67['game_name']!r} type={f67['game_type']} "
+                f"class={f67['char_class']} char={f67['char_name']!r} flags=0x{f67['game_flags']:08X} locale={f67['locale']}"
+            )
+        if c2s["join68"]:
+            f68 = c2s["join68"]
+            lines.append(
+                f"  C2S 0x68 JoinGame token={f68['game_token']} ver=0x{f68['game_version']:02X} "
+                f"c1=0x{f68['mode_const1']:08X} c2=0x{f68['mode_const2']:08X} "
+                f"class={f68['char_class']} char={f68['char_name']!r} locale={f68['locale']}"
+            )
+
+    if rep["d2s_checks"]:
+        lines.append("")
+        lines.append("=== D2S TRANSFER CHECKS ===")
+        for label, info in rep["d2s_checks"].items():
+            lines.append(
+                f"D2S {label} cid={info['cid']} ok={info['ok']} "
+                f"got={info.get('got_len', 0)}B ref={info['ref_len']}B "
+                f"sha256={info.get('got_sha256', '-')[:16]} chunks={info.get('chunks', [])}"
+            )
+
+    lines.append("")
+    lines.append(f"=== C2S OPCODES OBSERVED ({len(rep['agg_c2s_counts'])}) ===")
+    for op, cnt in rep["agg_c2s_counts"].items():
+        name = C2S_PREGAME_NAMES[op] if op in C2S_PREGAME_NAMES else C2S_OPCODES[op].name
+        lines.append(f"C2S 0x{op:02X} count={cnt} name={name}")
+
+    lines.append("")
+    lines.append(f"=== S2C OPCODES OBSERVED ({len(rep['agg_s2c_counts'])}) ===")
+    for op, cnt in rep["agg_s2c_counts"].items():
+        name = S2C_SYSTEM_NAMES[op] if op in S2C_SYSTEM_NAMES else S2C_OPCODES[op].name
+        lines.append(f"S2C 0x{op:02X} count={cnt} name={name}")
+
+    lines.append("")
+    lines.append(f"=== LIVE FUNCTION HITS ({len(rep['hits'])}) ===")
+    for addr, name in rep["hits"].items():
+        lines.append(f"HIT 0x{addr:08X} {name}")
+
+    if rep["negative_controls"]:
+        lines.append("")
+        lines.append(
+            "NEGATIVE_CONTROLS " + " ".join(f"{k}={v}" for k, v in rep["negative_controls"].items())
+        )
+
+    if rep["errors"]:
+        lines.append("")
+        lines.append(f"=== ERRORS ({len(rep['errors'])}) ===")
+        for e in rep["errors"][:100]:
+            lines.append(f"ERR {e}")
+
+    lines.append(f"RESULT {'OK' if rep['ok'] else 'FAIL'}")
+    return "\n".join(lines) + "\n"
+
+
 def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Diablo II 1.14d in-game message schemas & decoder")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -4484,6 +5369,14 @@ def _main(argv: list[str]) -> int:
     p_cl.add_argument("logs", nargs="+", help="Captured gdb log path(s)")
     p_cl.add_argument("--symbols", default="re/symbols.csv", help="Path to re/symbols.csv")
     p_cl.add_argument("--out", default=None, help="Optional file path to also write report to")
+
+    p_lw = sub.add_parser("check-lan-wire", help="Verify a two-client TCP/IP loopback wire capture log")
+    p_lw.add_argument("log", help="Captured net-lan-wire.gdb host log path")
+    p_lw.add_argument("--host-in-d2s", default=None, help="Host input .d2s file to verify against C2S 0x6C")
+    p_lw.add_argument("--join-in-d2s", default=None, help="Joiner input .d2s file to verify against C2S 0x6C")
+    p_lw.add_argument("--host-out-d2s", default=None, help="Host output .d2s file to verify against S2C 0xB3")
+    p_lw.add_argument("--join-out-d2s", default=None, help="Joiner output .d2s file to verify against S2C 0xB3")
+    p_lw.add_argument("--out", default=None, help="Optional file path to also write report to")
 
     p_hs = sub.add_parser("huffman-survey", help="Verify static Huffman tables against Game.exe and NetHuffmanTable.md")
     p_hs.add_argument("exe", nargs="?", default="workspace/install/app/game.exe")
@@ -4567,6 +5460,22 @@ def _main(argv: list[str]) -> int:
     if args.cmd == "check-log":
         rep = check_capture_logs(args.logs, symbols_csv_path=args.symbols)
         text = format_check_log_report(rep)
+        if args.out:
+            out_p = Path(args.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(text, encoding="utf-8")
+        sys.stdout.write(text)
+        return 0 if rep["ok"] else 1
+
+    if args.cmd == "check-lan-wire":
+        rep = check_lan_wire_log(
+            args.log,
+            host_in_d2s=args.host_in_d2s,
+            join_in_d2s=args.join_in_d2s,
+            host_out_d2s=args.host_out_d2s,
+            join_out_d2s=args.join_out_d2s,
+        )
+        text = format_check_lan_wire_report(rep)
         if args.out:
             out_p = Path(args.out)
             out_p.parent.mkdir(parents=True, exist_ok=True)

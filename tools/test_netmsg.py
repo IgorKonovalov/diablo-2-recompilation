@@ -779,5 +779,132 @@ class TestNetMsgHuffmanAndFraming(unittest.TestCase):
         self.assertEqual(info["survey"]["doc_mismatches"], 0)
 
 
+class TestNetMsgLanWire(unittest.TestCase):
+    def _build_synthetic_lan_log(self, td: Path) -> tuple[Path, Path, Path, Path]:
+        import hashlib
+
+        tbl = netmsg.DEFAULT_HUFF_TABLES
+        codes_sha = hashlib.sha256(bytes(tbl.codes)).hexdigest()
+        ptrs_sha = hashlib.sha256(struct.pack("<256H", *tbl.dec_ptrs)).hexdigest()
+        pool_sha = hashlib.sha256(tbl.dec_pool).hexdigest()
+
+        fake_d2s = b"\x55\xaa\x55\xaa" + bytes((i * 19 + 7) & 0xFF for i in range(520))  # 524B = 255 + 255 + 14
+        out_d2s = b"\x55\xaa\x55\xaa" + bytes((i * 23 + 3) & 0xFF for i in range(520))
+        in_p = td / "in-join.d2s"
+        out_p = td / "out-join.d2s"
+        in_p.write_bytes(fake_d2s)
+        out_p.write_bytes(out_d2s)
+
+        # Build C2S join stream: 0x68 + 3x 0x6C chunks + 0x6B + 0x6D + 0x03 RunXY + 0x69 LeaveGame
+        c_name = b"JoinHero\x00" + b"\x00" * 7
+        pkt68 = struct.pack("<BIHBIIIB16s", 0x68, 0, 1, 1, 0x0E, 0xED5DCC50, 0x91A519B6, 0, c_name)
+        chunks_6c = []
+        for off in range(0, len(fake_d2s), 255):
+            ch = fake_d2s[off : off + 255]
+            chunks_6c.append(struct.pack("<BBI", 0x6C, len(ch), len(fake_d2s)) + ch + b"\xba")
+        pkt6b = b"\x6b"
+        pkt6d = struct.pack("<BIII", 0x6D, 12345, 10, 0)
+        pkt03 = struct.pack("<BHH", 0x03, 5100, 5040)
+        pkt69 = b"\x69"
+
+        # Build S2C stream: raw AF 01, then compressed 0x01+0x00+0x02, large 2B-header batch (>=239 comp B),
+        # save-back 0xB3 chunks, 0x05+0x06, 0xB0
+        s_af = (0, b"\xaf\x01")
+        s_join = (1, struct.pack("<BBIBB", 0x01, 0, 0x00100004, 1, 0) + b"\x00\x02")
+        # 2B-header batch: 10x S2C 0x27 NpcSpeechInfo (40B each = 400B -> >239B compressed with high-entropy bytes)
+        big_entries = bytes((i * 73 + 11) & 0xFF for i in range(32))
+        s_big_raw = b"".join(struct.pack("<BBIBB32s", 0x27, 1, 100 + k, 1, 0, big_entries) for k in range(10))
+        s_big = (1, s_big_raw)
+        s_b3s = []
+        for idx, off in enumerate(range(0, len(out_d2s), 255)):
+            ch = out_d2s[off : off + 255]
+            s_b3s.append((0, struct.pack("<BBBI", 0xB3, len(ch), 1 if idx == 0 else 0, len(out_d2s)) + ch))
+        s_exit = (1, b"\x05\x06")
+        s_b0 = (0, b"\xb0")
+
+        s2c_seq = [s_af, s_join, s_big, *s_b3s, s_exit, s_b0]
+        lines = [
+            f"HUFFTBL lens={netmsg.HUFF_BITLENS_SHA256} masks={netmsg.HUFF_BITMASKS_SHA256} "
+            f"codes={codes_sha} ptrs={ptrs_sha} pool={pool_sha}",
+            "RDY",
+            "SRVSTART port=4000 netmode=0",
+            "CLTAF comp=1 sock=100 conn=1 sbuf=0x03000000",
+            "CONN cid=2",
+            "NSEND 1 cid=2 flags=0 len=2 ret=0x0052b73a af01",
+            "WTX 1 cid=2 sock=200 req=2 sent=2 af01",
+            "WRX 1 cid=2 sock=200 n=0 ",
+            "DISC cid=2",
+            "CONN cid=3",
+        ]
+        nseq = 1
+        for flags, pay in s2c_seq:
+            nseq += 1
+            wire = netmsg.frame_s2c_tcp(pay, flags=flags, tbl=tbl)
+            lines.append(f"NSEND {nseq} cid=3 flags={flags} len={len(pay)} ret=0x0052e3ba {pay.hex()}")
+            lines.append(f"WTX {nseq} cid=3 sock=201 req={len(wire)} sent={len(wire)} {wire.hex()}")
+        # One live HDEC sample
+        c_sample = netmsg.huffman_compress(s_join[1], tbl=tbl)
+        assert c_sample is not None
+        lines.append(f"HDEC 1 in={len(c_sample)} out={len(s_join[1])} {c_sample.hex()} -> {s_join[1].hex()}")
+        # C2S WRX lines
+        c2s_seq = [pkt68, *chunks_6c, pkt6b, pkt6d, pkt03, pkt69]
+        for idx, cp in enumerate(c2s_seq, 2):
+            lines.append(f"WRX {idx} cid=3 sock=201 n={len(cp)} {cp.hex()}")
+        lines.extend([
+            "CSTATE 1 cid=3 old=0 new=1 ret=0x0052fb90",
+            "CSTATE 2 cid=3 old=1 new=2 ret=0x00530224",
+            "CSTATE 3 cid=3 old=2 new=3 ret=0x00530248",
+            "CSTATE 4 cid=3 old=3 new=4 ret=0x0052d5b3",
+            "DISC cid=3",
+        ])
+        lp = td / "lan.log"
+        lp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return lp, in_p, out_p, td / "bad.log"
+
+    def test_check_lan_wire_valid_and_d2s_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tds:
+            td = Path(tds)
+            lp, in_p, out_p, _ = self._build_synthetic_lan_log(td)
+            rep = netmsg.check_lan_wire_log(lp, join_in_d2s=in_p, join_out_d2s=out_p)
+            self.assertTrue(rep["ok"], rep["errors"])
+            self.assertEqual(rep["totals"]["s2c_unaccounted_bytes"], 0)
+            self.assertEqual(rep["totals"]["c2s_unaccounted_bytes"], 0)
+            self.assertGreaterEqual(rep["totals"]["s2c_hdr_2b_frames"], 1)
+            self.assertTrue(rep["d2s_checks"]["join_upload_6c"]["ok"])
+            self.assertTrue(rep["d2s_checks"]["join_saveback_b3"]["ok"])
+            self.assertTrue(all(rep["negative_controls"].values()))
+            txt = netmsg.format_check_lan_wire_report(rep)
+            self.assertIn("RESULT OK", txt)
+
+    def test_check_lan_wire_rejects_corrupted_wire_and_bad_d2s(self) -> None:
+        with tempfile.TemporaryDirectory() as tds:
+            td = Path(tds)
+            lp, in_p, out_p, bad_lp = self._build_synthetic_lan_log(td)
+            # Corrupt one WTX compressed byte -> must fail
+            txt = lp.read_text(encoding="utf-8")
+            bad_lines = []
+            corrupted = False
+            for line in txt.splitlines():
+                if not corrupted and line.startswith("WTX 3 cid=3 "):
+                    parts = line.split()
+                    raw = bytearray(bytes.fromhex(parts[6]))
+                    raw[-1] ^= 0xFF
+                    parts[6] = raw.hex()
+                    line = " ".join(parts)
+                    corrupted = True
+                bad_lines.append(line)
+            bad_lp.write_text("\n".join(bad_lines) + "\n", encoding="utf-8")
+            rep_bad = netmsg.check_lan_wire_log(bad_lp, join_in_d2s=in_p, join_out_d2s=out_p)
+            self.assertFalse(rep_bad["ok"])
+            self.assertGreaterEqual(len(rep_bad["errors"]), 1)
+
+            # Corrupt join_in_d2s reference -> must fail d2s equality check
+            wrong_d2s = td / "wrong.d2s"
+            wrong_d2s.write_bytes(b"\x00" * 524)
+            rep_d2s = netmsg.check_lan_wire_log(lp, join_in_d2s=wrong_d2s)
+            self.assertFalse(rep_d2s["ok"])
+            self.assertFalse(rep_d2s["d2s_checks"]["join_upload_6c"]["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
