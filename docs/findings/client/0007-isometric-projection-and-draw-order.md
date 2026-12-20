@@ -1,10 +1,10 @@
-# 0005 — Isometric projection, viewport, perspective mode, room culling, painter's draw passes and unit sorting
+# 0007 — Isometric projection, viewport, perspective mode, room culling, painter's draw passes and unit sorting
 
 > **Subsystem:** client/renderer
 > **Question:** How does the 1.14d client select a graphics backend (`-w` vs fullscreen), project world subtile / 16.16 fixed-point coordinates to screen pixels (orthographic and perspective) and invert screen picks, shift the viewport for resolutions and UI panels, shake the camera, cull rooms, step animated lava tiles, decode DT1 `flags16` (`animated = 4`), and sort all world draw passes and units?
 > **Date:** 2026-12-20   **Plan:** [0079](../../plans/0079-isometric-world-renderer-and-lighting.md) Phase 2   **Status:** answered (static reading + ADR-0015 p-code emulation; live client verification in Phase 3)
 
-Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) plus ADR-0015 p-code emulation (`run:2026-12-20-renderer-emu`, `tools/renderer_model.py`, `386/386` cases, `0` mismatches, `0` untraced reads/writes, `11/11` single-rule negative mutation controls passing). Stops at the graphics driver vtable boundary per [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md). Recovered struct definitions live in `re/types/client_renderer.h`. Wall/roof fade, subtile lighting and weather live in [client/0006](0006-wall-fade-and-lighting.md).
+Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) plus ADR-0015 p-code emulation (`run:2026-12-20-renderer-emu`, `tools/renderer_model.py`, `386/386` cases, `0` mismatches, `0` untraced reads/writes, `11/11` single-rule negative mutation controls passing). Stops at the graphics driver vtable boundary per [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md). Recovered struct definitions live in `re/types/client_renderer.h`. Wall/roof fade, subtile lighting and weather live in [client/0008](0008-wall-fade-and-lighting.md).
 
 ## Answer (summary)
 

@@ -1,10 +1,10 @@
-# 0006 — Wall and roof fade, subtile light grid, act ambient tint, `.pl2` vs RGB shading and weather particles
+# 0008 — Wall and roof fade, subtile light grid, act ambient tint, `.pl2` vs RGB shading and weather particles
 
 > **Subsystem:** client/renderer
 > **Question:** How does the 1.14d client detect indoor enclosures to fade roofs, cut away occluding walls (`0x400` bit, alpha ramps, `.pl2` translucency), collect light sources and ambient act/level/quest tints, accumulate the `48×48` subtile light grid (falloff, LOS shadows, RGB mixing), choose `.pl2` 32-level shade vs 3D RGB vertex tinting, and tick/render rain, mud, lightning and snow particles (including `IsInside = 1, Rain = 1` level `121`)?
 > **Date:** 2026-12-20   **Plan:** [0079](../../plans/0079-isometric-world-renderer-and-lighting.md) Phase 2   **Status:** answered (static reading + ADR-0015 p-code emulation; live client verification in Phase 3)
 
-Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) plus ADR-0015 p-code emulation (`run:2026-12-20-renderer-emu`, `tools/renderer_model.py`, `386/386` cases, `0` mismatches, `0` untraced reads/writes, `11/11` negative controls). Companion to [client/0005](0005-isometric-projection-and-draw-order.md); builds on [client/0002](0002-cof-compositing-and-palettes.md), [client/0003](0003-overlays.md), [drlg/room-tiles](../../specs/drlg/room-tiles.md), and [sim/frame § G1](../../specs/sim/frame.md). Struct layouts live in `re/types/client_renderer.h` and `re/types/client_gfx.h`.
+Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) plus ADR-0015 p-code emulation (`run:2026-12-20-renderer-emu`, `tools/renderer_model.py`, `386/386` cases, `0` mismatches, `0` untraced reads/writes, `11/11` negative controls). Companion to [client/0007](0007-isometric-projection-and-draw-order.md); builds on [client/0002](0002-cof-compositing-and-palettes.md), [client/0003](0003-overlays.md), [drlg/room-tiles](../../specs/drlg/room-tiles.md), and [sim/frame § G1](../../specs/sim/frame.md). Struct layouts live in `re/types/client_renderer.h` and `re/types/client_gfx.h`.
 
 ## Answer (summary)
 

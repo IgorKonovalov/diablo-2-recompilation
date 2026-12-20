@@ -2,8 +2,8 @@
  * animated tile nodes, 48x48 subtile light grid, and weather particle records
  * (plan 0079 Phase 2).
  * Field names are ours. Evidence:
- *   docs/findings/client/0005-isometric-projection-and-draw-order.md
- *   docs/findings/client/0006-wall-fade-and-lighting.md
+ *   docs/findings/client/0007-isometric-projection-and-draw-order.md
+ *   docs/findings/client/0008-wall-fade-and-lighting.md
  * [I] unless noted. */
 #include <stdint.h>
 

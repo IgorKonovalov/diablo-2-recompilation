@@ -35,7 +35,7 @@ Given active rooms of DT1 tiles and positioned units, items, missiles and overla
   2. **Visible-room frustum & painter's draw passes:** room culling, floor pass (including animated lava/water tile stepping), shadow pass (tile shadows + projected unit/object shadows), wall/unit interleaved diagonal scan (tie-breaking between lower walls, upper walls, special tiles, corpses, ground items, objects, monsters, players, missiles and `PreDraw`/post-draw overlays), and roof pass.
   3. **Wall and roof fade:** how the client marks and fades roofs when the player enters an indoor enclosure and fades occluding walls (`0x400` and alpha/translucency `.pl2` lookup).
   4. **Subtile light grid & act tint:** light-source collection (player `item_light` stat, monster/missile/object lights, act clock ambient intensity and RGB), per-subtile falloff/clamping math, `.pl2` shade-level vs RGB-tint mode (2D paletted vs tinted path), and client weather particles (rain/snow).
-- **Outputs:** `docs/findings/client/0005-isometric-projection-and-draw-order.md`, `docs/findings/client/0006-wall-fade-and-lighting.md`, `docs/findings/client/experiments.md`, `re/symbols.csv`.
+- **Outputs:** `docs/findings/client/0007-isometric-projection-and-draw-order.md`, `docs/findings/client/0008-wall-fade-and-lighting.md`, `docs/findings/client/experiments.md`, `re/symbols.csv`.
 - **Done when:**
   - coordinate projection, diagonal draw-key comparison and subtile light-falloff accumulation are corroborated `[C]` under p-code emulation against `tools/renderer_model.py`;
   - every draw pass, tie-break rule, roof/wall fade transition and weather particle loop is anchored in `re/symbols.csv`;
@@ -44,7 +44,7 @@ Given active rooms of DT1 tiles and positioned units, items, missiles and overla
 ### Phase 3 — Client harness draw-order and light-grid verification
 - **Owner skill:** reverser (harness, slot 1)
 - **What:** run short scripted client gdb captures on slot 1 (indoor roofed building in Act I town, doorway wall-fade crossing, dark dungeon with light-radius gear, and outdoor Act I daylight clock) logging the renderer's per-frame blit submission order, roof/wall fade flags and subtile light values around the player, and verify against `tools/renderer_model.py`.
-- **Outputs:** raises in `docs/findings/client/0005` and `0006`, `docs/findings/client/experiments.md` (`run:...`), `tools/renderer_model.py`.
+- **Outputs:** raises in `docs/findings/client/0007` and `0008`, `docs/findings/client/experiments.md` (`run:...`), `tools/renderer_model.py`.
 - **Done when:** `tools/renderer_model.py` reproduces logged world-to-screen coordinates, pass/sort order, roof/wall fade transitions and subtile light levels with `0` mismatches (`[C]`), and slot 1 is stopped and saves restored.
 
 ### Phase 4 — Spec (`client/renderer`), quirks harvest and wiki update
@@ -82,8 +82,8 @@ _(lanes append dated entries as phases land: what was found, the confidence reac
 ### 2026-12-20 — Phase 2: isometric projection, draw order, wall/roof fade, lighting and weather (lane/r79p2, reverser)
 
 - **Produced:**
-  - [`docs/findings/client/0005-isometric-projection-and-draw-order.md`](../findings/client/0005-isometric-projection-and-draw-order.md): backend dispatch and abstract driver vtable boundary (`data:g_pGfxVtable@0x007C8CC0`), isometric coordinate projection & inverse pick (including active Glide/Direct3D 30° perspective warp), resolution/panel-shift/camera-lerp/screen-shake viewport math, visible-room culling and 4-pass painter's order (floors + animated lava + `animated = 4` material bit, shadows, interleaved lower-wall/unit/upper-wall scan with multi-tile/flat-unit rules, and roofs).
-  - [`docs/findings/client/0006-wall-fade-and-lighting.md`](../findings/client/0006-wall-fade-and-lighting.md): preset Pop indoor roof fade (`0xFF ↔ 0x00`), wall cutaway (`0x400` / `LogicRegion`, `0xFF ↔ 0x80`), 48×48 subtile light grid (octagonal distance, linear falloff, intensity-weighted RGB blending, `quality = 0` caps, ambient + `ActClockTables`, `.pl2` vs RGB-tint split), and client rain/snow weather particle loop.
+  - [`docs/findings/client/0007-isometric-projection-and-draw-order.md`](../findings/client/0007-isometric-projection-and-draw-order.md): backend dispatch and abstract driver vtable boundary (`data:g_pGfxVtable@0x007C8CC0`), isometric coordinate projection & inverse pick (including active Glide/Direct3D 30° perspective warp), resolution/panel-shift/camera-lerp/screen-shake viewport math, visible-room culling and 4-pass painter's order (floors + animated lava + `animated = 4` material bit, shadows, interleaved lower-wall/unit/upper-wall scan with multi-tile/flat-unit rules, and roofs).
+  - [`docs/findings/client/0008-wall-fade-and-lighting.md`](../findings/client/0008-wall-fade-and-lighting.md): preset Pop indoor roof fade (`0xFF ↔ 0x00`), wall cutaway (`0x400` / `LogicRegion`, `0xFF ↔ 0x80`), 48×48 subtile light grid (octagonal distance, linear falloff, intensity-weighted RGB blending, `quality = 0` caps, ambient + `ActClockTables`, `.pl2` vs RGB-tint split), and client rain/snow weather particle loop.
   - `re/types/client_renderer.h`: recovered layouts (`D2ViewportState`, `D2DrawTile`, `D2LightNode`, `D2LightGridCell`, `D2WeatherParticle`, `D2GfxDrvVtable`, `D2RoomTileGrid`).
   - `tools/renderer_model.py` + `run:2026-12-20-renderer-emu` in [`docs/findings/client/experiments.md`](../findings/client/experiments.md): ADR-0015 p-code emulation (`386/386` matches, `0` mismatches, `0` untraced reads/writes, `11/11` negative controls, `6/6` `manifest.sha256` OK).
   - `re/symbols.csv`: added `123` new `client/renderer` symbols (all at confidence `I`; 16 existing reviewed symbols preserved verbatim).
