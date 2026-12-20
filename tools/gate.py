@@ -187,6 +187,9 @@ SURVEYS = [
     # bytes in 7 bundles
     Survey("cofbundle", ["tools/cofbundle.py", "survey", "workspace/merged"]),
     Survey("tbl", ["tools/tbl.py", "survey", "workspace/merged"]),
+    # plan 0077 P1: the 16 local/font/latin/*.tbl files (14 Woo! binary + 2 ASCII), default.map (KAMAP),
+    # 14 paired font .dc6 atlases, and 6 .txt files (docs/formats/font-tbl.md)
+    Survey("font_tbl", ["tools/font_tbl.py", "survey", "workspace/merged"]),
     # items/palette/*.dat: 21 x 256 split, colors.txt row count, colour-family soft check
     # (family_bad=9: muted grey2/invgrey reds and purples, docs/formats/item-palette.md)
     Survey("itempal", ["tools/palette.py", "itempal", "workspace/merged"]),
