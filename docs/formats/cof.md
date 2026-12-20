@@ -10,8 +10,11 @@ The client also reads COFs from eight bundles ([cofbundle.md](cofbundle.md)). Pa
 external document was fetched or read for this format, and nothing is registered in
 [sources.md](../sources.md) (ADR-0007). The field names are ours. Layout rows are `[C]` when
 `cof.py survey` reads all 3 512 files that way with every byte accounted for (evidence rules,
-data-format claims). No field has a code anchor. Every statement about what a field *means* is `[L]`,
-and composed images are not evidence.
+data-format claims). Runtime field meanings (`box0..box3`, `b1..b4`, `wclass`, `component`/part selection,
+and direction-major back-to-front layer order) are now documented in
+[client/0002 §§ 1–3](../findings/client/0002-cof-compositing-and-palettes.md#3-16-layer-composit-priority-walk-cof-headerlayer-fields-and-compcode-token-selection)
+and [client/compositing §§ A–C](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens).
+Composed images are not evidence.
 
 ## Files
 
@@ -67,16 +70,17 @@ flowchart LR
 | `0x03` | 1 | u8 | `byte3` | 20 in all 3 512 files | layout `[C]`, meaning unknown |
 | `0x04` | 1 | u8 | `byte4` | 0 (3 292), 1 (220) | layout `[C]`, meaning unknown |
 | `0x05` | 3 | u8[3] | `bytes5_7` | 31 distinct triples: `f0 fd 7f` 1 254, `fc 12 00` 571, `9c 00 00` 469, `00 13 00` 369, … | layout `[C]`, meaning `[L]` (below) |
-| `0x08` | 4 | s32 | `box0` | mostly negative (3 297), 0 in 147, positive 68 | layout `[C]`, meaning `[L]` (below) |
-| `0x0C` | 4 | s32 | `box1` | mostly positive (3 465), 0 in 44, negative 3 | layout `[C]`, meaning `[L]` |
-| `0x10` | 4 | s32 | `box2` | mostly negative (3 437), positive 73, 0 in 2 | layout `[C]`, meaning `[L]` |
-| `0x14` | 4 | s32 | `box3` | positive 3 189, 0 in 210, negative 113 | layout `[C]`, meaning `[L]` |
+| `0x08` | 4 | s32 | `box0` | mostly negative (3 297), 0 in 147, positive 68; screen-space `xmin` relative to unit anchor (`fn:sub_004709A0_UnitScreenCull@0x004709A0`) | layout `[C]`, meaning `[I]` (below) |
+| `0x0C` | 4 | s32 | `box1` | mostly positive (3 465), 0 in 44, negative 3; screen-space `xmax` (`fn:sub_004709A0_UnitScreenCull@0x004709A0`) | layout `[C]`, meaning `[I]` |
+| `0x10` | 4 | s32 | `box2` | mostly negative (3 437), positive 73, 0 in 2; screen-space `ymin` (`fn:sub_004709A0_UnitScreenCull@0x004709A0`) | layout `[C]`, meaning `[I]` |
+| `0x14` | 4 | s32 | `box3` | positive 3 189, 0 in 210, negative 113; screen-space `ymax` (`fn:sub_004709A0_UnitScreenCull@0x004709A0`) | layout `[C]`, meaning `[I]` |
 | `0x18` | 4 | s32 | `rate` | 256 in 2 673 files, 128 in 149; 41 distinct values | layout `[C]`, meaning `[L]` (below) |
 
-- `[L]` `box0..box3` look like a bounding box (x min, x max, y min, y max) in the same pixel space as
-  the DCC frame offsets: `box0 ≤ box1` in 3 448 files and `box2 ≤ box3` in 3 486, with signs that fit
-  a sprite drawn above and around a ground point. Not checked against the DCC frame boxes. No lead;
-  derived from data.
+- `[I]` `box0..box3` (`s32[4]`) give the screen-space bounding box (`xmin, xmax, ymin, ymax`) relative to
+  the unit's anchor point; read by screen culling `fn:sub_004709A0_UnitScreenCull@0x004709A0` and hit-box
+  testing (`0x00470860`, padded `±16` px)
+  ([client/0002 § 3](../findings/client/0002-cof-compositing-and-palettes.md#3-16-layer-composit-priority-walk-cof-headerlayer-fields-and-compcode-token-selection),
+  [client/compositing § C3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)).
 - `[L]` `rate` looks like an animation speed with 256 as the normal value. Playback is out of scope.
   No lead; derived from data.
 - `[L]` `bytes5_7` vary with no visible relation to the rest of the file (`f0 fd 7f` looks like a
@@ -87,27 +91,31 @@ flowchart LR
 | offset | size | type | name | observed | tag |
 |---|---|---|---|---|---|
 | `+0x00` | 1 | u8 | `component` | 0..15; distinct within each file (all 3 512). Counts: 1 in 3 510 files, 8 in 1 320, 9 in 1 011, 0 in 989 | `[C]` |
-| `+0x01` | 1 | u8 | `b1` | 1 (10 997 layers), 0 (298) | layout `[C]`, meaning unknown |
-| `+0x02` | 1 | u8 | `b2` | 1 (11 180), 0 (115) | layout `[C]`, meaning unknown |
-| `+0x03` | 1 | u8 | `b3` | 0 (10 586), 1 (708), 87 (1) | layout `[C]`, meaning unknown |
-| `+0x04` | 1 | u8 | `b4` | 0 (5 893), 5 (4 701), 3 (652), 6 (29), 1 (15), 2 (3), 4 (2) | layout `[C]`, meaning unknown |
-| `+0x05` | 4 | char[4] | `wclass` | 3 characters + NUL (byte `+0x08` is 0 in all 11 295 records): `hth` 6 969, `1hs` 1 234, `1ht` 870, `2hs` 425, `2ht` 422, `stf` 383, `xbw` 369, `bow` 347, `1js` 105, `1ss` 73, `ht2` 35, `ht1` 28, `1st` 15, `mgk` 15, `1jt` 3, `att` 1, `eut` 1 | `[C]` |
+| `+0x01` | 1 | u8 | `b1` | 1 (10 997 layers), 0 (298); `shadow` flag (`fn:sub_004DB090_CofLayerShadow@0x004DB090`, `fn:sub_00471620_UnitShadowDraw@0x00471620`, [client/compositing § C3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)) | layout `[C]`, meaning `[I]` |
+| `+0x02` | 1 | u8 | `b2` | 1 (11 180), 0 (115); `selectable` flag (`fn:sub_004DB0D0_CofLayerSelectable@0x004DB0D0`, `fn:sub_004DB670_UnitLayerSelectable@0x004DB670`, [client/compositing § C3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)) | layout `[C]`, meaning `[I]` |
+| `+0x03` | 1 | u8 | `b3` | 0 (10 586), 1 (708), 87 (1); `transparent` flag (`fn:sub_004DB050_CofLayerTransparent@0x004DB050`, `fn:sub_00470EC0_CompositeUnitDraw@0x00470EC0`, [client/compositing § C3, § D3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)) | layout `[C]`, meaning `[I]` |
+| `+0x04` | 1 | u8 | `b4` | 0 (5 893), 5 (4 701), 3 (652), 6 (29), 1 (15), 2 (3), 4 (2); `trans_type` blend mode `0..6` (default `5`) when `b3 ≠ 0` (`fn:sub_004DB140_CofLayerTransType@0x004DB140`, [client/compositing § C3, § D3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)) | layout `[C]`, meaning `[I]` |
+| `+0x05` | 4 | char[4] | `wclass` | 3 characters + NUL (byte `+0x08` is 0 in all 11 295 records): `hth` 6 969, `1hs` 1 234, `1ht` 870, `2hs` 425, `2ht` 422, `stf` 383, `xbw` 369, `bow` 347, `1js` 105, `1ss` 73, `ht2` 35, `ht1` 28, `1st` 15, `mgk` 15, `1jt` 3, `att` 1, `eut` 1; copied into `struct:GfxCelDesc+0x28` (`fn:sub_004DB7B0_GfxDescFromUnit@0x004DB7B0`, [client/compositing § C3](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)) | layout `[C]`, use `[I]` |
 
 - `[C]` A layer's `wclass` is not always the file's: it equals the weapon class in the file name in
   7 839 of 11 295 layers. Of the other 3 456, 2 199 are `hth`, 643 `1hs` and 450 `1ht`.
-- `[L]` **`component` indexes the 16 rows of `excel/composit.txt`** (`HD`, `TR`, `LG`, `RA`, `LA`,
-  `RH`, `LH`, `SH`, `S1`..`S8`, in that row order), and the row token names the layer's DCC
-  directory (`<unit dir>/<token>/`). Evidence, data only (`cof.py tally`): for 11 130 of 11 295 layers a DCC named
-  `<unit token><layer token><3 chars><mode><layer wclass>.dcc` exists in that directory. Counting,
-  for each component value, how many of its layers find such a DCC in each of the 16 directories,
-  the directory named by the row is the strict maximum in 11 rows (0..9 and 11) and tied for it in 3
-  (rows 10 and 14 with `tr`, which exists for nearly every mode; row 13 with `tr` and `hd`, at 1 layer
-  each). It is not the maximum in 2: row 12 (`S5`, 11 against 13 for `s4`) and row 15 (`S8`, 27
-  against 28 for `tr`). So the data favours this mapping but does not rule out every alternative. The
-  165 misses are 101 monster, 46 player (`am` 18, `ne` 11, `ba` 9, `so` 8) and 18 object layers.
-  The earlier tally over the 3 082 pre-`d2char` files (6 809 of 7 727, strict in 9 rows) came from a
-  one-off script; `cof.py tally` over the same files gives 6 831 and also counts row 15 as not the
-  maximum, so the numbers here replace it. No lead; derived from data.
+- `[I]` **`component` indexes the 16 rows of `excel/composit.txt`** (`HD`, `TR`, `LG`, `RA`, `LA`,
+  `RH`, `LH`, `SH`, `S1`..`S8`, cached at startup by `fn:sub_004DA790_GfxTokenTablesInit@0x004DA790`), and
+  each row token names the layer's DCC directory (`<unit dir>/<token>/`), with special runtime handling for
+  layers `14` (`S7`, recursive draw of attached missile/state-`143` unit) and `15` (`S8`, clears unit
+  shift and applies `greenblood.dat` on `MonStats2.localBlood`) (`fn:sub_00470EC0_CompositeUnitDraw@0x00470EC0`,
+  [client/compositing § C2, § C4](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)).
+  On the data side (`cof.py tally`), for 11 130 of 11 295 layers a DCC named
+  `<unit token><layer token><3 chars><mode><layer wclass>.dcc` exists in that directory (strict maximum
+  in rows 0..9 and 11, tied in rows 10, 13, 14, behind in rows 12 and 15).
+- `[I]` **DCC part (`compcode` / equipment) selection** (`fn:sub_004DB7B0_GfxDescFromUnit@0x004DB7B0`,
+  [client/compositing § C4](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)):
+  players (`effType = 0`) use `ArmType` (`lit`/`med`/`hvy` from torso `Armor` `rArm..lSPad`) on armour layers
+  `{1,2,3,4,8,9}` (forced to `lit` in `DT`/`DD`) and `fn:sub_004DAD80_PlrWeaponLayerOverride@0x004DAD80` /
+  equipped `alternategfx` or `code` (fallback `"lit "`) on non-armour layers; monsters (`effType = 1`) use
+  pre-rolled `MonsterData+0x04+c` via `fn:sub_00664860_MonComponentCode@0x00664860` (`MonStats2.HDv`..`S8v` →
+  `compcode`, or `"lit "` in `DT`/`DD` unless `MonStats2.compositeDeath` is set); objects (`effType = 2`)
+  always use `"lit "`.
 
 ### Frame bytes (F bytes)
 
@@ -130,17 +138,17 @@ flowchart LR
 
 - `[C]` Every one of the 242 312 groups is a permutation of the layer components of its file. The
   parser rejects a file otherwise, and none is rejected.
-- `[L]` **Group index = direction × F + frame (direction-major).** Read that way, a group differs
-  from the previous frame's group of the same direction 20 820 times over the corpus. Read
-  frame-major (frame × D + direction), it differs 92 927 times. Layer order changes rarely from one
-  frame to the next, so the data strongly favours direction-major, but it does not rule out the
-  other reading. Per file (`cof.py tally`): 1 011 files favour direction-major, 1 favours frame-major
-  (`monsters/45/cof/45dthth.cof`, 9 changes against 8), 1 is a non-trivial tie
-  (`monsters/pw/cof/pwdthth.cof`, 6 and 6), and the rest tie: the 1 760 files with D = 1 by
-  construction, and 739 whose order never changes. Because one file goes the other way, the reading stays `[L]`. No lead;
-  derived from data.
-- `[L]` **The first component in a group is drawn first (furthest back).** Composed frames look
-  right with this reading (see *Composition*). No lead; derived from data.
+- `[C]` **Group index = direction × F + frame (direction-major), drawn back-to-front (`order[0 ..< L]`).**
+  `fn:sub_004DB110_CofOrderPtr@0x004DB110` returns `cof + 0x1C + 9·L + F + (dir·F + frame)·L` (`25/25`
+  emulated in `run:2026-12-20-cof-palette-emu`, `1 200/1 200` live calls in `run:2026-12-20-client-visuals`,
+  with frame-major mutations failing `19/24` emulated and `328/1 200` live; UI character-select
+  `fn:sub_005032B0_UiCofOrderPtr@0x005032B0` uses the identical formula `[I]`), and
+  `fn:sub_00470EC0_CompositeUnitDraw@0x00470EC0` walks `order[0 ..< L]` back-to-front (`1 444/1 444` live
+  draws in `run:2026-12-20-client-visuals`,
+  [client/compositing § C1–C2](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens)).
+  On the data side (`cof.py tally`), direction-major order gives `20 820` frame-to-frame order changes across
+  the corpus vs `92 927` under frame-major (`1 011` files favour direction-major, `1` favours frame-major,
+  `monsters/45/cof/45dthth.cof`, `1` non-trivial tie, `2 499` trivial ties).
 
 ### Three files with 3 extra bytes
 
@@ -190,10 +198,10 @@ draws one frame of one direction:
    index 0 transparent. Use palette `units`.
 5. Write `<out>/units/<token>/<mode>_<dir>.png`, cropped to the union of the layer boxes.
 
-- `[L]` Every choice above is a heuristic: the component-to-directory mapping, the direction-major
-  group index, back-to-front drawing, the part choice (which in the game depends on the unit's
-  equipment or on `monstats2.txt`, and is not modelled), direction scaling, flat palette lookup and
-  no shadow or blend modes. `b1`..`b4` are ignored. No lead; derived from data.
+- `[L]` Every choice above is a heuristic of `cof.py compose`: direction scaling, flat palette lookup, and
+  no shadow or blend modes (`b1`..`b4` are ignored). For the game's actual direction mapping, layer walk,
+  `b1`..`b4` flags, `.pl2` blend modes, and equipment/`MonStats2` part selection, see
+  [client/compositing](../specs/client/compositing.md).
 
 ## Tools
 
@@ -214,13 +222,13 @@ draws one frame of one direction:
 
 ## Open questions
 
-- `[L]` What `byte3` (always 20), `byte4`, `bytes5_7`, the four `box` values, `rate`, the layer bytes
-  `b1`..`b4` and the frame-byte values mean. Only code can say.
-- `[L]` Whether the order block is direction-major (the data favours it) and whether the first
-  component is drawn first. Both need code.
-- `[L]` How the game maps `component` to a layer directory and picks the DCC part (`lit`, `hvy`, a
-  weapon code…) for players (equipment) and monsters (`monstats2.txt` columns `HD`..`S8` and
-  `HDv`..`S8v`).
+- Answered `[C]`/`[I]` in [client/0002 § 3](../findings/client/0002-cof-compositing-and-palettes.md#3-16-layer-composit-priority-walk-cof-headerlayer-fields-and-compcode-token-selection)
+  and [client/compositing § C](../specs/client/compositing.md#c-16-layer-composit-draw-priority-walk-cof-layer-bytes-and-compcode-tokens):
+  direction-major back-to-front layer order (`[C]` `CofOrderPtr`, `CompositeUnitDraw`), `box0..box3`
+  (screen-space cull/hit box, `[I]`), layer bytes `b1..b4` (`shadow`, `selectable`, `transparent`,
+  `trans_type`, `[I]`), and `component` / `compcode` / equipment part selection (`[I]` `GfxDescFromUnit`).
+- `[L]` What `byte3` (always 20), `byte4`, `bytes5_7`, `rate`, and the frame-byte values mean at runtime
+  (note `rate` and `frame_byte` match `animdata.d2` `speed` and `events`, above).
 - `[L]` What the 3 extra bytes in the three `objects/f9` files are, and whether the game reads them.
-- **Not done (plan 0006 scope):** animation playback; timing is `animdata.d2` ([animdata.md](animdata.md), plan 0050), colour shifts (`.pl2`
-  tables and monster palette shifts), shadows and blend modes.
+- **Not done (plan 0006 scope):** animation playback; timing is `animdata.d2` ([animdata.md](animdata.md), plan 0050);
+  colour shifts, shadows and `.pl2` blend modes are now in [client/compositing](../specs/client/compositing.md).

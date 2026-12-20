@@ -1,16 +1,22 @@
 # Item colour shifts (`items/palette/*.dat`)
 
-Owned by `archivist`. Tooling only (ADR-0005): no research-map row, no spec. Unique, set and magic
+Owned by `archivist`. Unique, set and magic
 items are drawn in a colour other than their base art by a palette-index remap. The remap tables are
 the eight `.dat` files under `data/global/items/palette/`; the colour is named by a row of
 [colors](../tables/colors.md). Parser and helpers: `tools/palette.py` (`itempal`, `itemswatch`,
 `shift_rgb`, `parse_shift`); renders: `dc6.py render --shift`, `dcc.py render --shift`,
-`item_art.py tint`. Plan 0009 Phase 3. Leads: no lead; derived from data, then code ([items/0003](../findings/items/0003-item-graphics.md), plan 0015
-Phase 4).
+`item_art.py tint`. Plan 0009 Phase 3; runtime shift selection, code packing and blitting are specified
+in [client/compositing § D5, § E](../specs/client/compositing.md#e-item-colour-shifts-itemspalettedat-and-item-cel-selection).
+Leads: no lead; derived from data, then code ([items/0003](../findings/items/0003-item-graphics.md),
+[client/0002 §§ 4–5](../findings/client/0002-cof-compositing-and-palettes.md#5-item-colour-shifts-itemspalettedat--adr-0015-corroboration)).
 
 A layout claim is `[C]` when `palette.py itempal` reads every file and the data rules out the other
-readings (evidence rules, data-format claims). Which file and which map the game uses for an item is
-`[I]` from the code reading in [items/0003](../findings/items/0003-item-graphics.md) (static, no run). Rendered images are not evidence.
+readings (evidence rules, data-format claims). Shift-table selection and code arithmetic (`ITEMGFX_GetShiftMap`,
+`ITEMGFX_PackShiftCode`, `ITEMGFX_ShiftMapFromCode`) are `[C]` under ADR-0015 (`run:2026-12-20-cof-palette-emu`)
+and live runs (`run:2026-12-20-client-visuals`); item colour resolution and `RleBlit` per-pixel ordering are
+`[I]` from [items/0003](../findings/items/0003-item-graphics.md) and
+[client/0002 §§ 4–5](../findings/client/0002-cof-compositing-and-palettes.md#4-pl2-sub-table-loading-draw-modes-07-etherealshadow-overrides-and-pixel-blitter).
+Rendered images are not evidence.
 
 ## Files
 
@@ -35,7 +41,7 @@ readings (evidence rules, data-format claims). Which file and which map the game
 
 | offset | size | type | name | meaning | tag |
 |---|---|---|---|---|---|
-| `0x000 + 256·n` | 256 | u8[256] | `map[n]`, n = 0..20 | palette index → palette index | split `[C]`; use `[L]` (below) |
+| `0x000 + 256·n` | 256 | u8[256] | `map[n]`, n = 0..20 | palette index → palette index | split `[C]`; use `[I]` (below) |
 
 - `[I]` The game reads the first `0x1500` bytes of each file into its slot and takes map *c* as the
   256 bytes at `c·256`, for `c < 21`. (fn:ITEMGFX_LoadShiftFileB@0x006009C0, fn:ITEMGFX_GetShiftMap@0x00600C20)
@@ -50,12 +56,17 @@ readings (evidence rules, data-format claims). Which file and which map the game
   12 741 changed entries over all 168 maps). No map sends any index 1..255 to **0**. Entry 0 and
   entry 255 are changed in every map (0 → one of 15, 172, 174, 177, 180, 195, 208; 255 → one of 30,
   32, 112, 164, 171, 219, 221–224).
-- `[L]` A map is applied to a sprite's pixel indices **before** the palette lookup: pixel *i* is
-  drawn as `palette[map[i]]`. Basis: the identity-dominated shape above and renders that look
-  tinted, not a code anchor. Our renderers do this by building a shifted palette (`shift_rgb`:
-  entry *i* takes the colour of entry `map[i]`), which is equivalent for every *i* ≠ 0. They keep
-  index 0 as the transparent index of DC6 and DCC renders, so the remapped value of entry 0 is
-  never drawn. Whether the game remaps index 0 is open.
+- `[I]` In `fn:sub_00608540_RleBlit@0x00608540` ([client/0002 § 4](../findings/client/0002-cof-compositing-and-palettes.md#4-pl2-sub-table-loading-draw-modes-07-etherealshadow-overrides-and-pixel-blitter),
+  [client/compositing § D5](../specs/client/compositing.md#d-pl2-sub-table-loading-draw-modes-07-blend-overrides-and-rleblit)),
+  transparency is encoded by RLE control bytes `>= 0x80` (`0x80` = end of row), not pixel value `0`: every
+  literal pixel byte `px` in a run (`< 0x80`) — **including literal `0` if present** (no `px == 0` guard) —
+  is remapped by `shift`:
+  - `light == NULL, blend == NULL`: `dst = shift[px]` (`0x006086D0`).
+  - `light != NULL, blend == NULL`: `dst = light[shift[px]]` (`0x00608762` — **shift runs before light**).
+  - `light == NULL, blend != NULL`: `dst = blend[dst * 256 + shift[px]]` (`0x006086F8`).
+  - `light != NULL, blend != NULL`: `dst = blend[dst * 256 + light[px]]` (`0x00608795` — **`shift` is dropped**).
+  Our tooling renderers (`shift_rgb` in `tools/palette.py`) keep index 0 as the transparent index of DC6 and
+  DCC renders.
 
 ## Which map is which colour
 
@@ -83,10 +94,16 @@ readings (evidence rules, data-format claims). Which file and which map the game
   `0x00600B86`..`0x00600BEF`) with *n* = 1..8; slot 0 is never loaded. `tools/palette.py`
   `ITEM_SHIFT_FILES` encodes this order. (fn:ITEMGFX_LoadShiftFilesB@0x00600B80,
   fn:ITEMGFX_LoadShiftFilesA@0x00505550, fn:ITEMGFX_GetShiftMap@0x00600C20)
-- `[I]` **`gold` and `brown` are never served.** Both map getters return no map for types 3 and 4 (and
-  for type 0, type ≥ 9 and colour ≥ 21), although both loaders read all eight files. Of the three
-  identical files only `grey` (type 1) can reach a pixel. (0x00600C37–0x00600C3F, 0x005038FB–0x00503903,
-  fn:ITEMGFX_ShiftMapFromCode@0x005038D0)
+- `[C]` **`gold` and `brown` are never served, and type `8` wraps mod 256.** Both `fn:ITEMGFX_GetShiftMap@0x00600C20`
+  (`253/253` emulated, `218/218` live byte-exact) and `fn:ITEMGFX_ShiftMapFromCode@0x005038D0` (`256/256` emulated)
+  return `NULL` for types `3` (`gold`) and `4` (`brown`) (and for `type >= 9` or `colour >= 21`), although both
+  loaders (`fn:ITEMGFX_LoadShiftFilesA@0x00505550`, `fn:ITEMGFX_LoadShiftFilesB@0x00600B80`) read all eight files;
+  of the three identical files only `grey` (type 1) can reach a pixel. `fn:ITEMGFX_PackShiftCode@0x0062A250`
+  (`230/230` emulated, `211/211` live) computes `((type << 5) + (colour & 0x1F)) & 0xFF`, so `type == 8`
+  (`invgreybrown`) wraps `8 << 5 = 0x100` mod 256 to `colour` (`code >> 5 == 0`), which `ITEMGFX_ShiftMapFromCode`
+  decodes back to slot `8` (`run:2026-12-20-cof-palette-emu`, `run:2026-12-20-client-visuals`,
+  [client/0002 § 5](../findings/client/0002-cof-compositing-and-palettes.md#5-item-colour-shifts-itemspalettedat--adr-0015-corroboration),
+  [client/compositing § E1–E4](../specs/client/compositing.md#e-item-colour-shifts-itemspalettedat-and-item-cel-selection)).
 - `[C]` Values in stock data: `Transform` 0, 1, 2, 5, 7, 8 (weapons 1, 2, 5; armour 1, 2, 5, 7, 8);
   `InvTrans` 0, 2, 5, 8; Misc is 0 in both. Under the order above, `InvTrans` selects only `grey2`,
   `greybrown` or `invgreybrown`, and `Transform` never selects `gold`, `brown` or `invgrey`. Armour
@@ -123,7 +140,14 @@ readings (evidence rules, data-format claims). Which file and which map the game
 
 ## Open questions
 
-- Answered `[I]` by [items/0003](../findings/items/0003-item-graphics.md): *Which map is which colour* and *Which file serves which item and view*.
-- Whether index 0 is remapped by the game (items/0003 *Open questions*: the per-pixel loop is not read), and how the shift interacts with `.pl2` light and blend
-  tables, is not modelled (plan 0006 left `.pl2` out).
-- Why three of the eight files are identical is not known; it may be a placeholder in the data.
+- Answered `[I]`/`[C]` by [items/0003](../findings/items/0003-item-graphics.md),
+  [client/0002 § 5](../findings/client/0002-cof-compositing-and-palettes.md#5-item-colour-shifts-itemspalettedat--adr-0015-corroboration),
+  and [client/compositing § E](../specs/client/compositing.md#e-item-colour-shifts-itemspalettedat-and-item-cel-selection):
+  *Which map is which colour*, *Which file serves which item and view*, and `[C]` ADR-0015 / live
+  corroboration of `ITEMGFX_GetShiftMap`, `ITEMGFX_PackShiftCode`, and `ITEMGFX_ShiftMapFromCode`.
+- Answered `[I]` by `fn:sub_00608540_RleBlit@0x00608540`
+  ([client/0002 § 4](../findings/client/0002-cof-compositing-and-palettes.md#4-pl2-sub-table-loading-draw-modes-07-etherealshadow-overrides-and-pixel-blitter),
+  [client/compositing § D5](../specs/client/compositing.md#d-pl2-sub-table-loading-draw-modes-07-blend-overrides-and-rleblit)):
+  literal pixel `0` is remapped (transparency uses RLE skips `>= 0x80`), `shift` runs before `light` when
+  `blend == NULL`, and `shift` is dropped when both `light` and `blend` are non-null.
+- `[L]` Why three of the eight files are identical is not known; it may be a placeholder in the data.
