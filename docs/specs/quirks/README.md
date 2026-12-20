@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 474, I: 159, L: 3}
+tags: {C: 484, I: 165, L: 3}
 updated: 2026-12-20
 ---
 
@@ -63,14 +63,14 @@ flowchart LR
 |---|---|---|---|
 | [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 | 9 |
 | [2. Rounding and float](#2-rounding-and-float) | 24 | 20 | 4 |
-| [3. Wrap and overflow](#3-wrap-and-overflow) | 12 | 5 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 97 | 71 | 26 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 149 | 127 | 22 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 149 | 122 | 27 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 33 | 23 | 10 |
+| [3. Wrap and overflow](#3-wrap-and-overflow) | 13 | 6 | 7 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 100 | 74 | 26 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 150 | 128 | 22 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 154 | 124 | 30 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 34 | 24 | 10 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 26 | 20 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 103 | 59 | 44 |
-| **Total** | 624 | 469 | 155 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 108 | 61 | 47 |
+| **Total** | 640 | 479 | 161 |
 
 ### 1. Arithmetic width and sign
 
@@ -153,6 +153,7 @@ flowchart LR
 | Q446 | The party share's wraps: `d²` is 32-bit, compared unsigned, so a wrapped value inside the bound passes; the total's product is i32, so past its wrap the total may go negative. | [C] | 0x0057E654, 0x0057E65A, 0x0057E739, 0x0057E74B, run:2026-11-03-party-emu | [player/party](../player/party.md#reimplementation-notes) n6; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
 | Q580 | `ITEMGFX_PackShiftCode` wraps transform type `8` (`8 << 5 = 0x100`) mod 256 to `code >> 5 = 0`, which `ITEMGFX_ShiftMapFromCode` decodes back to slot `8` (`invgreybrown`); types `3` (`gold`) and `4` (`brown`) always return `NULL`. | [C] | fn:ITEMGFX_GetShiftMap@0x00600C20, fn:ITEMGFX_PackShiftCode@0x0062A250, fn:ITEMGFX_ShiftMapFromCode@0x005038D0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n7 |
 | Q581 | `ClientUnitCreateLocal` increments `g_ClientLocalUnitIdSeq` with 32-bit wrap (`0xFFFFFFFF → 0`) and sets flags `0x600000`; `ClientUnitHashInsert` and `CltMissileHit` partition client-local vs server units on `flags (+0xC4)` bit 21 (`0x200000`). | [C] | fn:sub_00466730_ClientUnitCreateLocal@0x00466730, fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, fn:sub_004D2D70_CltMissileHit@0x004D2D70, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n1 |
+| Q629 | In `SoundPlay`, sounds attached to `g_ClientPlayer` add `0x50` (`+80`) to `node+0x3C` as an unsigned 8-bit wrap with no clamp, dropping all `1 790` `Priority = 255` rows (including numpad phrases and NPC dialogue) down to `79`. | [C] | fn:sub_004B9A00_SoundPlay@0x004B9A00, 0x004B9AED, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n5 |
 
 ### 4. Bounds, comparisons and table edges
 
@@ -255,6 +256,9 @@ flowchart LR
 | Q589 | `CltSkillPrgFinisher` omits the `< 130` bounds check on `g_CltSkillDoFuncs[idx]` inside its `prgstack` loop (`0x004C6C1B`). | [I] | fn:sub_004C6AC0_CltSkillPrgFinisher@0x004C6AC0, 0x004C6C1B | [client/effects](../client/effects.md#reimplementation-notes) n3 |
 | Q590 | `CltMissileDo` dispatches via `jmp eax` with no `NULL` check (`slots 69..90` are `NULL`), whereas `CltMissileHit` checks `≠ NULL` and safely skips `desertfireball` (`pCltHitFunc = 11`) and row `568` (`*16` = `-584`). | [C] | fn:sub_004D2C70_CltMissileDo@0x004D2C70, 0x004D2D5D, fn:sub_004D2D70_CltMissileHit@0x004D2D70, 0x004D2F22, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n4 |
 | Q613 | `g_CamY` (`UnitGetIsoY − H ÷ 2 + 16`, used by `ScreenToWorldPick`) differs from `ViewContext.camY` (`UnitGetIsoY − viewHeight ÷ 2`) by `−4` px, and when both side panels are open (`panelMode = 3`), `ClientRenderFrame` skips `WorldDraw` at `0x0044CAED`. | [C] | fn:sub_0044C990_ClientRenderFrame@0x0044C990, 0x0045B440, 0x0044CAED, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n3 |
+| Q626 | `SoundBuildPath` chooses `.wav` directory prefixes strictly by hardcoded `Sounds.txt` row index (`2 934..4 656` `DATA\LOCAL\SFX\`, `4 657..4 698` `DATA\GLOBAL\MUSIC\`, else `DATA\GLOBAL\SFX\`) and triggers a fatal assertion when `strlen(prefix) + strlen(FileName) >= 80`. | [C] | fn:sub_00482710_SoundBuildPath@0x00482710, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n2 |
+| Q630 | `SoundChannelAlloc` selects the worst occupied victim by `(priority, distSq, startTick, ptr)` but tests eviction with `SoundComparePriority(incoming, victim, checkDist=0, checkTime=0)`, ignoring distance and start time at the replacement threshold. | [C] | fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50, fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n6 |
+| Q631 | `Sound3DTo2DPanVol` skips `6 dB`/doubling rolloff only for strict `d < 2.0` (`d = 2.0` enters the `log` branch), caps `d` at `100.0`, and saturates linear stereo pan at `dx = ±400` px (`0` at `dx <= −404`, `255` at `dx >= +400`). | [C] | fn:sub_00516830_Sound3DTo2DPanVol@0x00516830, fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n7 |
 
 ### 5. Draw order and dead draws
 
@@ -409,6 +413,7 @@ flowchart LR
 | Q593 | `CltMissHit19Blizzard` draws an inclusive sub-missile range (`CltHitSubMissile2 − CltHitSubMissile1 + 1`) on `missile+0x20`, and `CltMissHit14FreezingArrow` advances `missile+0x20` by two inline LCG steps (`seed1 mod 3`, `seed2 & 7`). | [C] | fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80, fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n9 |
 | Q614 | Wall, roof and lower-wall tiles bin into `DrawGrid` at `(tx, ty − 1)` (compensating for their south-west `(tx, ty + 1)` tile origin), while standing units bin at `(tx, ty)` so a cell's upper walls draw behind units standing in that macro-tile. | [C] | fn:sub_004DDB70_WorldDrawListBuild@0x004DDB70, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n4 |
 | Q616 | Multi-tile units (`SizeX = 3` bosses) bin and sort solely by their single center anchor `isoY` with no footprint splitting. | [I] | 0x004DDA58 | [client/renderer](../client/renderer.md#reimplementation-notes) n5 |
+| Q628 | When `groupSize ∈ {2, 3}`, `SoundGroupPick` consumes a `1 / (groupSize + 1)` roll on the client player seed to decrement `histLen = min(groupSize − 1, 2)` by `1` before its rejection loop. | [C] | fn:sub_00482680_SoundGroupPick@0x00482680, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n4 |
 
 ### 6. Data-dependent branches
 
@@ -563,6 +568,11 @@ flowchart LR
 | Q618 | `Levels.DrawEdges` activates only at `800×600` (`mode 2`) with `panelMode = 0`; edge strips never draw at `640×480` or while any side panel is open. | [I] | fn:sub_004DE730_WorldDrawFloors@0x004DE730, 0x004DE798, tbl:Levels.txt:DrawEdges | [client/renderer](../client/renderer.md#reimplementation-notes) n7 |
 | Q619 | DT1 `animated = 4` (bit 10, `0x0400` in `+0x06`) is not an animation flag; `FloorTileMaterial` maps bit 10 to snow footstep material `5`. | [C] | fn:sub_004CAD60_FloorTileMaterial@0x004CAD60, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n8 |
 | Q624 | `WeatherUpdate` and `WeatherSelectActMode` never read `Levels.IsInside` and explicitly include `case 0x79` (`121` Temple Entrance, `IsInside = 1, Rain = 1`) alongside `120` (Arreat Summit) for permanent 256-flake blizzard snow; `WeatherParticlesDraw` is skipped when `-lq` is active. | [I] | fn:sub_00473F50_WeatherUpdate@0x00473F50, fn:sub_004726F0_WeatherSelectActMode@0x004726F0, 0x00473470, tbl:Levels.txt:Rain, tbl:Levels.txt:IsInside | [client/renderer](../client/renderer.md#reimplementation-notes) n11 |
+| Q625 | `SoundTablesLoad` parses `Sounds.txt` (`4 699 × 0x8E` B) and `SoundEnviron.txt` (`50 × 0x58` B) as text into BSS heap pointers (`Sound`, `Index`, `Handle` unread); `sounds.bin` (`2 B`/row) is compiled only under `-txt` and never read at runtime. | [C] | fn:sub_00481950_SoundTablesLoad@0x00481950, data:g_SoundsTable@0x007BC9A0, data:g_SoundEnvTable@0x007BC9A8, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n1 |
+| Q627 | On the two cross-archive `.wav` overlaps, `d2Xtalk` (`3000`) overrides `d2speech` (`1000`) for `ama_act4_free_izual.wav` in expansion mode (`79 584 B` vs `106 752 B`), while `patch_d2` (`5000`) overrides `d2exp`/`d2sfx` for `gem.wav`. | [I] | fn:MPQ_OpenGameArchives@0x004FAEC0 | [client/audio](../client/audio.md#reimplementation-notes) n2 |
+| Q632 | `SoundChannelUpdateSpatial` exempts hardcoded `soundId` ranges `1..15`, `52..71` and `4 657..4 698` (not table flags) from menu ducking (`0..100`, `±5`/tick), while `g_SoundSoloDuck` (`70..100`, `±2`/tick) floors all `Solo = 0` sounds at `70/100` whenever any non-fading-out `Solo != 0` node is active. | [C] | fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20, data:g_SoundMenuDuck@0x00727564, data:g_SoundSoloDuck@0x00727568, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n8 |
+| Q633 | `MonSkillSoundById` reads `MonStats.MonSound` directly, bypassing `SuperUniques.MonSound` and `MonStats.UMonSound`, and `UnitModeSoundDispatch` evaluates `CvtMo`/`CvtTgt` convert triples only when `CvtSk < 0`. | [I] | fn:sub_004F4F40_MonSkillSoundById@0x004F4F40, fn:sub_004CC5B0_UnitModeSoundDispatch@0x004CC5B0 | [client/audio](../client/audio.md#reimplementation-notes) n9 |
+| Q634 | `ItemGetUseSound` gates its `usesound` read on `dropsound > 0` at every tier (base, Unique, Set), returning `0` whenever `dropsound <= 0` even if `usesound > 0`. | [I] | fn:sub_004C17F0_ItemGetUseSound@0x004C17F0 | [client/audio](../client/audio.md#reimplementation-notes) n10 |
 
 ### 7. Timing and frame edges
 
@@ -601,6 +611,7 @@ flowchart LR
 | Q602 | `OverlayTick` skips any node whose `lastTickMs == GetTickCount()` (same-millisecond double-tick guard). | [I] | 0x00470C95 | [client/overlays](../client/overlays.md#reimplementation-notes) n5 |
 | Q603 | `ClientMissileFlicker` modulates light radius only when `(frameFp & 0x300) = 0` (every 4th animation frame). | [C] | fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n8 |
 | Q620 | Animated lava (`DT1` bit 8, `0x0100`, `act4/lava/floor.dt1`) advances `curFrameFp` by `+0x50` mod `numFrames << 8` per client tick (`10` frames in `32` ticks) and bypasses the light grid for full-bright `0xFF`. | [I] | fn:sub_0066D3B0_AnimTileStepRoom@0x0066D3B0 | [client/renderer](../client/renderer.md#reimplementation-notes) n8 |
+| Q635 | `MusicTick` enforces an exact `75`-tick (`soundTick − enterTick > 74`) zone-switch hysteresis (bypassed only when muted or `g_CurrentSongId = 0`) and advances `g_MusicResumeOffsets` to the next `Block 1..3` sample frame every `125` ticks. | [C] | fn:sub_004DCAA0_MusicTick@0x004DCAA0, data:g_MusicResumeOffsets@0x007BC99C, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n11 |
 
 ### 8. Multiplayer edges
 
@@ -742,6 +753,11 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q617 | `DrawGridAddUpperWall`, `DrawGridAddLowerWall` and `DrawGridAddRoof` scan cell lists with `while (cur->next != NULL)`, never comparing against the tail node, and silently drop all further nodes once `ViewContext.nodeCount >= 3 000`. | [I] | fn:sub_004DD180_DrawGridAddUpperWall@0x004DD180, 0x004DD350, 0x004DD460, struct:ViewContext+0x3C | [client/renderer](../client/renderer.md#reimplementation-notes) n6 |
 | Q621 | `g_WallCutawayRegionMode` (`0x0072A968`) is statically `1` with `0` writers (making the 20-subtile orientation switch dead code); `WallCutawayTest` uses strict `LogicRegion <`, and 2D backends (`g_RenderMode <= 3`) snap roof Pop (`0xFF ↔ 0x00`) and wall cutaway (`0xFF ↔ 0x80`) instantaneously (toggling `0x400`), with Pass-4 `DrawCellWallsFiltered` snapping walls before Pass 5. | [C] | data:g_WallCutawayRegionMode@0x0072A968, fn:sub_004DD060_WallCutawayTest@0x004DD060, fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80, fn:sub_004DEA70_WorldDrawRoofs@0x004DEA70, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n9 |
 | Q623 | `LightSetRadiusImmediate` silently ignores radii `<= 0`, and on 2D backends (`g_RenderMode < 4`) `TileLightGrid8x8` fills any tile with `roof_height != 0` using uniform act-clock ambient rather than sampling `g_LightGrid`. | [I] | fn:sub_004742D0_LightSetRadiusImmediate@0x004742D0, fn:sub_004DDEF0_TileLightGrid8x8@0x004DDEF0 | [client/renderer](../client/renderer.md#reimplementation-notes) n10 |
+| Q636 | `SoundTablesLoad` assigns `baseSoundId` before checking `row[i].groupSize != 0` and never shortens the earlier leader's `groupSize`, so all `7` overlapping `Group Size` runs in `Sounds.txt` (`133→134→138`, `986→991`, `1136→1139`, `1198→1201`, `1284→1288`, `2061→2065`) bleed variants across adjacent groups. | [C] | fn:sub_00481950_SoundTablesLoad@0x00481950, fn:sub_00482680_SoundGroupPick@0x00482680, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n3 |
+| Q637 | The sole `d2xmusic.mpq` `.wav` unreferenced by `Sounds.txt` (`introedit.wav`) is track `0` of the static Expansion title/chat playlist `g_MenuMusicTableExp`. | [I] | fn:sub_00514710_MenuMusicUpdate@0x00514710, data:g_MenuMusicTableExp@0x0072F8B8 | [client/audio](../client/audio.md#reimplementation-notes) n11 |
+| Q638 | All `864` `.tbl`-to-speech pairings live in static `g_SpeechTblPairs` and all `35` town NPCs map into static `29`-row `g_NpcSpeechTable` (`20`-retry repeat avoidance in `SoundVariantPick`). | [C] | fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650, fn:sub_004E0590_SoundVariantPick@0x004E0590, data:g_SpeechTblPairs@0x0072B0E0, data:g_NpcSpeechTable@0x0072AE28, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n12 |
+| Q639 | Shipped `a1npc.txt`..`a5npc.txt` have `0` references in `Game.exe` (dead authoring artefacts superseded by `g_SpeechTblPairs`). | [I] | 0x0072B0E0 | [client/audio](../client/audio.md#reimplementation-notes) n12 |
+| Q640 | `SoundChannelStart` shifts `lastPlayed[0..1]` on the pre-pick leader row (`0x004E0213`), never on the picked variant row. | [I] | fn:sub_004E01B0_SoundChannelStart@0x004E01B0, 0x004E0213 | [client/audio](../client/audio.md#reimplementation-notes) n4 |
 
 ## Crash and hang paths
 
@@ -819,6 +835,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [anim/README](../anim/README.md#reimplementation-notes) | 2 | 2 | — | — | — | — | — |
 | [anim/timing](../anim/timing.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [chain/README](../chain/README.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
+| [client/audio](../client/audio.md#reimplementation-notes) | 12 | 12 | — | — | — | — | — |
 | [client/compositing](../client/compositing.md#reimplementation-notes) | 10 | 10 | — | — | — | — | — |
 | [client/effects](../client/effects.md#reimplementation-notes) | 9 | 9 | — | — | — | — | — |
 | [client/fonts](../client/fonts.md#reimplementation-notes) | 14 | 14 | — | — | — | — | — |
@@ -880,7 +897,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 598 | 566 | — | — | — | — | — |
+| **Total** | 610 | 578 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states
