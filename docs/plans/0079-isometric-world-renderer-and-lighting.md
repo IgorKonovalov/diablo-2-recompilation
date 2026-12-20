@@ -63,3 +63,18 @@ Given active rooms of DT1 tiles and positioned units, items, missiles and overla
 ## Implementation log
 
 _(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_
+
+### 2026-12-20 — Phase 1: render-facing DT1, Levels and LvlTypes survey (lane/a79p1, archivist)
+
+- **Produced:**
+  - Added non-breaking `render-survey` subcommand to `tools/dt1.py` (existing `survey`, `subtiles`, `render`, `dump`, `ds1keys` and `lvltypes` subcommands unchanged; `tools/gate.py` untouched).
+  - Documented `[C]` render-facing DT1 tile header and block geometry statistics in [`docs/formats/dt1.md`](../formats/dt1.md#render-facing-tile-header-survey-plan-0079-phase-1) (and corrected two earlier prose inaccuracies: orientation 15 roofs also have fixed `width = 160, height = −128`, and both floor `0` and roof `15` tiles use `0x0001`/`0x2005` blocks while `0x1001` occurs only on orientations `1..14` and `16..19`).
+  - Documented `[C]` render, lighting and weather column distributions across all 137 rows of `Levels.txt`/`levels.bin`/`leveldefs.bin` (`0` `.txt`/`.bin` mismatches) in [`docs/tables/Levels.md`](../tables/Levels.md#render-lighting-and-weather-columns-plan-0079-phase-1).
+  - Documented `[C]` DT1 slot totals, per-type counts, gaps, sharing and unreferenced files across all 36 rows of `LvlTypes.txt`/`lvltypes.bin` (`0` mismatches, `0` missing files) in [`docs/tables/LvlTypes.md`](../tables/LvlTypes.md#dt1-slot-and-sharing-survey-plan-0079-phase-1).
+- **Confidence reached:** `[C]` for every stock data count, range, block bound and `.txt`/`.bin` parity check; unanchored client renderer semantics remain `[L]` (or `[I]` where already anchored by `drlg/0001` or `quests/0002`) for Phase 2.
+- **Surprises / handoff notes for Phase 2:**
+  - `DT1` `roof_height` is strictly positive (`80..240`) on all 638 `LvlTypes`-referenced orientation-15 roof tiles; both the 26 zero-height tiles (`expansion/town/buildings.dt1`) and the `−9160` outlier (`expansion/siege/temptile.dt1`) live in unreferenced DT1s.
+  - `DT1` `animated = 1` (80 tiles) lives exclusively in `act4/lava/floor.dt1` as 8 keys × 10 tiles with contiguous `rarity` `0..9`; `animated = 4` (bit 2 of `+0x07` / bit 10 of u16 `+0x06`, 181 tiles) lives exclusively in `expansion/siege/snow.dt1` (135) and `expansion/siege/cliff.dt1` (46) with `rarity` in `{0, 1, 2, 4, 6}` — Phase 2 should check what bit 10 drives.
+  - `DT1` lower-wall orientations `16..19` (144 tiles) are the only orientations whose `0x1001` blocks extend to positive `y` (`−96..864`) below the tile origin.
+  - `Levels` `Red == Green == Blue` in every row: `(0, 0, 0)` on 37 outdoor levels (all `Intensity = 0`, `IsInside = 0`) and `(255, 255, 255)` on 100 levels (all 89 `IsInside = 1` levels plus 11 `IsInside = 0` Act IV / Act V Hell / Pandemonium levels that all carry non-zero `Intensity`). `Rain = 1` includes one `IsInside = 1` level (`121`, `Act 5 - Temple Entrance`).
+  - `LvlTypes` type `21` (`Act 3 - Jungle`) duplicates `act3/docktown/bridge.dt1` at `File 1` and `File 9` (the only intra-type duplicate); 11 `.dt1` files are shared across acts (all between Act IV types `27`/`28` and Act V type `35`).

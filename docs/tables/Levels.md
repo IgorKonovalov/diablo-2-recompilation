@@ -671,6 +671,76 @@ for that difficulty is non-zero. Meanings of the MonStats columns are in
 - `[C]` By data, `SaveMonsters` is 0 only for levels 0 (the null level), 1, 40, 75, 103 and 109 (the five towns) and 50 (the Harem) and 1 for
   every other level (`levels.txt` read by script, tbl:Levels.txt:SaveMonsters).
 
+## Render, lighting and weather columns (plan 0079 Phase 1)
+
+Surveyed across all 137 rows (`Id` `0..136`) of `Levels.txt`, `levels.bin` and `leveldefs.bin` via
+`tools/excel_bin.py`. Every count and range below is `[C]` with **0** `.txt` vs `.bin` mismatches
+across all listed columns; client renderer semantics stay `[L]` for plan 0079 Phase 2 unless already
+anchored.
+
+| Column | `.bin` field | Non-zero / 137 | Observed values | Meaning tag |
+|---|---|---:|---|---|
+| `Pal` | `levels +0x002` u8 | 95 | `0` (42), `1` (36), `2` (28), `3` (10), `4` (21) | `[L]` |
+| `Act` | `levels +0x003` u8 | 97 | `0` (40), `1` (35), `2` (28), `3` (6), `4` (28) | `[L]` |
+| `Layer` | `leveldefs +0x008` u32 | 123 | `0..99` (100 distinct) | `[L]` |
+| `Rain` | `levels +0x005` u8 | 27 | `0` (110), `1` (27) | `[L]` |
+| `Mud` | `levels +0x006` u8 | 9 | `0` (128), `1` (9) | `[L]` |
+| `NoPer` | `levels +0x007` u8 | 5 | `0` (132), `1` (5) | `[L]` |
+| `IsInside` | `levels +0x008` u8 | 89 | `0` (48), `1` (89) | `[L]` |
+| `DrawEdges` | `levels +0x009` u8 | 22 | `0` (115), `1` (22) | `[L]` |
+| `LOSDraw` | `leveldefs +0x098` u32 | 83 | `0` (54), `1` (83) | `[L]` |
+| `FloorFilter` | `levels +0x214` u32 | 131 | `0` (6), `1` (131) | `[L]` |
+| `BlankScreen` | `levels +0x218` u32 | 137 | `1` (137) | `[L]` |
+| `Intensity` | `leveldefs +0x088` u8 | 25 | `0` (112), `8` (3), `30` (8), `40` (3), `80` (2), `120` (6), `128` (2), `140` (1) | `[L]` |
+| `Red` | `leveldefs +0x089` u8 | 100 | `0` (37), `255` (100) | `[L]` |
+| `Green` | `leveldefs +0x08A` u8 | 100 | `0` (37), `255` (100) | `[L]` |
+| `Blue` | `leveldefs +0x08B` u8 | 100 | `0` (37), `255` (100) | `[L]` |
+| `Portal` | `leveldefs +0x08C` u32 | 16 | `0` (121), `1` (16) | `[I]` (no reader at `LevelDefGet` sites, [§ Travel](#travel-plan-0042-phase-0)) |
+| `Vis0..7` | `leveldefs +0x048..+0x064` s32 | 236 cells | `0..132` across 8 slots | `[I]` (DRLG links, [§ Code semantics of the links](#code-semantics-of-the-links-plan-0022-phase-1)); render use `[L]` |
+
+- `[C]` **Ambient lighting (`Intensity`, `Red`, `Green`, `Blue`).** `Red == Green == Blue` in every
+  row: `(0, 0, 0)` on **37** levels (all with `Intensity = 0` and `IsInside = 0`: level 0 plus outdoor
+  levels in Acts I, II, III and V) and `(255, 255, 255)` on **100** levels (all 89 `IsInside = 1`
+  levels plus 11 `IsInside = 0` levels: all 6 Act IV levels `103..108`, Act V Hell `125..127`, and
+  Pandemonium 2–3 `134..135`). `Intensity` is non-zero on **25** levels — every one with
+  `RGB = (255, 255, 255)` — including all 11 of those `IsInside = 0` levels (`103` 140; `104, 107,
+  125..127, 135` 120; `105, 108` 80; `106, 134` 40) and 14 `IsInside = 1` levels (`50, 74` 128; `132`
+  40; `84, 85, 113..116, 118, 119` 30; `47..49` 8). `[L]` How `Intensity`/`Red`/`Green`/`Blue` and
+  `IsInside` select fixed ambient light vs the act light clock ([ActClockTables](ActClockTables.md)) is
+  for plan 0079 Phase 2. (tbl:Levels.txt:Intensity, tbl:Levels.txt:Red, tbl:Levels.txt:Green, tbl:Levels.txt:Blue)
+- `[C]` **Weather (`Rain`, `Mud`).** `Rain = 1` on **27** levels: 10 in Act I (`1..7, 17, 38, 39`),
+  9 in Act III (`75..83`), 8 in Act V (`109..112, 117, 120, 121, 136`), and 0 in Acts II and IV; 26
+  have `IsInside = 0` and 1 has `IsInside = 1` (level `121`, `Act 5 - Temple Entrance`). `Mud = 1` on
+  **9** levels, exactly the Act III outdoor chain `75..83` (all with `Rain = 1` and `IsInside = 0`).
+  `[L]` Client rain/snow/mud loops are for plan 0079 Phase 2. (tbl:Levels.txt:Rain, tbl:Levels.txt:Mud)
+- `[C]` **Camera, perspective and visibility flags (`NoPer`, `IsInside`, `DrawEdges`, `LOSDraw`,
+  `FloorFilter`, `BlankScreen`).**
+  - `NoPer = 1` on **5** levels: `46` (`Act 2 - Valley of the Kings`), `73` (`Act 2 - Duriel's Lair`),
+    `74` (`Act 2 - Arcane`), `120` (`Act 5 - Mountain Top`), `134` (`Act 5 - Pandemonium 2`). `[L]`
+    Disables perspective projection (plan 0079 Phase 2).
+  - `IsInside = 1` on **89** levels (Acts I: 26, II: 28, III: 19, V: 16; `0` on all 6 Act IV levels
+    `103..108`; `DrlgType` 1: 65, `DrlgType` 2: 24, `DrlgType` 3: 0).
+  - `DrawEdges = 1` on **22** levels, all `IsInside = 0`: Act I `2..7, 17, 38`, Act II `40..46`, Act
+    III `79..83`, Act V `134, 136`.
+  - `LOSDraw = 1` on **83** levels: 80 with `IsInside = 1` plus 3 `IsInside = 0` Act I Monastery /
+    Courtyard levels (`26, 27, 32`); the 9 `IsInside = 1` levels with `LOSDraw = 0` are Act V temple
+    levels `121..124` and `128..132`.
+  - `FloorFilter = 1` on **131** levels (`0` on 6 Act V levels `110, 111, 112, 117, 120, 121`);
+    `BlankScreen = 1` on all **137** levels.
+  (tbl:Levels.txt:NoPer, tbl:Levels.txt:IsInside, tbl:Levels.txt:DrawEdges, tbl:Levels.txt:LOSDraw, tbl:Levels.txt:FloorFilter, tbl:Levels.txt:BlankScreen)
+- `[C]` **Palette (`Pal`) vs `Act`.** `Pal` (`0..4`) equals `Act` on **130** of 137 levels. The **7**
+  exceptions are all in Act V (`Act = 4`): `125..127` (`Act 5 - Hell 1..3`) and `135` (`Act 5 -
+  Pandemonium 3`) use `Pal = 3`; `133` (`Pandemonium 1`) and `136` (`Pandemonium Finale`) use
+  `Pal = 0`; `134` (`Pandemonium 2`) uses `Pal = 1`. (tbl:Levels.txt:Pal, tbl:Levels.txt:Act)
+- `[C]` **`Layer` and `Vis0..7` render notes.** `Layer` takes `0..99` (100 distinct values; 123
+  non-zero), with **10** shared groups: the five outdoor act chains (`0`: 14 Act I levels including
+  `0`; `27`: `40..45`; `57`: `75..83`; `77`: `103..106`; `79`: `109..112`), `78` (`107..108`), and the
+  four Uber/Pandemonium pairs (`11`: `19/133`, `25`: `38/136`, `28`: `46/134`, `92`: `125/135`).
+  `Vis0..7` hold **236** non-zero cells (`0` `.txt`/`.bin` mismatches; per-slot non-zero counts `91,
+  67, 24, 21, 18, 7, 7, 1`), with `0..7` active slots per level (`0`: 21, `1`: 42, `2`: 50, `3`: 7,
+  `4`: 14, `5`: 2, `7`: 1; no level uses 6 or 8). `[L]` Whether the renderer reads `Layer`, `Portal`
+  or `Vis0..7` beyond DRLG room/seam links is for plan 0079 Phase 2. (tbl:Levels.txt:Layer, tbl:Levels.txt:Vis0)
+
 ## Record layouts
 
 `levels.bin` (544 B): `+0x000` `Id` u8, `Pal`, `Act`, `Teleport`, `Rain`, `Mud`, `NoPer`, `IsInside`,
