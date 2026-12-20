@@ -94,3 +94,46 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
     mutation=mon_plus_8         mismatches=64 (PASS)
   ```
 - **Conclusion:** Upgrades the I/O maps of `fn:sub_00600E20_DirRemap@0x00600E20`, `fn:sub_00600CB0_DirSnap@0x00600CB0`, `fn:sub_004DB110_CofOrderPtr@0x004DB110`, `fn:ITEMGFX_GetShiftMap@0x00600C20`, `fn:ITEMGFX_PackShiftCode@0x0062A250`, `fn:ITEMGFX_ShiftMapFromCode@0x005038D0`, `fn:sub_00477530_MonPalShiftGet@0x00477530`, and `fn:sub_00477620_MonRandTransformPick@0x00477620` to `[C]` (`run:2026-12-20-cof-palette-emu`, ADR-0015 over declared inputs/memory; caller wiring and live game state remain `[I]` until Plan 0078 Phase 3) in [0002-cof-compositing-and-palettes.md](0002-cof-compositing-and-palettes.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
+
+## run:2026-12-20-clt-effects-emu
+
+- **Question:** (plan 0078 Phase 2c) Do `Game.exe`'s own unmodified client-local unit ID allocator (`0x00466730`), unit hash-table inserter (`0x00463A50`), client skill/missile dispatchers (`0x004C6680`, `0x004D2C70`, `0x004D2D70`), missile light flicker (`0x004CD1C0`), and representative `Clt*` handlers (`0x004F23E0`, `0x004CFC80`, `0x004CF640`) match independent Python models bit-for-bit under Ghidra's p-code emulator ([ADR-0015](../../adrs/0015-emulated-reproduction.md), [ADR-0021](../../adrs/0021-observed-boundaries-in-emulation.md)), with `0` untraced reads/writes and single-branch negative controls?
+- **Setup:**
+  - Pinned `workspace/install/app/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`).
+  - Ghidra headless p-code emulator (`tools/ghidra.sh emuboundary`, `EmuBoundary.java`, `GHIDRA_HEADLESS_MAXMEM=3G`, project copy `workspace/ghidra-r78p2c`). No code is patched or stubbed; downstream boundaries outside each I/O map are declared with `observe`.
+  - Harness & independent models: `tools/clt_effects_emu.py` (`f8062554…0ea`, seed `7823`).
+  - Declared memory spec: `workspace/logs/r78p2c/emu/mem.spec` (`66a6e0b3…94`) loads exact `.rdata`/`.data` dispatch tables and constants (`0x00727BA8..0x00727DB4`, `0x0072A34C`, `0x0072A398..0x0072A504`, `0x0072A504..0x0072A64C`, `0x006CE268..0x006CE2E8`, `0x006DAFC8..0x006DB044`) `const`, synthetic `DataTables` / `Skills` / `Missiles` / unit / path / light / statlist buffers, and zeroed `g_ClientLocalUnitHash` (`0x007A5270`) and `g_ClientServerUnitHash` (`0x007A5E70`).
+  - Kept outputs and hashes: `workspace/logs/r78p2c/manifest.sha256` (`17/17 OK` via `(cd workspace/logs/r78p2c && sha256sum -c manifest.sha256)`), covering `emu/{cases.txt,check.txt,mem.spec,meta.json,trace.out,*.bin}` and the binary-wide RNG reachability dump `rng_callgraph.txt` (`18af154b…2a`).
+- **Procedure:**
+  1. `python3 -I tools/clt_effects_emu.py generate workspace/logs/r78p2c/emu`
+  2. `GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=/home/igor/Work/recompilcation-project/workspace/ghidra-r78p2c tools/ghidra.sh emuboundary workspace/logs/r78p2c/emu/cases.txt workspace/logs/r78p2c/emu/mem.spec > workspace/logs/r78p2c/emu/trace.out`
+  3. `python3 -I tools/clt_effects_emu.py check workspace/logs/r78p2c/emu`
+  4. `(cd workspace/logs/r78p2c && sha256sum -c manifest.sha256)`
+- **Observed** (copied from `workspace/logs/r78p2c/emu/check.txt`, `52fa083f…cd1`):
+  ```text
+  run:2026-12-20-clt-effects-emu  total=104  passed=104  mismatches=0
+  untraced_reads=0  untraced_writes=0
+
+  Per-family results:
+    unit_create_local       10 /  10
+    hash_insert             10 /  10
+    clt_skill_do            13 /  13
+    clt_missile_do           8 /   8
+    clt_missile_hit          7 /   7
+    flicker                 16 /  16
+    skill_st07              10 /  10
+    miss_hit19              17 /  17
+    miss_hit14              13 /  13
+
+  Negative controls (must fail >= 1 case each):
+    unit_create_local: omit -1->0 wrap                      fails= 2  [OK]
+    hash_insert: ignore bit-21 local partition              fails= 6  [OK]
+    clt_skill_do: ItemCltEffect >= 1 instead of > 1         fails= 1  [OK]
+    clt_missile_do: ignore Town bit (+0x05 bit 2)           fails= 1  [OK]
+    clt_missile_hit: ignore bit-21 local remove split       fails= 4  [OK]
+    flicker: mask 0x100 instead of 0x300                    fails= 1  [OK]
+    skill_st07: invert hasState return                      fails= 6  [OK]
+    miss_hit19: exclusive upper bound (sub2 - sub1)         fails= 9  [OK]
+    miss_hit14: 1 LCG step instead of 2                     fails=12  [OK]
+  ```
+- **Conclusion:** Upgrades the I/O maps (up to their declared observed boundaries, or to `ret` for `0x00463A50` and `0x004F23E0`) of `fn:sub_00466730_ClientUnitCreateLocal@0x00466730`, `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50`, `fn:sub_004C6680_CltSkillDo@0x004C6680`, `fn:sub_004D2C70_CltMissileDo@0x004D2C70`, `fn:sub_004D2D70_CltMissileHit@0x004D2D70`, `fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0`, `fn:sub_004F23E0_CltSkillSt07Cloak@0x004F23E0`, `fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80`, and `fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640` to `[C]` (`run:2026-12-20-clt-effects-emu`, ADR-0015 / ADR-0021) in [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md) and [0006-clt-missile-do-and-hit.md](0006-clt-missile-do-and-hit.md). Caller wiring, post-boundary effects, and live runtime behaviour stay `[I]`. Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence above `I`.
