@@ -1,8 +1,8 @@
 ---
 based_on:
   - docs/specs/anim/README.md 2026-11-16
-  - docs/specs/anim/timing.md 2026-11-19
-  - docs/specs/anim/movement.md 2026-11-17
+  - docs/specs/anim/timing.md 2026-12-20
+  - docs/specs/anim/movement.md 2026-12-20
 ---
 
 # Animation and timing

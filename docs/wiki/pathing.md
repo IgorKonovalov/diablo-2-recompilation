@@ -2,7 +2,7 @@
 based_on:
   - docs/specs/path/README.md 2026-11-17
   - docs/specs/path/search.md 2026-11-19
-  - docs/specs/drlg/collision.md 2026-11-17
+  - docs/specs/drlg/collision.md 2026-12-20
 ---
 
 # Pathing
@@ -484,15 +484,7 @@ These are read from the code, and no game ran on them, unless a bullet says othe
   in practice, no room.
 - **A plan does not force the unmark.** The plan's unmark leaves a dead player's or monster's cells alone, and an object it
   unmarks needs `HasCollision` set. A corpse call, a creation and a relocation force the unmark.
-- **The server's 3×3 has no paired clear.** No routine read clears it: an unmark takes only the unit's own mask and pattern, which on a
-  server corpse are still the live ones. So the cells outlast the corpse until the grid is
-  rebuilt. This is the likely source of the 26 034 differing `0x8000` cells of the predicted grid.
-- **A revival.** The client's revive routine acts only at mask `0x8000`, which the corpse of an ordinary server death does not hold. The server's revive-in-place routine sets the mask to `0x100`, which that corpse
-  already holds, refreshes the pattern from the size, and marks it again; two skill routines also refresh. None of these clears the 3×3, so it stays. A monster re-created or relocated
-  dead holds mask `0x8000`, so setting the mask takes that plus off, and a re-created one is left with the 3×3's four corners. Not followed: the mercenary's
-  resurrect, the fetish revive callback, the resurrect packet, skill start 21's revive and three callees of the revive routines. A
-  mode set from dead to alive is not given as a route, since where the mode word is written was not located. No server revival
-  is logged with its grid.
+- **Clearing the server's 3×3 and server revival routes.** The client's revive routine acts only at mask `0x8000`, which the corpse of an ordinary server death does not hold. Across direct calls on the server, exactly two revival routes clear `0x8000` (Reanimate's `SkillReviveDo` and Necromancer Revive's `Do58TargetOp`), switching on the corpse's retained pattern: full `3×3` for pattern 2 or 4 (size 3), only the 5-cell plus (leaving the 4 diagonal corners) for pattern 1, 3 or 5, and nothing for pattern 0. The other server revival routes — `MonReviveInPlace` (Fallen/Fetish Shaman, Greater Mummy, self-resurrect), mercenary resurrection (`MERC_Resurrect`/`MercRevive`) and player resurrection (`Pkt41Resurrect`) — do not clear `0x8000`, so outside those two routes the 3×3 outlasts the corpse until the grid is rebuilt (the likely source of the 26 034 differing `0x8000` cells of the predicted grid). On a re-created or relocated dead monster holding mask `0x8000` at pattern 5, setting mask `0x100` takes that plus off, leaving a re-created monster's four corners. A dead-to-alive `MonSetMode` is not a re-mark route (it tests `UnitIsDead` before its mode-start handler). No server revival is logged with its grid.
 - **`0x8000` is in no immediate move mask scanned:** 0 of 53 immediates that reach a move mask, and none of the monsters' masks. Checked by a second
   reading, it is in no mask the path module builds in a register or reads from a table either: the setter's register calls, the two missile collision
   tables, the monster rule's three returns and creation's stores. 77 register stores to the test mask outside the path module, whose bases are not traced,

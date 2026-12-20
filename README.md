@@ -101,7 +101,7 @@ each row.
 | [`data/calc`](docs/specs/data/calc.md) | the formula bytecode (`*code.bin`) and the columns that index into it | reviewed | 2026-11-10 |
 | [`data/strings`](docs/specs/data/strings.md) | string-table lookup by key and index, as used by name rolls | reviewed | 2026-10-27 |
 | [`rng/seeds`](docs/specs/rng/seeds.md) | game seed → act → level → room → unit seed derivation | reviewed | 2026-11-10 |
-| [`drlg/collision`](docs/specs/drlg/collision.md) | room collision grid, logic regions, the placement tests used by spawning and objects | reviewed | 2026-11-17 |
+| [`drlg/collision`](docs/specs/drlg/collision.md) | room collision grid, logic regions, the placement tests used by spawning and objects | reviewed | 2026-12-20 |
 | [`save/d2s`](docs/specs/save/d2s.md) | save layout, item bitstream, persisted seeds and quest state | reviewed | 2026-11-10 |
 | [`drlg/lifecycle`](docs/specs/drlg/lifecycle.md) | room activation and release, the inactive records, the restore of monsters, objects and ground items, the wanderer tick | reviewed | 2026-12-19 |
 
@@ -128,13 +128,13 @@ each row.
 | [`skills/dispatch`](docs/specs/skills/dispatch.md) | the skill request, start checks, start and do function dispatch, charges, costs, the skill packet, event handlers, summons, monster skill use ([overview](docs/specs/skills/README.md), 2026-12-19) | reviewed | 2026-11-16 |
 | [`skills/missiles`](docs/specs/skills/missiles.md) | missile creation, seed, motion, collision, hit, pierce, sub-missiles, end of life | reviewed | 2026-12-19 |
 | [`skills/catalogue`](docs/specs/skills/catalogue.md) | every numbered skill and missile function a stock row uses: what each tests, writes and creates, and the draws it makes in order, by seed | reviewed | 2026-11-16 |
-| [`anim/timing`](docs/specs/anim/timing.md) | unit modes and frame counts, event frames, attack, cast, hit-recovery and block rates and their breakpoints ([overview](docs/specs/anim/README.md), 2026-11-16) | reviewed | 2026-11-19 |
-| [`anim/movement`](docs/specs/anim/movement.md) | walk and run speed, the slowing states, the per-frame step along a path | reviewed | 2026-11-17 |
+| [`anim/timing`](docs/specs/anim/timing.md) | unit modes and frame counts, event frames, attack, cast, hit-recovery and block rates and their breakpoints ([overview](docs/specs/anim/README.md), 2026-11-16) | reviewed | 2026-12-20 |
+| [`anim/movement`](docs/specs/anim/movement.md) | walk and run speed, the slowing states, the per-frame step along a path | reviewed | 2026-12-20 |
 | [`path/overview`](docs/specs/path/README.md) | the path request: the record, the 17 path types, the dispatch, the draws per type, the grid a planner reads, the aim and the facing step | reviewed | 2026-11-17 |
 | [`path/search`](docs/specs/path/search.md) | every planner as pseudocode: its cell reads, its draws and the most points it can write | reviewed | 2026-11-19 |
 | [`monsters/ai`](docs/specs/monsters/ai/README.md) | the AI event, its clock, the AI table and state, the event kinds and their seeds, and how far each is evidenced | reviewed | 2026-12-19 |
 | [`monsters/ai/machinery`](docs/specs/monsters/ai/machinery.md) | target search, the command, the path request, following, the helpers' draws, and each of the 18 tier AIs as pseudocode | reviewed | 2026-12-19 |
-| [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-12-19 |
+| [`monsters/ai/catalogue`](docs/specs/monsters/ai/catalogue.md) | every other row of the AI table and the 18 state rows: `aip` meanings, decision tree and draws, with logged-path checks on 55 rows, emulated helpers and callbacks, and the remaining blocks noted as code readings | reviewed | 2026-12-20 |
 | [`sim/frame`](docs/specs/sim/frame.md) | the server frame: the tick and its passes, the message drain, the ten walks over the unit events, the queue, the periodic timers, rooms in the frame, the draws per pass and the shared seeds, and what the frame windows test | reviewed | 2026-11-17 |
 | [`net/messages`](docs/specs/net/messages.md) | every in-game client-to-server and server-to-client message: opcode, length, fields, handler or send condition, and the spec owning its effect ([overview](docs/specs/net/README.md), 2026-12-20) | reviewed | 2026-12-20 |
 
