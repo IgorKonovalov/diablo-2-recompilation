@@ -600,5 +600,184 @@ class TestNetMsgCheckLog(unittest.TestCase):
             self.assertEqual(len(rep["errors"]), 2)
 
 
+class TestNetMsgHuffmanAndFraming(unittest.TestCase):
+    def test_canonical_table_build_and_prefix_free_invariants(self) -> None:
+        tbl = netmsg.build_huffman_tables(netmsg.HUFF_BITLENS)
+        self.assertEqual(len(tbl.bit_lens), 256)
+        self.assertEqual(min(tbl.bit_lens), 1)
+        self.assertEqual(max(tbl.bit_lens), 11)
+        self.assertEqual(dict(sorted(Counter(tbl.bit_lens).items())), netmsg.HUFF_EXPECTED_HISTOGRAM)
+        # Exact Kraft sum == 1.0 (2048 / 2048)
+        self.assertEqual(sum(1 << (11 - b) for b in tbl.bit_lens), 2048)
+        self.assertEqual(max(tbl.codes), 0x8B)
+        self.assertEqual(len(tbl.dec_ptrs), 256)
+        self.assertEqual(len(tbl.dec_pool), 342)
+        # Key canonical codewords verified in run:2026-12-20-net-huffman-emu
+        self.assertEqual((tbl.bit_lens[0x2F], tbl.codes[0x2F]), (11, 0x00))
+        self.assertEqual((tbl.bit_lens[0xF8], tbl.codes[0xF8]), (10, 0x8B))
+        self.assertEqual((tbl.bit_lens[0x09], tbl.codes[0x09]), (8, 0x30))
+        self.assertEqual((tbl.bit_lens[0x02], tbl.codes[0x02]), (6, 0x17))
+        self.assertEqual((tbl.bit_lens[0xFF], tbl.codes[0xFF]), (6, 0x1B))
+        self.assertEqual((tbl.bit_lens[0x01], tbl.codes[0x01]), (4, 0x07))
+        self.assertEqual((tbl.bit_lens[0x00], tbl.codes[0x00]), (1, 0x01))
+        # Verify prefix-free uniqueness across all 256 MSB-first bit strings
+        bit_strings = [f"{tbl.codes[s]:0{tbl.bit_lens[s]}b}" for s in range(256)]
+        self.assertEqual(len(set(bit_strings)), 256)
+        sorted_bs = sorted(bit_strings)
+        for a, b in zip(sorted_bs, sorted_bs[1:]):
+            self.assertFalse(b.startswith(a), f"prefix collision: {a} vs {b}")
+        # Validation errors
+        with self.assertRaises(ValueError):
+            netmsg.build_huffman_tables([8] * 255)
+        with self.assertRaises(ValueError):
+            netmsg.build_huffman_tables([0] + [8] * 255)
+        with self.assertRaises(ValueError):
+            netmsg.build_huffman_tables([16] + [8] * 255)
+
+    def test_huffman_roundtrip_all_256_bytes_and_edge_lengths(self) -> None:
+        # Every single byte 0x00..0xFF
+        for sym in range(256):
+            raw = bytes([sym])
+            comp = netmsg.huffman_compress(raw)
+            self.assertIsNotNone(comp)
+            assert comp is not None
+            self.assertEqual(netmsg.huffman_decompress(comp), raw)
+
+        # Length 0, 1, all 8 bit-alignment residues, all 256 asc/desc, and lengths 238/239/240/516/520
+        vectors = [
+            b"",
+            b"\x00",
+            b"\x02",
+            b"\x2f",
+            b"\xff",
+            *(b"\x00" * k for k in range(1, 9)),
+            bytes(range(256)),
+            bytes(range(255, -1, -1)),
+            bytes([0x09] * 238),
+            bytes([0x09] * 239),
+            bytes([0x09] * 240),
+            bytes([0x2F] * 516),
+            bytes([(i * 37 + 13) & 0xFF for i in range(516)]),
+            bytes([(i * 53 + 7) & 0xFF for i in range(520)]),
+        ]
+        for payload in vectors:
+            comp = netmsg.huffman_compress(payload, out_cap=2048)
+            self.assertIsNotNone(comp)
+            assert comp is not None
+            dec = netmsg.huffman_decompress(comp, out_cap=2048)
+            self.assertEqual(dec, payload)
+
+    def test_trailing_zero_padding_and_corrupt_trailing_one_bit(self) -> None:
+        # S2C 0x02 encodes to 6-bit 010111 + 00 pad = 0x5C
+        self.assertEqual(netmsg.huffman_compress(b"\x02"), b"\x5c")
+        self.assertEqual(netmsg.huffman_decompress(b"\x5c"), b"\x02")
+        # Setting trailing pad bit 1 -> 0x5E decodes extra 0x00 (1-bit codeword 1_2), matching emu case
+        self.assertEqual(netmsg.huffman_decompress(b"\x5e"), b"\x02\x00")
+        # Single 11-bit all-zero symbol 0x2F -> two zero bytes (11 bits + 5 zero pad bits)
+        self.assertEqual(netmsg.huffman_compress(b"\x2f"), b"\x00\x00")
+        self.assertEqual(netmsg.huffman_decompress(b"\x00\x00"), b"\x2f")
+        # Trailing 1..7 zero bits alone never emit a symbol (0x2F is 11 > 7 bits)
+        self.assertEqual(netmsg.huffman_decompress(b""), b"")
+        self.assertEqual(netmsg.huffman_decompress(b"\x00"), b"")
+
+    def test_overflow_guards(self) -> None:
+        self.assertIsNone(netmsg.huffman_compress(b"\x00", out_cap=0))
+        self.assertIsNone(netmsg.huffman_compress(b"\x00", out_cap=-1))
+        self.assertIsNone(netmsg.huffman_compress(b"\x2f\x2f", out_cap=1))  # mid-byte overflow
+        self.assertIsNone(netmsg.huffman_compress(b"\x2f", out_cap=1))  # tail-byte overflow
+        self.assertEqual(netmsg.huffman_compress(b"", out_cap=0), b"")
+
+        self.assertIsNone(netmsg.huffman_decompress(b"\x80", out_cap=0))
+        self.assertIsNone(netmsg.huffman_decompress(b"\x80", out_cap=-1))
+        self.assertIsNone(netmsg.huffman_decompress(b"\xe0", out_cap=2))  # 3x 0x00 into cap 2
+        self.assertEqual(netmsg.huffman_decompress(b"\xe0", out_cap=3), b"\x00\x00\x00")
+
+    def test_s2c_tcp_framing_0xf0_threshold_and_raw_bypasses(self) -> None:
+        # Raw bypasses: AF 01 (flags=0, b0=0xAF) and flags=2
+        self.assertEqual(netmsg.frame_s2c_tcp(b"\xaf\x01", flags=0), b"\xaf\x01")
+        self.assertEqual(netmsg.frame_s2c_tcp(b"\xfb\x00\x01", flags=2), b"\xfb\x00\x01")
+        # S2C 0x02 -> wire 02 5C
+        self.assertEqual(netmsg.frame_s2c_tcp(b"\x02", flags=1), b"\x02\x5c")
+
+        # 0xF0 threshold using 8-bit symbol 0x09 (1 compressed byte per input byte)
+        f_238 = netmsg.frame_s2c_tcp(b"\x09" * 238, flags=1)
+        self.assertEqual(len(f_238), 239)
+        self.assertEqual(f_238[0], 0xEF)
+
+        f_239 = netmsg.frame_s2c_tcp(b"\x09" * 239, flags=1)
+        self.assertEqual(len(f_239), 241)
+        self.assertEqual(f_239[:2], bytes([0xF0, 0xF1]))
+
+        f_240 = netmsg.frame_s2c_tcp(b"\x09" * 240, flags=1)
+        self.assertEqual(len(f_240), 242)
+        self.assertEqual(f_240[:2], bytes([0xF0, 0xF2]))
+
+        # Worst-case 516 B payload (all 11-bit 0x2F) -> 710 comp + 2 hdr = 712 (0x2C8 -> F2 C8)
+        f_516 = netmsg.frame_s2c_tcp(b"\x2f" * 516, flags=1)
+        self.assertEqual(len(f_516), 712)
+        self.assertEqual(f_516[:2], bytes([0xF2, 0xC8]))
+
+        # Bounds enforcement
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.frame_s2c_tcp(b"", flags=1)
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.frame_s2c_tcp(b"\x00" * 517, flags=1)
+
+    def test_unframe_concatenated_streams_partial_tails_and_pre_af(self) -> None:
+        p1 = b"\x09" * 238  # 1-byte header max (239 B wire)
+        p2 = b"\x09" * 239  # 2-byte header min (241 B wire)
+        p3 = b"\x02\x00\x01\xff"
+        p4 = b"\x2f" * 40
+        f0 = netmsg.frame_s2c_tcp(b"\xaf\x01", flags=0)
+        f1 = netmsg.frame_s2c_tcp(p1, flags=1)
+        f2 = netmsg.frame_s2c_tcp(p2, flags=1)
+        f3 = netmsg.frame_s2c_tcp(p3, flags=1)
+        f4 = netmsg.frame_s2c_tcp(p4, flags=1)
+
+        # Single-call unframe starting at raw AF 01 + 3 complete frames + 10-byte partial tail
+        stream = f0 + f1 + f2 + f3 + f4[:10]
+        frames, rem = netmsg.unframe_s2c_tcp(stream, compressed=False)
+        self.assertEqual(frames, [b"\xaf\x01", p1, p2, p3])
+        self.assertEqual(rem, f4[:10])
+
+        # Finish partial frame with remaining bytes
+        frames2, rem2 = netmsg.unframe_s2c_tcp(rem + f4[10:], compressed=True)
+        self.assertEqual(frames2, [p4])
+        self.assertEqual(rem2, b"")
+
+        # Incremental 1-byte trickle across raw AF 01 and all 4 frames
+        unframer = netmsg.S2CStreamUnframer(compressed=False)
+        got: list[bytes] = []
+        full_wire = f0 + f1 + f2 + f3 + f4
+        for i in range(len(full_wire)):
+            got.extend(unframer.feed(full_wire[i : i + 1]))
+        self.assertTrue(unframer.compressed)
+        self.assertEqual(unframer.pending, b"")
+        self.assertEqual(got, [b"\xaf\x01", p1, p2, p3, p4])
+
+        # Malformed headers rejected
+        for bad in (b"\x00\x00", b"\x01\x00", b"\xf0\xf0\x00"):
+            with self.assertRaises(netmsg.PacketError):
+                netmsg.unframe_s2c_tcp(bad, compressed=True)
+        with self.assertRaises(netmsg.PacketError):
+            netmsg.unframe_s2c_tcp(b"\x02\x5c", compressed=False)
+
+    def test_huffman_doc_grid_matches_constant_without_game_exe(self) -> None:
+        doc_path = ROOT / "docs" / "tables" / "NetHuffmanTable.md"
+        missing, mismatches = netmsg._check_huffman_doc(doc_path, netmsg.HUFF_BITLENS)
+        self.assertEqual((missing, mismatches), (0, 0))
+
+    def test_huffman_survey_matches_game_exe(self) -> None:
+        exe_path = ROOT / "workspace" / "install" / "app" / "game.exe"
+        if not exe_path.is_file():
+            self.skipTest("workspace/install/app/game.exe not present")
+        info, errs = netmsg.huffman_survey(exe_path)
+        self.assertEqual(errs, [])
+        self.assertEqual(info["survey"]["errors"], 0)
+        self.assertEqual(info["survey"]["mask_rule_mismatches"], 0)
+        self.assertEqual(info["survey"]["doc_missing"], 0)
+        self.assertEqual(info["survey"]["doc_mismatches"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

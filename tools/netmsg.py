@@ -20,6 +20,11 @@ Usage:
   python3 -I tools/netmsg.py decode-c2s <hex-bytes>
   python3 -I tools/netmsg.py decode-s2c <hex-bytes>
   python3 -I tools/netmsg.py check-log <log> [<log> ...] [--symbols <re/symbols.csv>] [--out <file>]
+  python3 -I tools/netmsg.py huffman-survey [<game.exe>]
+  python3 -I tools/netmsg.py huffman-compress <hex-bytes>
+  python3 -I tools/netmsg.py huffman-decompress <hex-bytes>
+  python3 -I tools/netmsg.py frame-s2c <hex-bytes> [--flags 0|1|2]
+  python3 -I tools/netmsg.py unframe-s2c <hex-bytes> [--pre-af]
 """
 
 from __future__ import annotations
@@ -28,10 +33,13 @@ import argparse
 from bisect import bisect_right
 import csv
 from dataclasses import dataclass
+import hashlib
 from pathlib import Path
+import re
 import struct
 import sys
 from typing import Any, Sequence
+import zlib
 
 
 SRV_PACKET_TABLE_VA = 0x006E0D18
@@ -3970,6 +3978,488 @@ def format_check_log_report(rep: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ---------------------------------------------------------------------------
+# Plan 0076 Phase 1: LAN TCP/IP S2C wire framing & static Huffman stream codec
+# ---------------------------------------------------------------------------
+
+PINNED_GAME_EXE_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
+HUFF_BITLENS_VA = 0x007076C0
+HUFF_BITMASKS_VA = 0x007077C0
+HUFF_BITLENS_SHA256 = "409b652c5d606aff43b0930e26159fd141b6056398aadac2586b93b4e57ea369"
+HUFF_BITMASKS_SHA256 = "27c36b8c06c0271a973e583417426e79ba840e2d887711b48754eecca5504698"
+
+S2C_FRAME_SWITCH_THRESHOLD = 0xF0
+S2C_NETSEND_MAX_PAYLOAD = 0x204  # 516 B cap asserted by sub_0052B330_NetSendToClient
+S2C_COMP_BUF_CAP = 0x408  # 1032 B stack buffer in sub_0052B330_NetSendToClient
+S2C_STREAM_BUF_CAP = 0x7B8  # 1976 B data buffer in g_CltStreamBuf@0x00882B34
+
+# Static 256-symbol bit-length table from data:g_NetHuffBitLens@0x007076C0 (ADR-0031, net/0004).
+HUFF_BITLENS: tuple[int, ...] = (
+    # 0x00..0x0F
+    1, 4, 6, 7, 7, 6, 7, 7, 7, 8, 7, 8, 8, 7, 9, 8,
+    # 0x10..0x1F
+    8, 8, 7, 6, 6, 7, 8, 8, 8, 9, 9, 10, 10, 8, 7, 8,
+    # 0x20..0x2F
+    8, 10, 10, 10, 10, 9, 10, 10, 9, 10, 10, 10, 10, 10, 10, 11,
+    # 0x30..0x3F
+    9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9, 10, 10, 10, 10,
+    # 0x40..0x4F
+    9, 10, 10, 9, 10, 9, 10, 10, 10, 10, 10, 10, 9, 9, 10, 11,
+    # 0x50..0x5F
+    9, 8, 9, 10, 11, 9, 9, 10, 9, 10, 10, 10, 11, 10, 10, 10,
+    # 0x60..0x6F
+    10, 10, 9, 9, 9, 10, 10, 7, 7, 7, 10, 9, 8, 7, 10, 10,
+    # 0x70..0x7F
+    10, 11, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 10, 10, 10, 10,
+    # 0x80..0x8F
+    7, 10, 10, 10, 11, 11, 11, 11, 11, 10, 10, 11, 11, 11, 11, 10,
+    # 0x90..0x9F
+    9, 11, 11, 10, 11, 9, 9, 9, 10, 11, 11, 11, 11, 11, 11, 11,
+    # 0xA0..0xAF
+    10, 11, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    # 0xB0..0xBF
+    10, 11, 11, 11, 11, 11, 11, 11, 10, 11, 11, 11, 11, 11, 11, 11,
+    # 0xC0..0xCF
+    10, 11, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 10, 11,
+    # 0xD0..0xDF
+    11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+    # 0xE0..0xEF
+    10, 11, 10, 11, 11, 11, 11, 11, 10, 11, 11, 11, 11, 11, 11, 11,
+    # 0xF0..0xFF
+    10, 11, 11, 11, 11, 11, 11, 11, 10, 11, 11, 11, 11, 11, 11, 6,
+)
+
+HUFF_EXPECTED_HISTOGRAM: dict[int, int] = {
+    1: 1,
+    4: 1,
+    6: 5,
+    7: 15,
+    8: 14,
+    9: 26,
+    10: 86,
+    11: 108,
+}
+
+
+@dataclass(frozen=True)
+class HuffTables:
+    """Canonical descending-length Huffman encode/decode tables (sub_0040ADB0_HuffmanBuildTables)."""
+
+    bit_lens: tuple[int, ...]
+    codes: tuple[int, ...]
+    dec_ptrs: tuple[int, ...]  # byte offsets into dec_pool
+    dec_pool: bytes
+
+
+def build_huffman_tables(bit_lens: Sequence[int] = HUFF_BITLENS) -> HuffTables:
+    """Exact reproduction of `sub_0040ADB0_HuffmanBuildTables@0x0040ADB0`."""
+    lens = tuple(int(b) for b in bit_lens)
+    if len(lens) != 256:
+        raise ValueError(f"expected 256 Huffman bit lengths, got {len(lens)}")
+    if any(b <= 0 or b >= 16 for b in lens):
+        raise ValueError("Huffman bit lengths must lie in 1..15")
+
+    counts = [0] * 16
+    for b in lens:
+        counts[b] += 1
+    starts = [0] * 16
+    acc = 0
+    for length in range(15, 0, -1):
+        starts[length] = acc
+        acc += counts[length]
+
+    sorted_sym = [0] * 256
+    for sym in range(256):
+        L = lens[sym]
+        sorted_sym[starts[L]] = sym
+        starts[L] += 1
+    sorted_len = [lens[s] for s in sorted_sym]
+
+    codes = [0] * 256
+    codes[sorted_sym[0]] = 0
+    for i in range(255):
+        codes[sorted_sym[i + 1]] = (codes[sorted_sym[i]] + 1) >> (sorted_len[i] - sorted_len[i + 1])
+
+    dec_ptrs = [0] * 256
+    pool = bytearray()
+    for idx in range(255, -1, -1):
+        L = sorted_len[idx]
+        sym = sorted_sym[idx]
+        code = codes[sym]
+        if L <= 8:
+            shift = 8 - L
+            base_prefix = code << shift
+            n_slots = 1 << shift
+            off = len(pool)
+            pool.append(0)
+            pool.append(sym)
+            for k in range(n_slots):
+                dec_ptrs[base_prefix + k] = off
+        else:
+            extra = L - 8
+            prefix = code >> extra
+            n_entries = 1 << extra
+            if (code & (n_entries - 1)) == 0:
+                off = len(pool)
+                dec_ptrs[prefix] = off
+                pool.append(extra)
+                d = 0
+                src_idx = idx
+                while d < n_entries:
+                    s_len = sorted_len[src_idx]
+                    s_sym = sorted_sym[src_idx]
+                    rep = 1 << (L - s_len)
+                    pool.extend([s_sym] * rep)
+                    d += rep
+                    src_idx += 1
+
+    return HuffTables(
+        bit_lens=lens,
+        codes=tuple(codes),
+        dec_ptrs=tuple(dec_ptrs),
+        dec_pool=bytes(pool),
+    )
+
+
+DEFAULT_HUFF_TABLES: HuffTables = build_huffman_tables(HUFF_BITLENS)
+
+
+def huffman_compress(
+    data: bytes | bytearray | memoryview,
+    out_cap: int = S2C_COMP_BUF_CAP,
+    tbl: HuffTables | None = None,
+) -> bytes | None:
+    """Exact reproduction of `sub_0040B1B0_HuffmanCompress@0x0040B1B0`.
+
+    Packs codewords MSB-first, zero-pads the final partial byte's low bits, returns `b""`
+    for empty input (`in_len == 0`), and returns `None` on output capacity exhaustion
+    (matching C's `out_cap-- == 0` -> return `0`).
+    """
+    t = DEFAULT_HUFF_TABLES if tbl is None else tbl
+    raw = memoryview(data)
+    out = bytearray()
+    free_bits = 8
+    cur = 0
+    rem_cap = out_cap
+    for b in raw:
+        rem = t.bit_lens[b]
+        code = t.codes[b]
+        while rem >= free_bits:
+            rem -= free_bits
+            if rem_cap <= 0:
+                return None
+            rem_cap -= 1
+            out.append((cur | (code >> rem)) & 0xFF)
+            free_bits = 8
+            cur = 0
+        if rem > 0:
+            free_bits -= rem
+            cur |= (code << free_bits) & 0xFF
+    if free_bits < 8:
+        if rem_cap <= 0:
+            return None
+        out.append(cur & 0xFF)
+    return bytes(out)
+
+
+def huffman_decompress(
+    comp: bytes | bytearray | memoryview,
+    out_cap: int = S2C_STREAM_BUF_CAP,
+    tbl: HuffTables | None = None,
+) -> bytes | None:
+    """Exact reproduction of `sub_0040B260_HuffmanDecompress@0x0040B260`.
+
+    Maintains a 32-bit MSB-aligned bit accumulator (`free_bits` starting at 32), halts
+    cleanly without emitting when `free_bits > 32` (zero-padded EOF at `in_len`), and
+    returns `None` on output capacity exhaustion (matching C's `out_cap-- == 0` -> return `0`).
+    """
+    t = DEFAULT_HUFF_TABLES if tbl is None else tbl
+    raw = memoryview(comp)
+    out = bytearray()
+    acc = 0
+    free_bits = 32
+    pos = 0
+    n = len(raw)
+    rem_cap = out_cap
+    while True:
+        while free_bits >= 8 and pos < n:
+            free_bits -= 8
+            acc = (acc | (raw[pos] << free_bits)) & 0xFFFFFFFF
+            pos += 1
+        top = (acc >> 24) & 0xFF
+        off = t.dec_ptrs[top]
+        extra = t.dec_pool[off]
+        mask = (1 << extra) - 1
+        sub = (acc >> (24 - extra)) & mask
+        sym = t.dec_pool[off + 1 + sub]
+        blen = t.bit_lens[sym]
+        free_bits += blen
+        if free_bits > 32:
+            return bytes(out)
+        if rem_cap <= 0:
+            return None
+        rem_cap -= 1
+        out.append(sym)
+        acc = (acc << blen) & 0xFFFFFFFF
+
+
+def frame_s2c_tcp(
+    payload: bytes | bytearray | memoryview,
+    *,
+    flags: int = 1,
+    tbl: HuffTables | None = None,
+) -> bytes:
+    """Exact reproduction of `sub_0052B330_NetSendToClient@0x0052B330` TCP wire framing.
+
+    - Enforces `len(payload) <= 0x204` (`516` B).
+    - Raw bypass (uncompressed, no length header) for `(flags == 0 and payload[:1] == b"\\xaf")`
+      (e.g. initial `AF 01`) or `flags == 2`.
+    - Otherwise compresses via `huffman_compress` (`out_cap = 0x408`) and prepends the
+      inclusive total-length header (`0xF0` switch threshold):
+      - 1 byte `comp_len + 1` when `comp_len <= 238` (total `2..239`);
+      - 2 big-endian bytes `((total >> 8) | 0xF0), total & 0xFF` where `total = comp_len + 2`
+        when `comp_len >= 239` (total `241..1034`; `240` is never emitted).
+    """
+    raw = bytes(payload)
+    if len(raw) > S2C_NETSEND_MAX_PAYLOAD:
+        raise PacketError(f"S2C payload length {len(raw)} exceeds 0x{S2C_NETSEND_MAX_PAYLOAD:X}")
+    if (flags == 0 and len(raw) > 0 and raw[0] == 0xAF) or flags == 2:
+        return raw
+    if len(raw) == 0:
+        raise PacketError("cannot Huffman-frame empty S2C payload (NetSendToClient asserts comp_len != 0)")
+    comp = huffman_compress(raw, S2C_COMP_BUF_CAP, tbl)
+    if comp is None or len(comp) == 0:
+        raise PacketError("HuffmanCompress failed or overflowed 0x408 buffer")
+    total = len(comp) + 1
+    if total < S2C_FRAME_SWITCH_THRESHOLD:
+        return bytes([total]) + comp
+    total += 1
+    b0 = ((total >> 8) & 0xFF) | S2C_FRAME_SWITCH_THRESHOLD
+    b1 = total & 0xFF
+    return bytes([b0, b1]) + comp
+
+
+def unframe_s2c_tcp(
+    raw: bytes | bytearray | memoryview,
+    *,
+    compressed: bool = True,
+    tbl: HuffTables | None = None,
+) -> tuple[list[bytes], bytes]:
+    """Decode zero or more concatenated S2C TCP frames (`sub_0052AB00_CltRecvThread@0x0052AC20`).
+
+    When `compressed=False` (start of a TCP connection before `AF 01`), parses the leading
+    raw 2-byte `0xAF <flag>` handshake packet first: if `flag != 0`, switches to compressed
+    framing for all subsequent bytes in `raw` (returning `b"\\xaf\\x01"` as the first frame).
+
+    Returns `(frames, remainder)` where `remainder` holds any trailing partial frame bytes
+    that await further TCP `recv()` reads.
+    """
+    buf = bytes(raw)
+    pos = 0
+    n = len(buf)
+    frames: list[bytes] = []
+    comp_on = compressed
+
+    if not comp_on:
+        if n == 0:
+            return (frames, b"")
+        if buf[0] != 0xAF:
+            raise PacketError(f"expected raw 0xAF handshake before compression, got 0x{buf[0]:02X}")
+        if n < 2:
+            return (frames, buf)
+        flag = buf[1]
+        if flag == 0x81:
+            if n < 130:
+                return (frames, buf)
+            frames.append(buf[:130])
+            pos = 130
+            comp_on = True
+        else:
+            frames.append(buf[:2])
+            pos = 2
+            comp_on = flag != 0
+        if not comp_on:
+            return (frames, buf[pos:])
+
+    while n - pos >= 2:
+        pending = n - pos
+        b0 = buf[pos]
+        if b0 < S2C_FRAME_SWITCH_THRESHOLD:
+            frame_len = b0
+            hdr_len = 1
+            if frame_len < 2:
+                raise PacketError(f"malformed 1-byte S2C frame length {frame_len} at offset {pos}")
+        else:
+            frame_len = ((b0 & 0x0F) << 8) + buf[pos + 1]
+            hdr_len = 2
+            if frame_len <= S2C_FRAME_SWITCH_THRESHOLD:
+                raise PacketError(
+                    f"malformed 2-byte S2C frame length {frame_len} (<= 0xF0) at offset {pos}"
+                )
+        if pending < frame_len:
+            break
+        comp = buf[pos + hdr_len : pos + frame_len]
+        dec = huffman_decompress(comp, S2C_STREAM_BUF_CAP, tbl)
+        if dec is None:
+            raise PacketError(f"HuffmanDecompress overflowed 0x{S2C_STREAM_BUF_CAP:X} at offset {pos}")
+        frames.append(dec)
+        pos += frame_len
+
+    return (frames, buf[pos:])
+
+
+class S2CStreamUnframer:
+    """Stateful S2C TCP stream unframer tracking pre-`0xAF` raw mode and partial tails."""
+
+    def __init__(self, *, compressed: bool = False, tbl: HuffTables | None = None) -> None:
+        self.compressed = compressed
+        self.tbl = DEFAULT_HUFF_TABLES if tbl is None else tbl
+        self.pending = b""
+
+    def feed(self, chunk: bytes | bytearray | memoryview) -> list[bytes]:
+        data = self.pending + bytes(chunk)
+        was_compressed = self.compressed
+        frames, rem = unframe_s2c_tcp(data, compressed=self.compressed, tbl=self.tbl)
+        if not was_compressed and frames and frames[0][0] == 0xAF and frames[0][1] != 0:
+            self.compressed = True
+        self.pending = rem
+        return frames
+
+
+def _check_huffman_doc(doc_path: Path, image_lens: Sequence[int]) -> tuple[int, int]:
+    """Compare the 16x16 bit-length grid in `docs/tables/NetHuffmanTable.md` against `image_lens`."""
+    if not doc_path.is_file():
+        return (256, 0)
+    text = doc_path.read_text(encoding="utf-8")
+    found: dict[int, int] = {}
+    row_re = re.compile(r"^\|\s*`0x([0-9A-Fa-f])_`\s*\|(.+)\|$", re.M)
+    for m in row_re.finditer(text):
+        hi = int(m.group(1), 16)
+        cells = [c.strip() for c in m.group(2).split("|")]
+        if len(cells) != 16:
+            continue
+        for lo, cell in enumerate(cells):
+            if cell.isdigit():
+                found[(hi << 4) | lo] = int(cell)
+    missing = 0
+    mismatches = 0
+    for sym, exp in enumerate(image_lens):
+        got = found.get(sym)
+        if got is None:
+            missing += 1
+        elif got != exp:
+            mismatches += 1
+    return (missing, mismatches)
+
+
+def huffman_survey(
+    exe_path: str | Path = "workspace/install/app/game.exe",
+    doc_path: str | Path | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Verify `g_NetHuffBitLens@0x007076C0`, `g_NetHuffBitMasks@0x007077C0`, canonical table and doc."""
+    exe_p = Path(exe_path)
+    exe_bytes = exe_p.read_bytes()
+    exe_sha = hashlib.sha256(exe_bytes).hexdigest()
+    errors: list[str] = []
+    if exe_sha != PINNED_GAME_EXE_SHA256:
+        errors.append(f"not the pinned Game.exe: sha256={exe_sha}")
+
+    va_to_off = _pe_va_mapper(exe_bytes)
+    lens_off = va_to_off(HUFF_BITLENS_VA)
+    masks_off = va_to_off(HUFF_BITMASKS_VA)
+    lens_bytes = exe_bytes[lens_off : lens_off + 256]
+    masks_bytes = exe_bytes[masks_off : masks_off + 64]
+
+    lens = list(lens_bytes)
+    masks = list(struct.unpack("<16I", masks_bytes))
+    lens_sha = hashlib.sha256(lens_bytes).hexdigest()
+    masks_sha = hashlib.sha256(masks_bytes).hexdigest()
+
+    if lens_sha != HUFF_BITLENS_SHA256:
+        errors.append(f"g_NetHuffBitLens sha256 mismatch: {lens_sha}")
+    if masks_sha != HUFF_BITMASKS_SHA256:
+        errors.append(f"g_NetHuffBitMasks sha256 mismatch: {masks_sha}")
+    if tuple(lens) != HUFF_BITLENS:
+        errors.append("g_NetHuffBitLens differs from HUFF_BITLENS constant")
+
+    mask_rule_mismatches = sum(1 for k, v in enumerate(masks) if v != ((1 << k) - 1))
+    if mask_rule_mismatches:
+        errors.append(f"g_NetHuffBitMasks rule mismatches: {mask_rule_mismatches}")
+
+    min_len = min(lens)
+    max_len = max(lens)
+    kraft_den = 1 << max_len
+    kraft_num = sum(1 << (max_len - b) for b in lens)
+    if kraft_num != kraft_den:
+        errors.append(f"Kraft sum != 1.0: {kraft_num}/{kraft_den}")
+
+    hist: dict[int, int] = {}
+    for b in lens:
+        hist[b] = hist.get(b, 0) + 1
+    hist = dict(sorted(hist.items()))
+    if hist != HUFF_EXPECTED_HISTOGRAM:
+        errors.append(f"bit-length histogram mismatch: {hist}")
+
+    tbl = build_huffman_tables(lens)
+    max_code = max(tbl.codes)
+    roundtrip_mismatches = 0
+    for sym in range(256):
+        b = bytes([sym])
+        c = huffman_compress(b, S2C_COMP_BUF_CAP, tbl)
+        d = None if c is None else huffman_decompress(c, S2C_STREAM_BUF_CAP, tbl)
+        if d != b:
+            roundtrip_mismatches += 1
+    if roundtrip_mismatches:
+        errors.append(f"single-symbol roundtrip mismatches: {roundtrip_mismatches}")
+
+    doc_p = Path(__file__).resolve().parent.parent / "docs" / "tables" / "NetHuffmanTable.md" if doc_path is None else Path(doc_path)
+    doc_missing, doc_mismatches = _check_huffman_doc(doc_p, lens)
+    if doc_missing or doc_mismatches:
+        errors.append(f"NetHuffmanTable.md check failed: missing={doc_missing} mismatches={doc_mismatches}")
+
+    info: dict[str, Any] = {
+        "exe_sha256": exe_sha,
+        "lens_off": lens_off,
+        "masks_off": masks_off,
+        "lens_sha256": lens_sha,
+        "masks_sha256": masks_sha,
+        "hist": hist,
+        "survey": {
+            "symbols": len(lens),
+            "masks": len(masks),
+            "min_len": min_len,
+            "max_len": max_len,
+            "kraft_num": kraft_num,
+            "kraft_den": kraft_den,
+            "max_code": max_code,
+            "dec_pool_bytes": len(tbl.dec_pool),
+            "lens_crc": zlib.crc32(lens_bytes) & 0xFFFFFFFF,
+            "masks_crc": zlib.crc32(masks_bytes) & 0xFFFFFFFF,
+            "codes_crc": zlib.crc32(bytes(tbl.codes)) & 0xFFFFFFFF,
+            "dec_pool_crc": zlib.crc32(tbl.dec_pool) & 0xFFFFFFFF,
+            "mask_rule_mismatches": mask_rule_mismatches,
+            "doc_missing": doc_missing,
+            "doc_mismatches": doc_mismatches,
+            "roundtrip_mismatches": roundtrip_mismatches,
+            "errors": len(errors),
+        },
+    }
+    return (info, errors)
+
+
+def format_huffman_survey(info: dict[str, Any]) -> str:
+    """Format human-readable details followed by the gate-parseable `SURVEY net_huffman` line."""
+    sv = info["survey"]
+    hist_s = " ".join(f"{k}:{v}" for k, v in info["hist"].items())
+    lines = [
+        f"g_NetHuffBitLens  va=0x{HUFF_BITLENS_VA:08X} off=0x{info['lens_off']:08X} sha256={info['lens_sha256']}",
+        f"g_NetHuffBitMasks va=0x{HUFF_BITMASKS_VA:08X} off=0x{info['masks_off']:08X} sha256={info['masks_sha256']}",
+        f"histogram {hist_s}",
+        "SURVEY net_huffman " + " ".join(f"{k}={v}" for k, v in sv.items()),
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Diablo II 1.14d in-game message schemas & decoder")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -3994,6 +4484,23 @@ def _main(argv: list[str]) -> int:
     p_cl.add_argument("logs", nargs="+", help="Captured gdb log path(s)")
     p_cl.add_argument("--symbols", default="re/symbols.csv", help="Path to re/symbols.csv")
     p_cl.add_argument("--out", default=None, help="Optional file path to also write report to")
+
+    p_hs = sub.add_parser("huffman-survey", help="Verify static Huffman tables against Game.exe and NetHuffmanTable.md")
+    p_hs.add_argument("exe", nargs="?", default="workspace/install/app/game.exe")
+
+    p_hc = sub.add_parser("huffman-compress", help="Compress hex bytes with 1.14d static Huffman codec")
+    p_hc.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+
+    p_hd = sub.add_parser("huffman-decompress", help="Decompress hex bytes with 1.14d static Huffman codec")
+    p_hd.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+
+    p_fs = sub.add_parser("frame-s2c", help="Frame and compress an S2C payload for TCP port 4000")
+    p_fs.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+    p_fs.add_argument("--flags", type=int, default=1, help="NetSendToClient flags (0, 1, or 2)")
+
+    p_us = sub.add_parser("unframe-s2c", help="Unframe and decompress concatenated S2C TCP wire bytes")
+    p_us.add_argument("hex_bytes", help="Hex bytes (spaces allowed)")
+    p_us.add_argument("--pre-af", action="store_true", help="Start in raw pre-0xAF handshake mode")
 
     args = parser.parse_args(argv)
     if args.cmd == "summary":
@@ -4066,6 +4573,46 @@ def _main(argv: list[str]) -> int:
             out_p.write_text(text, encoding="utf-8")
         sys.stdout.write(text)
         return 0 if rep["ok"] else 1
+
+    if args.cmd == "huffman-survey":
+        info, errs = huffman_survey(args.exe)
+        sys.stdout.write(format_huffman_survey(info))
+        for e in errs:
+            print(f"FAIL: {e}", file=sys.stderr)
+        return 0 if not errs else 1
+
+    if args.cmd == "huffman-compress":
+        raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
+        comp = huffman_compress(raw)
+        if comp is None:
+            print("FAIL: output buffer overflow", file=sys.stderr)
+            return 1
+        print(comp.hex())
+        return 0
+
+    if args.cmd == "huffman-decompress":
+        raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
+        dec = huffman_decompress(raw)
+        if dec is None:
+            print("FAIL: output buffer overflow", file=sys.stderr)
+            return 1
+        print(dec.hex())
+        return 0
+
+    if args.cmd == "frame-s2c":
+        raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
+        wire = frame_s2c_tcp(raw, flags=args.flags)
+        print(wire.hex())
+        return 0
+
+    if args.cmd == "unframe-s2c":
+        raw = bytes.fromhex(args.hex_bytes.replace(" ", ""))
+        frames, rem = unframe_s2c_tcp(raw, compressed=not args.pre_af)
+        for idx, fr in enumerate(frames):
+            print(f"frame[{idx}] ({len(fr)}B): {fr.hex()}")
+        if rem:
+            print(f"remainder ({len(rem)}B): {rem.hex()}")
+        return 0
 
     return 1
 

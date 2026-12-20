@@ -1,0 +1,1 @@
+SURVEY net_huffman symbols=256 masks=16 min_len=1 max_len=11 kraft_num=2048 kraft_den=2048 max_code=139 dec_pool_bytes=342 lens_crc=83998116 masks_crc=3013940701 codes_crc=2844285590 dec_pool_crc=1745706831 mask_rule_mismatches=0 doc_missing=0 doc_mismatches=0 roundtrip_mismatches=0 errors=0
