@@ -455,3 +455,69 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   - When Pass 4 (`fn:sub_004DF510_WorldDrawFlatAndShadows@0x004DF510`) executes (`passMask & 8`), `fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80` runs its 2D instant alpha snap (`0x004DF048..0x004DF06A`) **before** Pass 5 (`0x004DF296..0x004DF2B8`), clearing `fadeState` bit `2` on `161` of the `164` snapped wall entries (`3` snapped in Pass 5 when `passMask & 8 == 0`).
 - **Branches not exercised live (stay `[I]`):** fullscreen Direct3D (`6`) / Glide (`4`) backend selection and live 3D perspective mode (`g_RenderMode > 3`), `500 ms` linear alpha interpolation (`g_RenderMode > 3`), `6×6` 3D vertex light grids, `640×480` live resolution mode (`0`), camera screen shake (`CameraShakeApply`), Pass-0 backgrounds (`74`/`120`), animated lava stepping (`AnimTileStepRoom`), `Levels.DrawEdges`/`FloorFilter`/`LOSDraw` branches, quest ambient overrides (Den of Evil `8`, Chaos Sanctuary seals `107..108`, Tainted Sun), dynamic/static LOS shadowcasting internals, `quality == 0` monster/remote-player/missile caps in the kept batch (corroborated `[C]` under ADR-0015 emulation in `run:2026-12-20-renderer-emu`), and weather particle simulation (`WeatherUpdate`/`WeatherTick`).
 - **Conclusion:** Raises the live-verified claims in [0007-isometric-projection-and-draw-order.md](0007-isometric-projection-and-draw-order.md) and [0008-wall-fade-and-lighting.md](0008-wall-fade-and-lighting.md) to `[C]` (`run:2026-12-20-renderer-live`) and promotes `51` live-verified symbols (`31` functions + `20` data globals, plus adding `sub_004DEF80_DrawCellWallsFiltered@0x004DEF80` at `C`) to `C` in `re/symbols.csv` and the findings' Functions tables.
+
+## run:2026-12-20-ui-prediction-emu
+
+- **Date:** 2026-12-20   **Plan:** 0080 (Phase 2c)   **Kind:** ADR-0015 / ADR-0021 Ghidra p-code emulation (`re/ghidra_scripts/EmuBoundary.java`)
+- **Hypothesis:** Clean-room Python models (`tools/ui_prediction_emu.py`, sha256 `bda068c777c720db99a9daa166db03e1df0ff36ee646d00f816e3e2d74941007`, seed `8023`) reproduce bit-for-bit across `320` cases (`17` families across two `EmuBoundary` specs: `304` main + `16` pkt96) the I/O maps of `fn:sub_00454880_UiGetWorldViewRect@0x00454880`, `fn:sub_00453910_UiCanOpenPanel@0x00453910`, `fn:sub_0045AEA0_ViewportSetPanelMode@0x0045AEA0`, `fn:sub_00496F80_HudDrawLifeOrb@0x00496F80`, `fn:sub_004975B0_HudDrawStaminaBar@0x004975B0`, `fn:sub_00498EA0_HudDrawXpBar@0x00498EA0`, `fn:sub_004987E0_BeltHitTest@0x004987E0`, `fn:sub_00469AA0_KeymapGetVk@0x00469AA0`, `fn:sub_00469AE0_KeymapIsBindableVk@0x00469AE0`, `fn:sub_00469C20_KeymapRebind@0x00469C20`, `fn:sub_004694A0_KeymapSyncMouseCodes@0x004694A0`, `fn:sub_0045D900_UnpackPkt18Bits@0x0045D900`, `fn:sub_0045DA90_UnpackPkt95Bits@0x0045DA90`, `fn:sub_0045DBE0_UnpackPkt96Bits@0x0045DBE0`, `fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50`, `fn:sub_004804E0_ClientPosReconcile@0x004804E0`, and `fn:sub_0044CCA0_ClientSkipCapFromFps@0x0044CCA0`, with `0` mismatches, `0` untraced reads/writes, and `23/23` single-branch negative controls failing as expected.
+- **Setup:**
+  - Binary: pinned 1.14d `workspace/install/app/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`), Ghidra project copy `workspace/ghidra-r80p2c` (`GHIDRA_HEADLESS_MAXMEM=3G`).
+  - Declared memory specs (`workspace/logs/r80p2c/mem_main.spec`, `a0f767e3…fc2`; `workspace/logs/r80p2c/mem_pkt96.spec`, `221e4a90…2db`, split so `observe 0x004804E0` applies only to `pkt96_vel_decode` and not to `pos_reconcile` whose entry is `0x004804E0`):
+    - Constant image slices from `Game.exe`: `ui_matrix_data.bin` (`0x0070FAA0..0x007111C8`), `ui_zero_rows.bin` (`0x007A28A0`, `3` `.bss` rows), `key_dispatch.bin` (`0x00712698`, `57 × 12` B), `default_keys.bin` (`0x00712220`, `114 × 10` B), `ctype_table.bin` (`0x006F9280`, `0x220` B), `bitmask_table.bin` (`0x006CE268`, `0x80` B), `bitstream_tbl.bin` (`0x006CE36C`, `0x28` B), and `.text` switch jump tables `jt_ui_can_open.bin`, `jt_viewport_pm.bin`, `jt_keymap_sync.bin`, `jt_keymap_vk.bin`, `jt_pos_reconcile.bin`, `jt_stat_postset.bin`.
+    - Shipped Excel tables from `workspace/merged/data/global/excel/`: `isc.bin` (`itemstatcost.bin`, `359` rows), `exp.bin` (`experience.bin`, `101` rows), `belts.bin` (`14` rows), plus `stambarblue_mask.bin` (`DataTables->pStateMask[0x18]` with `States.txt` `stambarblue` bits `136` `shrine_stamina` and `180` `staminapot`).
+    - ADR-0021 observed boundaries: `0x00455F20` (`UiSetState`), `0x004B3C20` (`NpcCancelInteract`), `0x00476000` (`ViewCtxSetRect`), `0x004F6480` (`DrvDrawCel`), `0x004F64E0` (`DrvDrawOrbFill`), `0x004F6380` (`DrvDrawLine`), `0x0046EFD0` (`HudFillRect`), `0x004804E0` (`ClientPosReconcile`, in `mem_pkt96.spec` only), `0x004785D0` (`SendC2S5WW`), `0x00463180` (`RemotePlayerSnap`), `0x00650C60` (`PathTeleport`), `0x004DBF20` (`UnitSpriteOnScreen`). Fatal asserts `0x00408090` and `0x00681E09` are guarded.
+  - Kept outputs and hashes: `workspace/logs/r80p2c/manifest.sha256` (`26/26 OK` via `(cd workspace/logs/r80p2c && sha256sum -c manifest.sha256)`), covering `check.txt` (`43d05474…292`), `emu_main.out` (`6ec7af01…373`), `emu_pkt96.out` (`a81e55ab…573`), `cases_*.txt`, `mem_*.spec`, `meta_*.json`, and all `16` `.bin` slices. Earlier development iterations (identifying `UNIT_HasStateFlag(plr, 0x18)` `stambarblue` mask semantics and tuning the `0x0226B903` XP overflow & level-99 negative-control cases) are archived untouched under `workspace/logs/r80p2c/{dev,dev2,dev3}/` and `workspace/scratch/r80p2c/dev_emu1/`.
+- **Procedure:**
+  1. `python3 -I tools/ui_prediction_emu.py generate --out-dir workspace/logs/r80p2c`
+  2. `GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=/home/igor/Work/recompilcation-project/workspace/ghidra-r80p2c tools/ghidra.sh emuboundary workspace/logs/r80p2c/cases_main.txt workspace/logs/r80p2c/mem_main.spec > workspace/logs/r80p2c/emu_main.out`
+  3. `GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=/home/igor/Work/recompilcation-project/workspace/ghidra-r80p2c tools/ghidra.sh emuboundary workspace/logs/r80p2c/cases_pkt96.txt workspace/logs/r80p2c/mem_pkt96.spec > workspace/logs/r80p2c/emu_pkt96.out`
+  4. `python3 -I tools/ui_prediction_emu.py check --out-dir workspace/logs/r80p2c | tee workspace/logs/r80p2c/check.txt`
+  5. `(cd workspace/logs/r80p2c && sha256sum -c manifest.sha256)`
+- **Observed** (copied verbatim from `workspace/logs/r80p2c/check.txt`, `43d05474…292`):
+  ```text
+  total_cases=320 checked=320 mismatches=0
+  untraced_reads=0 untraced_writes=0
+    family=belt_hit_test        cases= 28 mismatches=0
+    family=client_fps_skip      cases= 20 mismatches=0
+    family=hud_life_orb         cases= 16 mismatches=0
+    family=hud_stamina_bar      cases= 14 mismatches=0
+    family=hud_xp_bar           cases= 18 mismatches=0
+    family=keymap_lookup        cases= 20 mismatches=0
+    family=keymap_rebind        cases= 18 mismatches=0
+    family=keymap_sync_mouse    cases=  8 mismatches=0
+    family=keymap_valid_vk      cases= 30 mismatches=0
+    family=pkt96_vel_decode     cases= 16 mismatches=0
+    family=pos_reconcile        cases= 44 mismatches=0
+    family=ui_can_open          cases= 32 mismatches=0
+    family=ui_world_rect        cases= 24 mismatches=0
+    family=unpack_pkt18         cases=  8 mismatches=0
+    family=unpack_pkt95         cases=  8 mismatches=0
+    family=unpack_pkt96         cases=  8 mismatches=0
+    family=viewport_panel_mode  cases=  8 mismatches=0
+  negative_controls:
+    mutation=world_rect_drop_1d         mismatches=  1 (PASS)
+    mutation=can_open_no_modal_exempt   mismatches=  5 (PASS)
+    mutation=can_open_rule3_allow       mismatches=  3 (PASS)
+    mutation=vp_flip_shift_sign         mismatches=  4 (PASS)
+    mutation=orb_no_alive_floor         mismatches=  3 (PASS)
+    mutation=orb_ignore_poison          mismatches=  2 (PASS)
+    mutation=stam_red_lt_24             mismatches=  2 (PASS)
+    mutation=stam_ignore_stambarblue    mismatches=  2 (PASS)
+    mutation=xp_no_overflow_shift       mismatches=  3 (PASS)
+    mutation=xp_shift_at_904            mismatches=  1 (PASS)
+    mutation=xp_max_lv_le               mismatches=  1 (PASS)
+    mutation=belt_strict_lt             mismatches= 17 (PASS)
+    mutation=keymap_ignore_slot         mismatches=  5 (PASS)
+    mutation=vk_reject_synth            mismatches=  3 (PASS)
+    mutation=rebind_allow_esc           mismatches=  1 (PASS)
+    mutation=rebind_allow_wheel_hold    mismatches=  4 (PASS)
+    mutation=sync_keep_wheel_hold       mismatches=  3 (PASS)
+    mutation=unpack_95_16b_hp           mismatches=  5 (PASS)
+    mutation=vel8_signed_0x80           mismatches=  2 (PASS)
+    mutation=rec_no_ping_term           mismatches=  5 (PASS)
+    mutation=rec_no_lookahead           mismatches=  2 (PASS)
+    mutation=rec_lookahead_le_100       mismatches=  2 (PASS)
+    mutation=skip_cap_30                mismatches=  2 (PASS)
+  ```
+- **Branches not reached by emulation (stay `[I]`):** `fn:sub_00455F20_UiSetState@0x00455F20` / `UiOnPanelOpen` / `UiOnPanelClose` / `UiCloseAll` / `UiDrawAll` side effects and cursor warp, `0x05`/`0x09` `100` ms `GetTickCount()` cooldown and dead-player respawn path in `UiCanOpenPanel`, `fn:sub_00496DD0_HudSmoothStat@0x00496DD0` x87 `CRT_ftol2` interpolation (`g_ClientFrame >= 2`), `fn:sub_00497110_HudDrawManaOrb@0x00497110`, inventory/vendor/belt/speed-bar click-to-C2S callers, `fn:sub_0046AAE0_KeymapInit@0x0046AAE0` file I/O (`<char>.key` / `default.key`), `fn:sub_0044EFA0_ClientMainFrame@0x0044EFA0` / `ClientRunTicks` / `ClientMirrorServerUnit` / `ClientPlayerStep` / `CltMissDo01Linear`, post-`UnitSpriteOnScreen` off-screen fallthrough in `ClientPosReconcile`, and `S2C 0x15` `fn:sub_004DBFE0_ScreenFadeIn500Ms@0x004DBFE0`.
+- **Conclusion:** Upgrades the emulated I/O maps (up to declared observed boundaries) of all `17` tested functions to `[C]` (`run:2026-12-20-ui-prediction-emu`, ADR-0015 / ADR-0021) in [0011-ui-panels-and-input.md](0011-ui-panels-and-input.md) and [0012-client-prediction.md](0012-client-prediction.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence above `I`.
