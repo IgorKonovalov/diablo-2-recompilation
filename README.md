@@ -155,17 +155,20 @@ each row.
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
 | [`client/fonts`](docs/specs/client/fonts.md) | 14-font registry, `Woo!` glyph metrics, `ÿc`/`ÿm` colour escapes, pixel width and height, word breaking, wrapping, truncation, tooltip auto-downsize and `default.map` ([overview](docs/specs/client/README.md), 2026-12-20) | reviewed | 2026-12-20 |
+| [`client/compositing`](docs/specs/client/compositing.md) | dual 512-bucket COF caches (`cmncof_a1..a4/a6.d2` + loose fallback), `DirRemap`/`DirSnap`, direction-major 16-layer `Composit` walk, `compcode`/equipment tokens, `.pl2` draw modes `0..7` and `RleBlit`, item colour shifts and monster `palshift.dat`/`randtransforms.dat`/`greenblood.dat` | reviewed | 2026-12-20 |
+| [`client/overlays`](docs/specs/client/overlays.md) | `OverlayNode` attachment, 10 lifecycle modes (`0..9`), `OverlayCelFrames` vs `Overlay.Frames`, `PreDraw` passes, `Height1..4`, dynamic `LightNode`, mode-8 50-tick state rotation, client-only RNG and S2C `0xA7`–`0xAA` / missile / skill / item triggers | reviewed | 2026-12-20 |
+| [`client/effects`](docs/specs/client/effects.md) | all five `Clt*` skill and missile dispatch tables, monotonic local unit ID sequence and bit-21 hash-table partition, complete RNG isolation from server seeds, and 100% of stock-referenced client skill and missile functions | reviewed | 2026-12-20 |
 
 **Cross-cutting**
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (578 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (610 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-20 |
 
 ### Plans
 
-All 51 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 54 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 
