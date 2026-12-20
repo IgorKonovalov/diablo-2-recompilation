@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 467, I: 152, L: 3}
+tags: {C: 474, I: 159, L: 3}
 updated: 2026-12-20
 ---
 
@@ -62,15 +62,15 @@ flowchart LR
 | Class | Entries | C | I |
 |---|---|---|---|
 | [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 | 9 |
-| [2. Rounding and float](#2-rounding-and-float) | 22 | 18 | 4 |
+| [2. Rounding and float](#2-rounding-and-float) | 24 | 20 | 4 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 12 | 5 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 96 | 70 | 26 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 147 | 126 | 21 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 145 | 121 | 24 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 32 | 23 | 9 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 97 | 71 | 26 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 149 | 127 | 22 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 149 | 122 | 27 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 33 | 23 | 10 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 26 | 20 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 99 | 57 | 42 |
-| **Total** | 610 | 462 | 148 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 103 | 59 | 44 |
+| **Total** | 624 | 469 | 155 |
 
 ### 1. Arithmetic width and sign
 
@@ -134,6 +134,8 @@ flowchart LR
 | Q454 | A monster with few hit points has no regeneration: stat 74 is `((hp << 8) × r) >> 12`, so 0 while `hp × r < 16`. | [I] | 0x00573FF6, 0x00574058, tbl:MonStats.txt:DamageRegen | [monsters/stats § B](../monsters/stats.md#b-monstatsinit-in-order) |
 | Q478 | `calc1` of a healing or mana potion is a total, not a per-frame amount: it is scaled, maybe doubled and divided by `len`, and the division truncates, so a potion can deliver less than its total. | [C] | 0x005BE6D4, run:2026-11-03-use-emu | [items/use](../items/use.md#reimplementation-notes) n1 |
 | Q579 | `DirRemap` rounds to the nearest bin (`((facing + 32 ÷ D) × D ÷ 64) mod D`), not floor-truncates; omitting `+ 32 ÷ D` diverges on `160/448` valid pairs (`130/1 200` live calls). | [C] | fn:sub_00600E20_DirRemap@0x00600E20, data:g_DirRemapTable@0x006E55A0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n2 |
+| Q611 | `IsoPxToMacroTile` subtracts `1` after C truncating division by `160` for any negative dividend (`u < 0` or `v < 0`), producing an off-by-one at exact negative multiples of `160` (`−160 → −2`). | [C] | fn:sub_00643340_IsoPxToMacroTile@0x00643340, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n1 |
+| Q622 | `LightGridAccum` multiplies `(C_old·I_old + C_src·atten)` by integer `g_LightRecip[I_new] = 65 536 ÷ I_new`, rounding white + white down from `255` to `254`. | [C] | fn:sub_004747C0_LightGridAccum@0x004747C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n10 |
 
 ### 3. Wrap and overflow
 
@@ -252,6 +254,7 @@ flowchart LR
 | Q588 | `CltSkillDo` overrides `cltdofunc` with `ItemCltEffect` strictly when `isItemCast ≠ 0` and `ItemCltEffect > 1` (not `>= 1`). | [C] | fn:sub_004C6680_CltSkillDo@0x004C6680, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n3 |
 | Q589 | `CltSkillPrgFinisher` omits the `< 130` bounds check on `g_CltSkillDoFuncs[idx]` inside its `prgstack` loop (`0x004C6C1B`). | [I] | fn:sub_004C6AC0_CltSkillPrgFinisher@0x004C6AC0, 0x004C6C1B | [client/effects](../client/effects.md#reimplementation-notes) n3 |
 | Q590 | `CltMissileDo` dispatches via `jmp eax` with no `NULL` check (`slots 69..90` are `NULL`), whereas `CltMissileHit` checks `≠ NULL` and safely skips `desertfireball` (`pCltHitFunc = 11`) and row `568` (`*16` = `-584`). | [C] | fn:sub_004D2C70_CltMissileDo@0x004D2C70, 0x004D2D5D, fn:sub_004D2D70_CltMissileHit@0x004D2D70, 0x004D2F22, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n4 |
+| Q613 | `g_CamY` (`UnitGetIsoY − H ÷ 2 + 16`, used by `ScreenToWorldPick`) differs from `ViewContext.camY` (`UnitGetIsoY − viewHeight ÷ 2`) by `−4` px, and when both side panels are open (`panelMode = 3`), `ClientRenderFrame` skips `WorldDraw` at `0x0044CAED`. | [C] | fn:sub_0044C990_ClientRenderFrame@0x0044C990, 0x0045B440, 0x0044CAED, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n3 |
 
 ### 5. Draw order and dead draws
 
@@ -404,6 +407,8 @@ flowchart LR
 | Q591 | Mode-6 `OverlayCreate` with `startJitter ≠ 0` (e.g., ground `itemgleam` with `startJitter = 8`) draws an initial `frameFp` from `localPlr+0x20` and then overwrites it with a second `localPlr+0x20` draw. | [C] | fn:sub_00470390_OverlayCreate@0x00470390, run:2026-12-20-client-visuals | [client/overlays](../client/overlays.md#reimplementation-notes) n3 |
 | Q592 | `ClientMissilePierceInit` predicts pierce count `0..4` on an ephemeral stack seed initialized from caster base stat `328` (forced `0` for remote players), stepping zero unit or game seeds. | [I] | fn:sub_004CD420_ClientMissilePierceInit@0x004CD420, 0x004CD4B1 | [client/effects](../client/effects.md#reimplementation-notes) n8 |
 | Q593 | `CltMissHit19Blizzard` draws an inclusive sub-missile range (`CltHitSubMissile2 − CltHitSubMissile1 + 1`) on `missile+0x20`, and `CltMissHit14FreezingArrow` advances `missile+0x20` by two inline LCG steps (`seed1 mod 3`, `seed2 & 7`). | [C] | fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80, fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n9 |
+| Q614 | Wall, roof and lower-wall tiles bin into `DrawGrid` at `(tx, ty − 1)` (compensating for their south-west `(tx, ty + 1)` tile origin), while standing units bin at `(tx, ty)` so a cell's upper walls draw behind units standing in that macro-tile. | [C] | fn:sub_004DDB70_WorldDrawListBuild@0x004DDB70, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n4 |
+| Q616 | Multi-tile units (`SizeX = 3` bosses) bin and sort solely by their single center anchor `isoY` with no footprint splitting. | [I] | 0x004DDA58 | [client/renderer](../client/renderer.md#reimplementation-notes) n5 |
 
 ### 6. Data-dependent branches
 
@@ -554,6 +559,10 @@ flowchart LR
 | Q598 | `Overlay.Frames` (`+0x44`, dead getter `0x00664560`), `Dir`, `Open`, and `Beta` have no runtime reader in overlay lifecycle or draw code. | [I] | 0x00664560, tbl:Overlay.txt:Frames | [client/overlays](../client/overlays.md#reimplementation-notes) n1 |
 | Q599 | `OverlayCreate` replaces any existing node with the same `overlayId` except Bone Armor (`0x8C..0x8E`) and Hand of God (`0x9E`), which may stack. | [I] | 0x00470415 | [client/overlays](../client/overlays.md#reimplementation-notes) n3 |
 | Q600 | `Missiles.CHitCalc1` (`+0x8C`) has zero client readers; `CltMissHit12Immolation` (`immolationarrow`) instead evaluates `SHitCalc1` (`+0x88`). | [I] | fn:sub_004CF500_CltMissHit12Immolation@0x004CF500, 0x004CF5A0, tbl:Missiles.txt:SHitCalc1 | [client/effects](../client/effects.md#reimplementation-notes) n5 |
+| Q612 | `GameMain` clears `-opengl` (vtable slot `5` is `NULL`) and sets `-d3d = !windowed` whenever `-3dfx` is absent, forcing Direct3D (`6`) in fullscreen and leaving DirectDraw (`3`) unreachable from `GameMain`. | [I] | 0x004065A9, 0x00405CB3, 0x004F52E0 | [client/renderer](../client/renderer.md#reimplementation-notes) n2 |
+| Q618 | `Levels.DrawEdges` activates only at `800×600` (`mode 2`) with `panelMode = 0`; edge strips never draw at `640×480` or while any side panel is open. | [I] | fn:sub_004DE730_WorldDrawFloors@0x004DE730, 0x004DE798, tbl:Levels.txt:DrawEdges | [client/renderer](../client/renderer.md#reimplementation-notes) n7 |
+| Q619 | DT1 `animated = 4` (bit 10, `0x0400` in `+0x06`) is not an animation flag; `FloorTileMaterial` maps bit 10 to snow footstep material `5`. | [C] | fn:sub_004CAD60_FloorTileMaterial@0x004CAD60, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n8 |
+| Q624 | `WeatherUpdate` and `WeatherSelectActMode` never read `Levels.IsInside` and explicitly include `case 0x79` (`121` Temple Entrance, `IsInside = 1, Rain = 1`) alongside `120` (Arreat Summit) for permanent 256-flake blizzard snow; `WeatherParticlesDraw` is skipped when `-lq` is active. | [I] | fn:sub_00473F50_WeatherUpdate@0x00473F50, fn:sub_004726F0_WeatherSelectActMode@0x004726F0, 0x00473470, tbl:Levels.txt:Rain, tbl:Levels.txt:IsInside | [client/renderer](../client/renderer.md#reimplementation-notes) n11 |
 
 ### 7. Timing and frame edges
 
@@ -591,6 +600,7 @@ flowchart LR
 | Q601 | Mode-8 state overlays rotate strictly in ascending `stateId` order every `50` ticks (wrapping to the lowest), and when a mode-6 wait expires and wraps on the same tick, `param1` resets to `0` and `waitStartMs ← tickMs` immediately. | [C] | fn:sub_00470C30_OverlayTick@0x00470C30, fn:sub_0046DF40_OverlayRotateState@0x0046DF40, run:2026-12-20-client-visuals | [client/overlays](../client/overlays.md#reimplementation-notes) n5 |
 | Q602 | `OverlayTick` skips any node whose `lastTickMs == GetTickCount()` (same-millisecond double-tick guard). | [I] | 0x00470C95 | [client/overlays](../client/overlays.md#reimplementation-notes) n5 |
 | Q603 | `ClientMissileFlicker` modulates light radius only when `(frameFp & 0x300) = 0` (every 4th animation frame). | [C] | fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n8 |
+| Q620 | Animated lava (`DT1` bit 8, `0x0100`, `act4/lava/floor.dt1`) advances `curFrameFp` by `+0x50` mod `numFrames << 8` per client tick (`10` frames in `32` ticks) and bypasses the light grid for full-bright `0xFF`. | [I] | fn:sub_0066D3B0_AnimTileStepRoom@0x0066D3B0 | [client/renderer](../client/renderer.md#reimplementation-notes) n8 |
 
 ### 8. Multiplayer edges
 
@@ -728,6 +738,10 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q608 | `CltMissHit01Explode` checks `CltHitSubMissile1 ≥ 0` only as a boolean gate and pushes hardcoded missile ID `0x109` (`265` `fireexplosion2`). | [C] | fn:sub_004CF250_CltMissHit01Explode@0x004CF250, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n6 |
 | Q609 | `CltMissHit26FistHeavens` gates on server column `HitSubMissile1 (+0x24) ≥ 0` before spawning `CltHitSubMissile1`, and `CltMissHit46CatapultCharged` spawns server `HitSubMissile1` directly. | [I] | fn:sub_004D0060_CltMissHit26FistHeavens@0x004D0060, fn:sub_004CCD20_CltMissHit46CatapultCharged@0x004CCD20 | [client/effects](../client/effects.md#reimplementation-notes) n6 |
 | Q610 | 64-spoke nova helper `0x004C70D0` XORs creation flag `0x4000` (suppress dynamic light) on every alternate spoke of `0xB0` (`diabfire`), and `0x004C7000` steps an inline LCG (`mod 6 = 0`) on `caster+0x20` when `cltmissileb ≠ −1`. | [I] | 0x004C70D0, 0x004C7000, fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0 | [client/effects](../client/effects.md#reimplementation-notes) n7 |
+| Q615 | `RoomUnitsSortByIsoY` executes at most one adjacent-swap bubble pass per frame (`0x0064C149` jumps back to `0x0064C0E2` without reloading `*head`), drifting an out-of-order unit at most 1 slot per frame while keeping equal-`isoY` ties stable (`<`). | [C] | fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0, 0x0064C149, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n5 |
+| Q617 | `DrawGridAddUpperWall`, `DrawGridAddLowerWall` and `DrawGridAddRoof` scan cell lists with `while (cur->next != NULL)`, never comparing against the tail node, and silently drop all further nodes once `ViewContext.nodeCount >= 3 000`. | [I] | fn:sub_004DD180_DrawGridAddUpperWall@0x004DD180, 0x004DD350, 0x004DD460, struct:ViewContext+0x3C | [client/renderer](../client/renderer.md#reimplementation-notes) n6 |
+| Q621 | `g_WallCutawayRegionMode` (`0x0072A968`) is statically `1` with `0` writers (making the 20-subtile orientation switch dead code); `WallCutawayTest` uses strict `LogicRegion <`, and 2D backends (`g_RenderMode <= 3`) snap roof Pop (`0xFF ↔ 0x00`) and wall cutaway (`0xFF ↔ 0x80`) instantaneously (toggling `0x400`), with Pass-4 `DrawCellWallsFiltered` snapping walls before Pass 5. | [C] | data:g_WallCutawayRegionMode@0x0072A968, fn:sub_004DD060_WallCutawayTest@0x004DD060, fn:sub_004DEF80_DrawCellWallsFiltered@0x004DEF80, fn:sub_004DEA70_WorldDrawRoofs@0x004DEA70, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n9 |
+| Q623 | `LightSetRadiusImmediate` silently ignores radii `<= 0`, and on 2D backends (`g_RenderMode < 4`) `TileLightGrid8x8` fills any tile with `roof_height != 0` using uniform act-clock ambient rather than sampling `g_LightGrid`. | [I] | fn:sub_004742D0_LightSetRadiusImmediate@0x004742D0, fn:sub_004DDEF0_TileLightGrid8x8@0x004DDEF0 | [client/renderer](../client/renderer.md#reimplementation-notes) n10 |
 
 ## Crash and hang paths
 
@@ -809,6 +823,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [client/effects](../client/effects.md#reimplementation-notes) | 9 | 9 | — | — | — | — | — |
 | [client/fonts](../client/fonts.md#reimplementation-notes) | 14 | 14 | — | — | — | — | — |
 | [client/overlays](../client/overlays.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
+| [client/renderer](../client/renderer.md#reimplementation-notes) | 11 | 11 | — | — | — | — | — |
 | [combat/damage](../combat/damage.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [combat/delivery](../combat/delivery.md#reimplementation-notes) | 15 | 15 | — | — | — | — | — |
 | [combat/README](../combat/README.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
@@ -865,7 +880,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 587 | 555 | — | — | — | — | — |
+| **Total** | 598 | 566 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states

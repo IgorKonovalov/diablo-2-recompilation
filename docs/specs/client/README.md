@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [data/strings, anim/timing, items/properties, stats/states, skills/dispatch, skills/missiles, net/messages]
 consumed_by: []
-tags: {C: 8, I: 5, L: 2}
+tags: {C: 9, I: 6, L: 2}
 updated: 2026-12-20
 ---
 
@@ -33,10 +33,10 @@ each subsystem lives in its own spec file below.
 | [compositing.md](compositing.md) | reviewed | dual 512-bucket COF caches (`g_CharCofCache` loose-only vs `g_ClientCofCache` `cmncof_a1..a4/a6.d2` + loose fallback), `DirRemap` and `DirSnap`, direction-major `CofOrderPtr` 16-layer walk (`S7`/`S8`), `compcode`/equipment tokens, COF `b1..b4` and `box0..box3`, `.pl2` sub-tables (`peFlags = 0x05`) and draw modes `0..7`, `RleBlit`, item colour shifts (`types 3/4 NULL`, `type 8` wrap), and monster `palshift.dat`/`randtransforms.dat`/`greenblood.dat` (`ClientMonCreate` `>= 30 → 2` clamp) |
 | [overlays.md](overlays.md) | reviewed | `0xA8`-byte `OverlayNode` on `UnitGfxData.overlayList`, all 10 lifecycle modes (`0..9`), `OverlayCelFrames` vs unused `Overlay.Frames`, `PreDraw` before/after split, `Height1..4` (`OverlayHeight == 0 → +75`), `LightNode` (`1..18 × 8`), mode-8 50-tick state rotation, client-only RNG separation, S2C `0xA7`–`0xAA` / `States.*` / `Missiles.ProgOverlay` / `itemgleam` triggers, and the `Overlay.LocalBlood` dead-result bug |
 | [effects.md](effects.md) | reviewed | all 5 client dispatch tables (`g_CltSkillStFuncs` 70, `g_CltSkillDoFuncs` 130, `g_CltStateEventFuncs` 2, `g_CltMissileDoFuncs` 91, `g_CltMissileHitFuncs` 81), client-local unit ID sequence and bit-21 hash-table partition (`g_ClientLocalUnitHash` vs `g_ClientServerUnitHash`), complete RNG isolation from D2Game server seeds, and 100% stock-referenced `cltstfunc` (51), `cltdofunc`/`cltprgfunc`/`ItemCltEffect`/`States.cltactivefunc`/`clteventfunc` (93), `pCltDoFunc` (65) and `pCltHitFunc` (46) functions |
+| [renderer.md](renderer.md) | reviewed | backend dispatch (`-3dfx` Glide, `-w` GDI, fullscreen D3D) and `g_pGfxVtable` blit boundary, orthographic and 30°-pitch 3D perspective projection, viewport/panel modes `0..3` (`pm == 3` skip), camera centering and screen shake, `N × N` `DrawGrid` binning (`ty − 1` on tiles), 8-pass `WorldDraw`, single-pass `RoomUnitsSortByIsoY` bug, DT1 `flags16` (`0x0400 → 5` snow), preset Pop roof fade and `WallCutawayTest` (`0x400`, 2D snap vs 3D 500 ms lerp), ambient hierarchy (`Levels` vs `ActClockTables`), `48×48` subtile light grid, and weather (incl. Level `121` blizzard) |
 
 Planned siblings in the Client band (not yet written; tracked on the [research map](../README.md#client-and-media-adr-0040-adr-0041)):
 
-- `client/renderer` ([plan 0079](../../plans/0079-isometric-world-renderer-and-lighting.md))
 - `client/ui`, `client/tooltips`, `client/automap`, `client/prediction` ([plan 0080](../../plans/0080-client-ui-tooltips-automap-prediction.md))
 - `client/audio` ([plan 0081](../../plans/0081-audio-music-and-npc-speech.md))
 
@@ -51,7 +51,9 @@ flowchart LR
   eff --> ovl
   cof["fmt:cof / cofbundle<br/>pal.pl2 + colour .dat"] --> comp["client/compositing<br/>COF caches, DirRemap, 16-layer walk"]
   ovl --> comp
-  comp --> drv["Engine draw boundary<br/>DrvDrawCel / DrvDrawShadow"]
+  dt1["drlg/room-tiles +<br/>sim/frame ActClock"] --> ren["client/renderer<br/>projection, 8-pass DrawGrid, fade, 48x48 light"]
+  comp --> ren
+  ren --> drv["Engine draw boundary<br/>g_pGfxVtable (0x007C8CC0)"]
   fnt --> drv
 ```
 
@@ -96,6 +98,8 @@ flowchart LR
 - [I] **`Overlay.LocalBlood` dead-result bug and S2C `0xA7`–`0xAA` triggers.** `fn:sub_0046E300_UnitOverlayDraw@0x0046E300` discards `GetGreenBloodMap`'s return in `EAX` (`0x0046E514..0x0046E523`) and pushes `NULL`; S2C `0xA7`–`0xAA`, `States.cltactivefunc`/`cltendfunc`, `Missiles.ProgOverlay`, skills, objects and `itemgleam` drive all overlay creation. ([overlays.md §§ C–D](overlays.md#d-triggers-s2c-state-packets-0xa70xaa-missiles-skills-objects-and-items))
 - [C] **Five `Clt*` dispatch tables and bit-21 local unit hash isolation.** `fn:sub_00466730_ClientUnitCreateLocal@0x00466730` allocates monotonic client GUIDs (`g_ClientLocalUnitIdSeq`, wrapping `0xFFFFFFFF → 0`) with `flags |= 0x600000`, and `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50` partitions bit-21 `1` into `data:g_ClientLocalUnitHash@0x007A5270` and `0` into `data:g_ClientServerUnitHash@0x007A5E70` so cosmetic client missiles never collide with server unit IDs; `CltSkillDo` (`ItemCltEffect > 1`), `CltMissileDo` (no `NULL` check), `CltMissileHit` (`NULL` slot `11` skipped), `CltMissHit19Blizzard` (inclusive), `CltMissHit14FreezingArrow` (2-step LCG) and `CltMissHit01Explode` (`0x109`) are corroborated. (`run:2026-12-20-clt-effects-emu`, `run:2026-12-20-client-visuals`; [effects.md §§ A–D](effects.md#b-client-local-unit-id-allocation-bit-21-hash-partition-and-missile-creation))
 - [C] **Complete `Clt*` stock coverage and RNG isolation.** All `51` `cltstfunc`, `87` skill + `6` state `g_CltSkillDoFuncs`, `1` `States.clteventfunc`, `65` `pCltDoFunc` and `46` `pCltHitFunc` stock IDs are indexed; every live dispatched unit has `pGame = 0` (`run:2026-12-20-client-visuals`) and the binary-wide call graph reaches `0` functions in D2Game (`0x0052E000..0x005FE000`). ([effects.md §§ A, E–H](effects.md#a-client-dispatch-architecture-and-rng-seed-isolation))
+- [C] **Isometric world projection, 8-pass `WorldDraw`, fade snaps and `48×48` subtile light grid.** All 7 orthographic transforms, `ScreenToWorldPick`, `D3dPerspInit`/`D3dPerspProject`, `800×600` panel modes `0..3` (`pm == 3` skips `WorldDraw`), `g_CamY = isoY − H/2 + 16`, `DrawGrid` `(tx, ty − 1)` tile binning, 8-pass `WorldDraw` order, the single-pass bubble-sort bug in `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, DT1 `0x0400 → 5` snow footstep material, preset Pop roof/wall 2D snaps (`0x400`), `WallCutawayTest` (`g_WallCutawayRegionMode = 1`, strict `<`), `Levels` vs `ActClockTables` ambient, `item_lightradius`, and `LightOctDist`/`LightApplyCircle`/`LightGridAccum`/`LightGridSample` are corroborated. (`run:2026-12-20-renderer-emu`, `run:2026-12-20-renderer-live`; [renderer.md §§ A–E](renderer.md#a-backend-selection-and-abstract-blit-submission-boundary))
+- [I] **Fullscreen 3D backends, `500 ms` fade ramps, LOS lighting and weather particles.** Fullscreen Direct3D (`6`) / Glide (`4`) selection (DirectDraw `3` unreachable from `GameMain`, OpenGL `5` `NULL`, `0x004065A9`), `640×480` mode `0`, trapezoidal screen shake, `3 000`-node pool cap, `DrawGridAdd*` tail-skip insertion, `Levels.DrawEdges`/`FloorFilter`/`LOSDraw`, animated lava (`+= 0x50` mod `numFrames << 8`), 3D `500 ms` alpha lerp, quest ambient overrides, dynamic/static LOS shadowcasting, 2D roof uniform-ambient fill, and weather particles (ignoring `Levels.IsInside` so Level `121` runs permanent 256-flake blizzard snow, `fn:sub_00473F50_WeatherUpdate@0x00473F50`) are read from the code. ([renderer.md §§ A–F](renderer.md#a-backend-selection-and-abstract-blit-submission-boundary))
 
 ## Glossary
 
@@ -107,5 +111,5 @@ are defined in [glossary.md](../../glossary.md) and the format docs ([font-tbl.m
 
 ## Open questions
 
-- [L] **Hardware 3D font/blend parity and unexercised visual branches.** Direct3D/Glide hardware tinting and blend wrappers stay out of scope per [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md); `FONT_WrapText` continuation, `1ofN > 1` live overlays, `Overlay.LocalBlood = 1` under `Color.txt == '1'`, `.d2s` preview colour `+1` offset, and unexercised `Clt*` catalogue bodies remain inferred from code readings in [fonts.md](fonts.md#open-questions), [compositing.md](compositing.md#open-questions), [overlays.md](overlays.md#open-questions) and [effects.md](effects.md#open-questions).
-- [L] **Planned Client band siblings.** `client/renderer`, `client/ui`, `client/tooltips`, `client/automap`, `client/prediction` and `client/audio` are tracked in [plans 0079–0081](../../plans/README.md) and not yet drafted.
+- [L] **Hardware 3D font/blend/renderer parity and unexercised visual branches.** Direct3D/Glide hardware tinting, surface/texture wrappers and blend wrappers stay out of scope per [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md); `FONT_WrapText` continuation, `1ofN > 1` live overlays, `Overlay.LocalBlood = 1` under `Color.txt == '1'`, `.d2s` preview colour `+1` offset, unexercised `Clt*` catalogue bodies, and live fullscreen 3D / `640×480` / shake / lava / LOS lighting / weather branches remain inferred from code readings in [fonts.md](fonts.md#open-questions), [compositing.md](compositing.md#open-questions), [overlays.md](overlays.md#open-questions), [effects.md](effects.md#open-questions) and [renderer.md](renderer.md#open-questions).
+- [L] **Planned Client band siblings.** `client/ui`, `client/tooltips`, `client/automap`, `client/prediction` and `client/audio` are tracked in [plans 0080–0081](../../plans/README.md) and not yet drafted.
