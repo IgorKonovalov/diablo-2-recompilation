@@ -61,10 +61,11 @@ score 0 different on the first pass across all four chain slices (seeds, drops, 
 
 Out of scope: the network protocol below the in-game message layer (transport, compression, encryption, Battle.net,
 realm and the pre-game handshake; the in-game message layer itself is in scope under
-[ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)), the client's trade UI (trade outcomes are in scope under
-[ADR-0033](docs/adrs/0033-scope-player-trade.md)), client prediction and wall-clock pacing, sound, fonts, video,
-rendering and input handling. Presentation formats are covered by tools only
-([ADR-0005](docs/adrs/0005-presentation-formats-tools-only.md)).
+[ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)), OS graphics and audio driver wrappers (Win32, DirectDraw,
+Direct3D, Glide, DirectSound), Bink/Smacker video codecs, and wall-clock frame pacing. Client visuals, rendering, UI,
+bitmap fonts, audio dispatch and offline LAN wire framing are in scope at the engine boundary under
+[ADR-0040](docs/adrs/0040-scope-client-presentation-rendering-ui.md)–[ADR-0042](docs/adrs/0042-scope-lan-wire-framing-and-handshake.md).
+Presentation formats are covered by format docs and tools ([ADR-0005](docs/adrs/0005-presentation-formats-tools-only.md)).
 
 ## Status
 
@@ -148,20 +149,26 @@ each row.
 | [`items/use`](docs/specs/items/use.md) | item use by type (potions, scrolls, tomes, identify), the request gate, and the inventory, belt and stash grids, stacking, pickup, ground drop and lifetime ([inventory](docs/specs/items/inventory.md), 2026-12-19) | reviewed | 2026-12-19 |
 | [`items/trade`](docs/specs/items/trade.md) | player-to-player trade: request and gates, offer pages and change lock, gold offer, commit and room test, cancels, mid-trade save | reviewed | 2026-11-10 |
 
+**Client and media** ([ADR-0040](docs/adrs/0040-scope-client-presentation-rendering-ui.md), [ADR-0041](docs/adrs/0041-scope-audio-speech-and-fonts.md))
+
+| Subsystem | What it covers | Status | Date |
+|---|---|---|---|
+| [`client/fonts`](docs/specs/client/fonts.md) | 14-font registry, `Woo!` glyph metrics, `ÿc`/`ÿm` colour escapes, pixel width and height, word breaking, wrapping, truncation, tooltip auto-downsize and `default.map` ([overview](docs/specs/client/README.md), 2026-12-20) | reviewed | 2026-12-20 |
+
 **Cross-cutting**
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (555 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (569 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-19 |
 
 ### Plans
 
-All 49 rows in the tables above are `reviewed`; 7 open plans (`0075`–`0081`) for Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 50 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 
-- **Formats** ([`docs/formats/`](docs/formats/README.md)): installer, MPQ, excel `.bin`, calc bytecode, TBL, DS1,
+- **Formats** ([`docs/formats/`](docs/formats/README.md)): installer, MPQ, excel `.bin`, calc bytecode, TBL, font `.tbl`/`default.map`, DS1,
   DT1, D2S, `animdata.d2`, `expfield.d2`, palettes, DC6, DCC, COF, the COF bundles and golden traces.
 - **Tables** ([`docs/tables/`](docs/tables/README.md)): one schema doc per excel table the specs use.
 - **Symbols** ([`re/symbols.csv`](re/symbols.csv)): the named addresses in `Game.exe`, replayed into a disposable

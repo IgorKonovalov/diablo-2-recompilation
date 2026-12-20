@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 436, I: 128, L: 3}
+tags: {C: 445, I: 133, L: 3}
 updated: 2026-12-20
 ---
 
@@ -61,16 +61,16 @@ flowchart LR
 
 | Class | Entries | C | I |
 |---|---|---|---|
-| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 29 | 20 | 9 |
+| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 | 9 |
 | [2. Rounding and float](#2-rounding-and-float) | 21 | 17 | 4 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 81 | 62 | 19 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 85 | 65 | 20 |
 | [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 | 20 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 136 | 116 | 20 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 138 | 118 | 20 |
 | [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 | 8 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 82 | 51 | 31 |
-| **Total** | 555 | 431 | 124 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 88 | 53 | 35 |
+| **Total** | 569 | 440 | 129 |
 
 ### 1. Arithmetic width and sign
 
@@ -105,6 +105,8 @@ flowchart LR
 | Q539 | `S2C 0x18`, `0x95` and `0x96` decode 8-bit `vx` and `vy` with `v > 0x80 ? v − 0x100 : v`, so `0x80` is `+128`, not two's-complement `−128`. | [I] | fn:sub_0045D9B0_CltPkt18LifeManaStam@0x0045D9B0, 0x0045DA2A, fn:sub_0045DB20_CltPkt95LifeMana@0x0045DB20, 0x0045DB7C, fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50, 0x0045DC82 | [net/messages](../net/messages.md#reimplementation-notes) n3 |
 | Q540 | `C2S 0x4F` (`InteractButton`) packs its 32-bit parameter in word-swapped order `((u32) u16(pkt+3) << 16) + (u32) u16(pkt+5)`, not as a little-endian `u32` at `+3`. | [I] | fn:sub_0054C7C0_Pkt4FButton@0x0054C7C0, 0x0054C7D6, 0x0054C7E9 | [net/messages](../net/messages.md#reimplementation-notes) n4 |
 | Q541 | `S2C 0x9B` (`MercDeadInfo`) writes `+3 u32 revive_cost` on the server while the client reads only the low `u16` at `+3`, truncating any revive cost above `65,535` mod `65,536`. | [I] | fn:sub_0053E0E0_SendMercDeadInfo9B@0x0053E0E0, fn:sub_0045EAC0_CltPkt9BMercDeadInfo@0x0045EAC0 | [net/messages](../net/messages.md#reimplementation-notes) n17 |
+| Q556 | `FONT_DrawText` compares `color = p[2] − 0x30` with a signed `< 13` test, so codes `< '0'` (`'/'` = `−1`, `'-'` = `−3`) pass negative colour indices unchanged to `GFX_DrawFont`. | [C] | fn:FONT_DrawText@0x00501A80, 0x00501B40, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n4 |
+| Q557 | `FONT_DrawText` steps `y` upward (negative delta) on `'\n'` by `(-(height × g_FontLineSpacingNum)) ÷ 10` and centers lines with arithmetic right shift `(box_w − line_w) >> 1`. | [C] | fn:FONT_DrawText@0x00501A80, 0x00501BE2, 0x00501C06, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n9 |
 
 ### 2. Rounding and float
 
@@ -232,6 +234,10 @@ flowchart LR
 | Q482 | The search's `cell(n)` takes `g` before the bound test, and the cells survive between passes, so a later pass can refuse a cell an earlier one wrote. | [C] | 0x0067A7EB, 0x0067A80D, run:2026-11-03-path-emu-2 | [path/search](../path/search.md#reimplementation-notes) n6 |
 | Q542 | `C2S 0x14` and `0x15` sign-extend `extra_len` in `SrvPacketGetSize` (wrapping negative totals through `(u16) outSize > 516` into `SrvPacketFrame`'s disconnect return `4`) and reject any `0xFF` byte in `message` (`rc = 2`, banning pre-1.10 `0xFF 0x63` chat color escapes). | [I] | fn:sub_0052BC20_SrvPacketGetSize@0x0052BC20, 0x0052BCC5, fn:sub_0052B100_SrvPacketFrame@0x0052B100, fn:sub_0054A290_SrvPkt14OverheadChat@0x0054A290, 0x0054A323, fn:sub_0054A5D0_Pkt15ChatMessage@0x0054A5D0 | [net/messages](../net/messages.md#reimplementation-notes) n5 |
 | Q543 | `SrvPacketFrame` admits `516`-byte C2S frames, whereas `SrvDrainMessages` pops queue-1 nodes into a `512`-byte stack buffer (`4`-byte `client_id` + `508` payload bytes) while passing the unclipped length, truncating bytes `508..515` of an overlong `0x15` or `0x66` packet. | [I] | fn:sub_0052B100_SrvPacketFrame@0x0052B100, 0x0052B15D, fn:sub_0052CFE0_SrvDrainMessages@0x0052CFE0, 0x0052D049, fn:sub_006BEAD0_NetQueuePop@0x006BEAD0 | [net/messages](../net/messages.md#reimplementation-notes) n6 |
+| Q558 | Missing-glyph fallback splits by lookup mode: `FONT_LookupGlyphLatin` returns glyph `0` (`+0`) for `code > 0xFF`, whereas `FONT_LookupGlyphBSearch` caps its binary search at `1 001` iterations and returns glyph `31` (`+0x1B2`) on miss or `count = 0`. | [C] | fn:FONT_LookupGlyphLatin@0x00501650, fn:FONT_LookupGlyphBSearch@0x00501690, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n2 |
+| Q559 | `FONT_GetTextWidthN` (used by `FONT_WrapText`) strips `ÿc<d>` only when `i + 3 < nChars` (strictly less) and `'0' ≤ p[2] ≤ '6'`; `ÿc7..ÿc<`, `ÿC`, `ÿm` and slice-end escapes (`i + 3 == nChars`) are measured as three visible glyphs. | [C] | fn:FONT_GetTextWidthN@0x00501730, fn:FONT_WrapText@0x00502970, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n8 |
+| Q560 | `FONT_WrapText`'s outer loop tests `start <= len`, so a break landing on `end == len − 1` runs one extra iteration with `start = len` and appends an empty trailing line node. | [I] | fn:FONT_WrapText@0x00502970, 0x00502B45, 0x00502C26 | [client/fonts](../client/fonts.md#reimplementation-notes) n10 |
+| Q561 | `TEXTBOX_TruncateToWidth` and `FONT_TruncateWithEllipsis` measure with `FONT_GetRawWidthN` (no `ÿc` stripping) and stop at the first prefix `>= maxWidth` (not `>`), so an exact-width string is truncated. | [C] | fn:TEXTBOX_TruncateToWidth@0x004FBEE0, fn:FONT_TruncateWithEllipsis@0x00503EC0, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n11 |
 
 ### 5. Draw order and dead draws
 
@@ -522,6 +528,8 @@ flowchart LR
 | Q497 | The skill-tab bonus (stat 188) reaches a skill through its SkillDesc `SkillPage`, not through any Skills column. | [I] | 0x006441F5, 0x00644217, tbl:SkillDesc.txt:SkillPage | [skills/dispatch](../skills/dispatch.md#reimplementation-notes) n10 |
 | Q528 | An empty link slot is not a seam: `LevelBorderAdj` makes an adjacency node only for `Vis` ≠ 0 and `Warp` −1, and an empty slot also has `Warp` −1. | [C] | fn:sub_00677680_LevelBorderAdj@0x00677680, run:2026-10-15-drlg-outdoor | [drlg/outdoor](../drlg/outdoor.md#reimplementation-notes) n13 |
 | Q544 | `C2S 0x4C` (`TransmogrifyItem`) targets a type-`4` item (`UNIT_ITEM` or `0xFFFFFFFF` cancel) for dormant `Misc.txt:Transmogrify`, not an object or quest reward (Charsi, Larzuk, and Anya run through `C2S 0x38` action `0`). | [I] | fn:sub_0054C760_Pkt4CTransmogrifyItem@0x0054C760, 0x0054C782, 0x00563FE0, tbl:Misc.txt:Transmogrify, fn:NPC_MenuAction@0x00579D60 | [net/messages](../net/messages.md#reimplementation-notes) n9 |
+| Q562 | Horizontal advance always uses `Woo!` glyph `+0x03` (`tbl.width`), never the paired `.dc6` frame width — including six shipped Latin glyphs where `tbl.width > dc6.width` and five zero-width glyphs in `fontexocet8`. | [C] | fmt:font-tbl, fn:FONT_GetTextWidthN@0x00501730, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n3 |
+| Q563 | `FONT_IsValidChar` explicitly rejects `0xFF` before checking `g_FontValidCharBitmap`, accepting 192 byte values (`0x20..0x7E`, `0x91..0x92`, `0xA0..0xFE`) and rejecting 64. | [C] | fn:FONT_IsValidChar@0x00502550, data:g_FontValidCharBitmap@0x006DC9B8, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n12 |
 
 ### 7. Timing and frame edges
 
@@ -673,6 +681,12 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q553 | Uncalled `S2C 0x40` (`ItemFlags`, superseded by `0x7D`) sets flags when `+9 u32 set_flag != 0` and clears when `0`, opposite to community `bRemove` tables. | [I] | fn:sub_0053D270_SendItemFlags40@0x0053D270, fn:sub_0045E240_CltPkt40ItemFlags@0x0045E240, fn:ITEMS_SetFlag@0x006280D0, 0x006280E6, fn:sub_0053D440_SendSetItemFlags7D@0x0053D440 | [net/messages](../net/messages.md#reimplementation-notes) n13 |
 | Q554 | `S2C 0x6B` (`NpcActionXY`) and `0x6C` (`NpcAttackTarget`) carry live target coordinates, GUIDs and attack modes across `+5..11`, not padding (`2` `0x6B` and `5` `0x6C` packets in `run:2026-12-20-netmsg`). | [C] | fn:sub_0053BB00_SendMonActionXY6B@0x0053BB00, 0x0053BB1A, fn:sub_0045CF40_CltPkt6BMonActionXY@0x0045CF40, fn:sub_0053BAA0_SendMonAttackUnit6C@0x0053BAA0, 0x0053BABD, fn:sub_0045CFB0_CltPkt6CMonAttackUnit@0x0045CFB0, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n14 |
 | Q555 | Unread wire padding slots on `S2C 0x21` (`+10..11`), `0x22` (`+2`, `+10`), `0x2A` (`+3..6`), and `0x7E` (`+1..4`) carry live uninitialized server stack bytes (`run:2026-12-20-netmsg`), and 9-byte `C2S 0x1A`/`0x1B`/`0x1D`/`0x1E` read only `u8` at `+5` (`+6..8` unread); decoders must ignore unread slots. | [C] | fn:sub_0053C4A0_SendUnitSkill21@0x0053C4A0, fn:sub_0053C520_SendItemSkillCount22@0x0053C520, fn:sub_0053D740_SendNpcTransact2A@0x0053D740, fn:sub_0053DB70_SendLogonCheck7E@0x0053DB70, fn:sub_0054AD90_Pkt1AEquip@0x0054AD90, run:2026-11-16-sweep2-s4e-emu, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n16 |
+| Q564 | `FONT_LoadTbl` does not validate `"Woo!"` or `version`; across all binary xrefs, `Game.exe` reads only five `Woo!` fields (`header.count`, `header.height`, `glyph.code`, `glyph.width`, `glyph.frame`) and never references `unk_0b`, `glyph.height`, or the eight companion ASCII files (`default.tbl`, `fonter.tbl`, `readme.txt`, five `<font>.txt`). | [I] | fn:FONT_LoadTbl@0x00501580 | [client/fonts](../client/fonts.md#reimplementation-notes) n1 |
+| Q565 | In 2D renderers (`DDRAW_DrawFont`, `GDI_DrawFont`), `color = 0` draws unshifted white, `1..12` indexes `text_shifts[color]` at `D2GfxPaletteTables + 0xD0 + color × 4`, and negative `color` from `FONT_DrawText` reads backward out of bounds into `selected_shift` (`−1`), `inv_color_vars[15..0]` (`−2..−17`) and `light_levels[31..1]` (`−18..−48`). | [I] | fn:PALETTE_PushTables@0x004FB010, fn:DDRAW_DrawFont@0x005120A0, 0x00512130, fn:GDI_DrawFont@0x006C85A0, 0x006C8630 | [client/fonts](../client/fonts.md#reimplementation-notes) n5 |
+| Q566 | Because `UNICODE_Strncmp` returns `0` immediately when `*s1 == 0`, trailing `ÿ` or `ÿc` at end of string in `FONT_DrawText` resets `color = 0` and stops without drawing, whereas any other non-`'c'` follower (including `'C'`) draws `0x00FF` literally. | [C] | fn:FONT_DrawText@0x00501A80, fn:UNICODE_Strncmp@0x00526540, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n6 |
+| Q567 | `FONT_GetTextWidth` and `FONT_GetLineWidth` strip any `0x00FF` plus 2 units regardless of the middle character, adding glyph `'m'`'s width whenever `p[1]` matches `'m'` or `'M'` (case-insensitive via `UNICODE_Strnicmp`). | [C] | fn:FONT_GetTextWidth@0x00501840, fn:FONT_GetLineWidth@0x00501910, fn:UNICODE_Strnicmp@0x00526610, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n7 |
+| Q568 | `UNICODE_LoadFontMap` copies each 4-byte `default.map` pair by reading only low bytes `+0` and `+2`; `D2WinFont.cpp` never reads `default.map`, and all four `pairs`/`indices` ANSI↔UTF-16 converters (`0x00527B00..0x00527CA0`) have zero callers in `Game.exe`. | [I] | fn:UNICODE_LoadFontMap@0x00527790, 0x00527953 | [client/fonts](../client/fonts.md#reimplementation-notes) n13 |
+| Q569 | `FONT_DrawTextEx` ignores `g_FontLineSpacingNum` and hard-codes `-(height × 16) ÷ 10` on `'\n'`; unreferenced `FONT_DrawTextNoColor` enters an infinite loop whenever `len > 0`. | [I] | fn:FONT_DrawTextEx@0x00501C30, fn:FONT_DrawTextNoColor@0x00502190, 0x00502238, 0x00502267 | [client/fonts](../client/fonts.md#reimplementation-notes) n14 |
 
 ## Crash and hang paths
 
@@ -750,6 +764,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [anim/README](../anim/README.md#reimplementation-notes) | 2 | 2 | — | — | — | — | — |
 | [anim/timing](../anim/timing.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [chain/README](../chain/README.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
+| [client/fonts](../client/fonts.md#reimplementation-notes) | 14 | 14 | — | — | — | — | — |
 | [combat/damage](../combat/damage.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [combat/delivery](../combat/delivery.md#reimplementation-notes) | 15 | 15 | — | — | — | — | — |
 | [combat/README](../combat/README.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
@@ -805,7 +820,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 539 | 507 | — | — | — | — | — |
+| **Total** | 553 | 521 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states

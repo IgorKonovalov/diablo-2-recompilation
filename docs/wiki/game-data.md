@@ -4,6 +4,7 @@ based_on:
   - docs/specs/data/excel.md 2026-11-10
   - docs/specs/data/strings.md 2026-10-27
   - docs/specs/data/calc.md 2026-11-10
+  - docs/specs/client/fonts.md 2026-12-20
 ---
 
 # Game data: tables, strings and formulas
@@ -13,9 +14,10 @@ Much of what Diablo II does is driven by tables: which monsters a [level](../glo
 MonStats, TreasureClassEx, Weapons and about eighty more), in three string tables that hold the names and text
 shown on screen, and in small compiled formulas that some table cells carry instead of a plain number. This page explains how the game finds and loads
 those files, how a record is addressed, how one table points at another, how a stored number becomes a name on
-screen, and how a formula is run. It restates four specs: the [data overview](../specs/data/README.md),
-[excel tables](../specs/data/excel.md), [string tables](../specs/data/strings.md) and
-[calc formulas](../specs/data/calc.md). The loading happens once, at program start, before any game exists, and it
+screen, how bitmap fonts measure, colour and wrap that text, and how a formula is run. It restates five specs: the
+[data overview](../specs/data/README.md), [excel tables](../specs/data/excel.md),
+[string tables](../specs/data/strings.md), [calc formulas](../specs/data/calc.md) and
+[bitmap fonts](../specs/client/fonts.md). The loading happens once, at program start, before any game exists, and it
 draws no random number; formulas are evaluated later, when the game needs a value, and only a formula's `rand` can
 draw (below).
 
@@ -282,6 +284,58 @@ One loader shows how a key lookup can silently fail: the gems table loader build
 version, hold the gem's compiled item index rather than its code text, so the lookups miss (the run saw 68 such keys)
 and every gem stores 0 there. This is confirmed: the 68 logged keys are exactly those bytes of the 68 gem records.
 
+## Bitmap fonts and text layout
+
+Every line of in-game text is drawn from one of **14 bitmap fonts** (IDs 0 to 13: `Font8`, `Font16`, `Font30`,
+`Font42`, `FontFormal10`, `FontFormal12`, `Font6`, `Font24`, `FontFormal11`, `FontExocet10`, `FontRidiculous`,
+`FontExocet8`, `ReallyTheLastSucker` and `FontInGameChat`), each backed by a binary `Woo!` metric `.tbl` file and a
+paired 256-frame `.dc6` glyph atlas ([bitmap fonts § A](../specs/client/fonts.md#a-font-registry-language-dispatch-and-lazy-loading)).
+At startup the game selects the charset directory (`Latin\`, `JPN\`, `KOR\`, `CHI\`, `LATIN2\`, `CYR\`, or `LATIN\`
+with a Korean chat override), vertical spacing ratios and glyph-lookup routine from the active language, preloads
+`Font16`, and lazy-loads the other 13 fonts on demand while evicting idle `.dc6` atlases (read from the code).
+Across the entire binary, the game reads only five fields from a `Woo!` `.tbl` file — header `count` and `height`,
+and each glyph's `code`, `width` and `frame` — and never validates the `"Woo!"` header or opens the eight companion
+ASCII files (`default.tbl`, `fonter.tbl`, `readme.txt` and the five `<font>.txt` width lists) (read from the code).
+
+**Glyph lookup and widths.** For Latin languages, codepoints 0–255 index directly into the glyph array and anything
+above 255 falls back to glyph 0; for non-Latin languages, a binary search over `count` records (capped at 1 001 steps)
+falls back to glyph 31 on a miss or empty table. Every width calculation and draw step advances by the `.tbl` glyph
+width rather than the `.dc6` sprite width — including six shipped Latin glyphs (`'W'` in five fonts and `'w'` in
+`fontridiculous`) where the metric width exceeds the sprite width, and five zero-width glyphs in `fontexocet8`. All of
+these lookup and width rules are confirmed under an emulator against a Python model
+([bitmap fonts § B](../specs/client/fonts.md#b-glyph-lookup-and-missing-glyph-fallback)).
+
+**Colour escapes (`ÿc`) and four distinct parsers.** Inline colour changes use the three-character sequence
+`ÿc<codeByte>` (starting with `0x00FF`). Four different routines parse `0x00FF` differently, all confirmed under an
+emulator ([bitmap fonts §§ C–D](../specs/client/fonts.md#c-ÿc--ÿm-escape-parsing-and-pl2-colour-mapping)):
+
+- **Coloured drawing** checks lowercase `'c'` case-sensitively and computes `codeByte - 0x30` with a **signed** `< 13`
+  test: `'0'` through `'<'` select palette text-colour slots 0–12 (white, red, green, blue, gold, grey, black, tan,
+  orange, yellow, dark green, purple, medium green), anything `>= '='` clamps to 0, a trailing `ÿ` or `ÿc` at end of
+  string resets colour to 0 and stops without drawing, and any other follower draws `ÿ` literally. Because the `< 13`
+  comparison is signed, codes below `'0'` (such as `ÿc/` for −1) pass a negative colour index through unchanged; in the
+  2D renderers, negative indices read backward out of the text-shift pointer table into `selected_shift`,
+  `inv_color_vars` and `light_levels` (read from the code). Each newline steps `y` **upward** by
+  `-(height × lineSpacingNum) ÷ 10`, and centered lines offset by an arithmetic right shift `(boxWidth - lineWidth) >> 1`.
+- **Full-string and single-line width measurement** skip 3 units on **any** `0x00FF`, adding the width of glyph `'m'`
+  whenever the second character is `'m'` or `'M'` (for scrolling speech monster icons) and 0 otherwise.
+- **Prefix width measurement** (used by word wrapping) skips `ÿc0`–`ÿc6` only when strictly before the slice end
+  (`i + 3 < nChars`); colours `ÿc7`–`ÿc<` and slice-end escapes are measured as three visible glyphs.
+- **Raw width measurement** (used by truncation) strips nothing.
+
+**Wrapping, truncation, tooltips and `default.map`.** The word-break predicate uses ASCII whitespace for Latin,
+Korean, Polish and Russian, and CJK kinsoku plus alphanumeric rules for Japanese and Chinese (confirmed under an
+emulator). The multi-line word wrapper scans backward with the prefix width function, retreats to a word break (or
+hard-breaks an unbroken token), and trims at most one leading whitespace character (first line confirmed under an
+emulator; multi-line continuation and an extra empty trailing line when a break lands at `len - 1` are read from the
+code). Both truncation helpers measure raw widths and stop at the first prefix `>= maxWidth`, so an exact-width string
+is truncated (confirmed under an emulator). The allowed-character check explicitly rejects `0xFF` and accepts 192 of
+256 byte values (confirmed across all 256 bytes under an emulator). Tall hover tooltips automatically step down from
+`Font16` to `Font8` to `Font6` while the measured height exceeds `screen_h - 10` (read from the code). Finally, the
+font renderer never reads `default.map`: only the string-table character counter calls into its byte ranges, while its
+four ANSI-to-Unicode converters have zero callers in the binary (read from the code; the binary-search lookup itself
+is confirmed under an emulator) ([bitmap fonts §§ E–H](../specs/client/fonts.md#e-tooltip-wrappers-and-auto-downsizing)).
+
 ## Calc formulas
 
 Some cells hold a [calc formula](../glossary.md) rather than a number: a skill's damage or duration, a number in a
@@ -393,7 +447,8 @@ level 4 takes the else-branch, 2 + 4 ÷ 3 = 3, also logged as 3.
 ## What is not known yet
 
 From the open questions of [excel](../specs/data/excel.md#open-questions),
-[strings](../specs/data/strings.md#open-questions) and [calc](../specs/data/calc.md#open-questions):
+[strings](../specs/data/strings.md#open-questions), [calc](../specs/data/calc.md#open-questions) and
+[bitmap fonts](../specs/client/fonts.md#open-questions):
 
 - The place of the two optional archives in the search order is read from the code only; the install has neither.
 - Whether anything reads two MonStats padding bytes during a game is open; nothing writes them between the load and
@@ -405,11 +460,15 @@ From the open questions of [excel](../specs/data/excel.md#open-questions),
   argument (the used item) is read from the code and no stock formula reads it; hovering over the potions of one run
   evaluated nothing, but which items would evaluate a formula on a hover is not read; the crash on the smallest integer
   divided by −1 cannot be shown under an emulator.
+- For bitmap fonts, how the hardware 3D renderers (Direct3D and Glide) look up text tint colours from the colour index,
+  multi-line wrap continuation past the first heap allocation, and non-Latin `.tbl`/`default.map` files (not shipped in
+  the English install) remain open.
 
 ## Where to read more
 
 - The specs: [data overview](../specs/data/README.md#files), [excel tables](../specs/data/excel.md#algorithm),
-  [string tables](../specs/data/strings.md#algorithm), [calc formulas](../specs/data/calc.md#algorithm).
+  [string tables](../specs/data/strings.md#algorithm), [calc formulas](../specs/data/calc.md#algorithm),
+  [bitmap fonts](../specs/client/fonts.md#algorithm).
 - The [glossary](../glossary.md) for TC index, item index, string index and key, and calc formula.
 - Related wiki pages: [randomness](randomness.md) for `rand` and seeds; [items](items.md), [monsters](monsters.md)
   and [levels](levels.md) for what the game does with these tables.
