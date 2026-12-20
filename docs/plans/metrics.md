@@ -928,6 +928,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/p73p4` review | 0073 P4 | architect-review | 0 | 8 | 5 | — | accept (Tier A) | 0; clean-room triage & conformance sync, outside Tier B audit count |
 | 2026-12-19 | `lane/r61p1b` | 0061 P1.2 | reverser-static | 2 516 102 | 257 | 58 | — | — | — |
 | 2026-12-20 | `lane/r61p1b` check | 0061 P1.2 | architect-check | 0 | 9 | 7 | — | accept with fixes (Tier B) | 2: misread 1, other 1 (4th Tier B after the n66sb audit) |
+| 2026-12-20 | `lane/r61p1c` | 0061 P1.3 | reverser-static | 1 095 724 | 154 | 41 | — | — | — |
+| 2026-12-20 | `lane/r61p1c` review | 0061 P1.3 | architect-review | 0 | 8 | 5 | — | accept (Tier A) | 0; verdict lane per ADR-0030, outside the Tier B audit count |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
