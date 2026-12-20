@@ -68,3 +68,14 @@ How does the client assemble a unit's sprite layers from COF descriptors, COF bu
 ## Implementation log
 
 _(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_
+
+### 2026-12-20 — Phase 1: monster colour .dat files, .pl2 audit and Clt* function index (lane/a78p1, archivist)
+
+- **Palettes & monster colour `.dat` files (`docs/formats/palette.md`, `docs/formats/README.md`, `tools/palette.py`, `tools/test_palette.py`):**
+  - `[C]` Accounted for every byte of all `18` `pal.dat` (`768 B` each), all `16` `pal.pl2` (`7 090 541 B` total), and all `72` monster colour `.dat` files (`70` `monsters/*/cof/palshift.dat` × `2 048 B` = `8 × 256`, `65` distinct sha256, `306` identity / `254` non-identity maps; `1` `randtransforms.dat` `7 680 B` = `30 × 256`, all non-identity; `1` `greenblood.dat` `256 B`, `26` changed indices; index `0→0` and `255→255` in every map).
+  - **Surprises:** (a) the previously unexplained 259-byte difference in `loading/pal.pl2` (`442 916 B` vs `443 175 B` in the other 15 files) is exact: `0x6B600` fixed prefix + `N × (3 + 256)` text-colour triples & shifts, with `N = 12` in `loading` and `N = 13` in the other 15 (appending `00 c8 00`); (b) `0x5A700..0x5B500` (`14 × 256 = 3 584 B`) is all-zero in 16/16 `.pl2` files, `0x33500` (additive) and `0x43500` (multiplicative) are 100% symmetric in 16/16, while `0x5B500` is asymmetric; (c) only monster token `sk` has non-identity `palshift.dat` maps in slots 0 and 1.
+- **Client skill/missile function index & visual table columns (`tools/clt_skills_survey.py`, `docs/tables/{Skills,Missiles,Overlay,Composit,compcode,MonStats2}.md`):**
+  - `[C]` `Skills.txt` (`357` rows): `cltstfunc` `51` distinct (`106` rows), `cltdofunc` `74` distinct (`131` rows), `cltprgfunc1..3` `12` distinct (`21` refs; union with `cltdofunc` = `86`), `ItemCltEffect` `2` distinct (`10`, `96`, `3` rows), `cltcalc1..3` `18/6/4`.
+  - `[C]` `Missiles.txt` (`684` rows): `pCltDoFunc` `65` distinct (`682` rows), `pCltHitFunc` `46` distinct (`115` rows; row 568 `royalstrikechainlightning` has commented `'*16'` → `0` in `.bin`), `CltSubMissile1..3` `102` and `CltHitSubMissile1..4` `112` (all `214` resolve, `0` unresolved), `CltCalc1` `3`, `CHitCalc1` `1`.
+  - `[C]` `Overlay.txt` (`293` rows, `1` `Expansion` marker skipped), `Composit.txt` (`16` rows), `compcode.txt` (`115` rows), `MonStats2.txt` (`609` rows, `1` `Expansion` marker skipped; all `1 831` `HDv..S8v` variant cells resolve against `compcode.txt`).
+- **Gate & tests:** registered `palette` and `clt_skills` in `tools/gate.py` with baselines in `tools/gate/baselines/{palette,clt_skills}.txt`; `tools/test_palette.py` (5/5 OK), `tools/gate.py` and `tools/gate.py --full=palette,clt_skills` green (`0` errors).

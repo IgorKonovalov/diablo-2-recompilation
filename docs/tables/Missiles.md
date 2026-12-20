@@ -467,6 +467,16 @@ named boundary only.
 - `[I]` **Path request columns (plan 0054 P0).** `Size` (`+0x18A`) is the size a missile's path takes for `PATH_PatternFromSize` (see [PathTypes](PathTypes.md#columns-a-request-reads)). No Missiles column chooses a path type: the type is a constant in the code that creates the missile (`PathTypes § Stock rows that reach a type`). `[L]` Missiles row 195 `lightunique` (the H1 class-195 cases) is named by no cell of Skills, MonStats, MonStats2, Objects or Levels. `[C]` Class 195 has 176 logged creations in the three skills runs, every one matching the type-10 walk's predicted draws (38 each, [path/0003 § 10](../findings/path/0003-short-planners.md#10-missiles-h1-and-the-other-callback)); `[L]` what creates it stays unread.
 
 
+## Client function index (plan 0078 Phase 1)
+
+`[C]` Surveyed over all `684` stock rows by `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`, `errors=0`):
+
+- **`pCltDoFunc` (`65` distinct non-zero IDs, `682` rows):** `1..11, 13, 15..66, 68` (largest families: `1` with 511 rows, `5` with 19 rows, `8` and `11` with 16 rows each, `4` with 14 rows).
+- **`pCltHitFunc` (`46` distinct non-zero IDs, `115` rows):** `1..3, 9..14, 16, 18..19, 24..26, 28..34, 36..44, 46..48, 50..57, 60..63` (largest families: `10` with 23 rows, `19` with 11 rows, `2`/`29`/`44` with 6 rows each). Row 568 (`royalstrikechainlightning`) carries `'*16'` in `.txt` (commented out; compiles to `0` in `.bin`).
+- **Client sub-missiles and calcs:** `CltSubMissile1..3` set in `79` / `17` / `6` rows (`102` total) and `CltHitSubMissile1..4` set in `74` / `28` / `7` / `3` rows (`112` total); all `214` resolve to `Missiles.txt` names (`0` unresolved). `CltCalc1` set in `3` rows, `CHitCalc1` in `1` row; `CltParam1..5` in `86` / `47` / `29` / `4` / `2` rows; `cHitPar1..3` in `39` / `27` / `11` rows; `ProgOverlay` in `29` rows; `CltSrcTown` non-zero in `14` rows.
+- `[L]` Exact client missile dispatch-table indexing and per-ID behaviour are read in Plan 0078 Phase 2c.
+
+
 ## Open questions
 
 - `[L]` Every meaning not tagged in the tables. The parameters, calcs and links as the do, hit and damage functions of

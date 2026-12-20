@@ -39,6 +39,15 @@
 - `[I]` Readers (plan 0068 Phase 2, [data/0006 § 3.1](../findings/data/0006-loaded-tables-and-bundles.md#31-overlays-count-on-the-server)): record columns are read by client drawing code only. The server reads the record count (`+0xBC0`) at 18 sites from `0x0056F23A` to `0x005DA7A5` and in `sub_00621E40_UnitSetOverlayStat` (the three examined bound an overlay id, `id < 0` or `id >= count` skips, before setting it on a unit or sending it), so no Overlay column (frames, timing) reaches a server rule; a reimplementation needs only the row count as that bound.
 - The record count is checked by the full-tier surveys: `excel` (`.bin` count against `.txt` data rows) and `excel_layout` (every `.bin` cell against its `.txt` cell, layout in `tools/excel_layouts.py`) (`python3 -I tools/gate.py --full`).
 
+## Client visual column summary (plan 0078 Phase 1)
+
+`[C]` Surveyed over all `293` data rows (`1` `Expansion` marker skipped) by `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`):
+
+- `PreDraw` = `1` in `61` rows (`0` in `232`); `1ofN > 1` in `2` rows (`1`: `291`, `2`: `1`, `3`: `1`); `Dir` non-zero in `0` rows.
+- `Trans` non-zero in `290` rows (`0`: `3`, `3`: `284`, `5`: `5`, `8`: `1`); `LoopWaitTime` non-zero in `5` rows; `InitRadius` non-zero in `82` rows; `Radius` non-zero in `82` rows.
+- `Open` = `1` in `100` rows; `Beta` = `1` in `103` rows; `LocalBlood` = `1` in `4` rows.
+- `[L]` Runtime overlay lifecycle, blend-mode mapping (`Trans` → `.pl2` sub-table) and positioning are read in Plan 0078 Phase 2b.
+
 ## Open questions
 
 - None for the rule-bearing columns; the rest is presentation (client only).

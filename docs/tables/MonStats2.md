@@ -360,6 +360,17 @@ The mode flags and the timing columns, from the layout ([§ Record layout](#reco
 - `[L]` Whether `d<mode>` matches the COF's direction count, and what the `*mv` modes' step moves, is plan 0050
   Phase 1.3.
 
+## Client visual columns (plan 0078 Phase 1)
+
+`[C]` Surveyed over all `609` data rows (`1` `Expansion` marker skipped) by `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`, `errors=0`):
+
+- **Component variant lists (`HDv..S8v`):** non-blank in `596` rows (`1 831` cells total); every comma-separated token resolves to a `compcode.txt` code (`0` unresolved).
+- **Weapon class (`BaseW`):** `8` distinct values across all `609` rows: `hth` (`541`), `1hs` (`26`), `bow` (`16`), `2hs` (`13`), `1ht` (`6`), `2ht` (`5`), `fgt` (`1`), `mgk` (`1`).
+- **Animation mode flags (`mDT..mRN`):** `mDT` `519`, `mNU` `585`, `mWL` `476`, `mGH` `403`, `mA1` `450`, `mA2` `217`, `mBL` `51`, `mSC` `41`, `mS1` `238`, `mS2` `60`, `mS3` `25`, `mS4` `15`, `mDD` `524`, `mKB` `377`, `mSQ` `384`, `mRN` `57`.
+- **Visual/palette/special flags:** `InfernoLen > 1` in `8` rows (`6`: 1, `7`: 1, `14`: 6; `1` in `601`); `restore` non-zero in `591` (`0`: 18, `1`: 574, `2`: 17); `corpseSel` = `1` in `394`; `Shadow` = `1` in `588`; `noUniqueShift` = `1` in `106`; `compositeDeath` = `1` in `142`; `localBlood` non-zero in `151` (`1`: 80, `2`: 71); `Bleed` non-zero in `319` (`1`: 258, `2`: 61); `Light` non-zero in `100`.
+- **Difficulty palette shift (`Utrans`, `Utrans(N)`, `Utrans(H)`):** set in `15` rows each (`2`/`3`/`4`: 12 rows per difficulty, `5`: 1 row, `255`: 2 rows; blank in `594`).
+- `[L]` Exact client colour-shift selection (`Utrans*`, `noUniqueShift`, `localBlood` → `palshift.dat`/`randtransforms.dat`/`greenblood.dat`) is read in Plan 0078 Phase 2a.
+
 ## Interpretation notes
 
 - `[C]` `HD` … `S8` (component present) and the `*v` lists are not the same thing by data: `HD` is set in 146 rows

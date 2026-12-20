@@ -190,9 +190,15 @@ SURVEYS = [
     # plan 0077 P1: the 16 local/font/latin/*.tbl files (14 Woo! binary + 2 ASCII), default.map (KAMAP),
     # 14 paired font .dc6 atlases, and 6 .txt files (docs/formats/font-tbl.md)
     Survey("font_tbl", ["tools/font_tbl.py", "survey", "workspace/merged"]),
+    # plan 0078 P1: all 18 pal.dat, 16 pal.pl2 sub-table partitions and 72 monster colour .dat files
+    # (docs/formats/palette.md)
+    Survey("palette", ["tools/palette.py", "survey", "workspace/merged"]),
     # items/palette/*.dat: 21 x 256 split, colors.txt row count, colour-family soft check
     # (family_bad=9: muted grey2/invgrey reds and purples, docs/formats/item-palette.md)
     Survey("itempal", ["tools/palette.py", "itempal", "workspace/merged"]),
+    # plan 0078 P1: client skill/missile function IDs and client visual table columns
+    # (docs/tables/{Skills,Missiles,Overlay,Composit,compcode,MonStats2}.md)
+    Survey("clt_skills", ["tools/clt_skills_survey.py", "workspace/merged/data/global/excel"]),
     # plan 0022 P0: LvlMaze rows vs maze levels, maze preset ranges, Vis/Warp links, LvlWarp Direction
     # (docs/tables/LvlMaze.md, LvlPrest.md, Levels.md)
     Survey("maze", ["tools/maze_survey.py", "workspace/merged/data/global/excel", "--quiet"]),

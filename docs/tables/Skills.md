@@ -1102,6 +1102,18 @@ The animation, sequence and delay columns, by the layout of [§ Animation, range
 - `[I]` **Path types (plan 0054 P0).** The `srvstfunc` / `srvdofunc` numbers tied to a path type by the findings (start 38 type 7, start 48 type 2, do 73 type 14, do 103 type 1, do 117 type 10) and the five stock rows they select are in [PathTypes § Stock rows that reach a type](PathTypes.md#stock-rows-that-reach-a-type); the type is set by the function, not read from a column.
 
 
+## Client function index (plan 0078 Phase 1)
+
+`[C]` Surveyed over all `357` stock rows by `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`, `errors=0`):
+
+- **`cltstfunc` (`51` distinct non-zero IDs, `106` rows):** `1..9, 11..15, 17..42, 44..53, 82` (largest families: `11` with 19 rows, `18` with 13 rows, `47` with 5 rows, `48` with 4 rows).
+- **`cltdofunc` (`74` distinct non-zero IDs, `131` rows):** `1..8, 16..64, 66..79, 81, 94..95` (largest families: `25` with 14 rows, `30` with 13 rows, `28` with 5 rows, `17`/`23`/`26`/`54` with 4 rows each).
+- **`cltprgfunc1..3` (`12` distinct non-zero IDs, `21` cell references):** `9..15, 83..84, 91..93` (disjoint from `cltdofunc`; union `cltdofunc ∪ cltprgfunc1..3` = `86` distinct IDs).
+- **`ItemCltEffect` (`2` distinct non-zero IDs, `3` rows):** `10` (2 rows), `96` (1 row).
+- **Client calcs, missiles and overlays:** `cltcalc1..3` set in `18` / `6` / `4` rows; `cltmissile` / `cltmissilea..d` set in `51` / `119` / `41` / `31` / `1` rows; overlay links `castoverlay` `50`, `cltoverlaya` `5`, `cltoverlayb` `2`, `tgtoverlay` `5`, `prgoverlay` `6`, `srvoverlay` `8`, `sumoverlay` `2`, `ItemCastOverlay` `13`.
+- `[L]` Exact client dispatch-table indexing and per-ID behaviour are read in Plan 0078 Phase 2c.
+
+
 ## Open questions
 
 - `[L]` How the per-class lists at `DataTables+0xBA4..+0xBAC` are built at load (their builder is not read). What
