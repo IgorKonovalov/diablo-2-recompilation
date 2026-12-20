@@ -19,12 +19,15 @@ Usage:
     tools/ghidra.sh emuboundary workspace/logs/r81p2/cases.txt workspace/logs/r81p2/mem.spec \\
     > workspace/logs/r81p2/emu.out
   python3 -I tools/audio_model.py check --out-dir workspace/logs/r81p2
+  python3 -I tools/audio_model.py check-live workspace/logs/r81p3/r81p3-s1-*.log
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
+import hashlib
 import json
 import math
 import os
@@ -156,6 +159,197 @@ def client_player_range(seed: list[int], n: int) -> int:
     return seed[0] % n
 
 
+def client_player_range_lo_hi(seed: list[int], lo: int, hi: int) -> int:
+    """fn:sub_004E4100_ClientPlayerRangeLoHi@0x004E4100."""
+    return lo + client_player_range(seed, hi - lo + 1)
+
+
+def client_player_range_sym(seed: list[int], n: int) -> int:
+    """fn:sub_004E4120_ClientPlayerRangeSym@0x004E4120."""
+    return client_player_range(seed, 2 * n + 1) - n
+
+
+SOUND_ENV_SIZE = 0x58
+SOUND_ENV_COLS_BEFORE = ["Song", "Day Ambience", "Night Ambience", "Day Event", "Night Event", "Event Delay"]
+SOUND_ENV_COLS_AFTER = [
+    "Material 1", "Material 2",
+    "EAX Environ", "EAX Env Size", "EAX Env Diff", "EAX Room Vol", "EAX Room HF",
+    "EAX Decay Time", "EAX Decay HF", "EAX Reflect", "EAX Reflect Delay",
+    "EAX Reverb", "EAX Rev Delay", "EAX Room Roll", "EAX Air Absorb",
+]
+EPS_DB_F64 = 9.999999747378752e-05  # (double)(float)1e-4 at 0x006DEB28
+VA_PLAYER_VOICE_TABLE = 0x0072A008
+
+
+def load_soundenviron_txt(path: Path) -> list[dict]:
+    """Load SoundEnviron.txt into 50 row dicts matching SoundTablesLoad@0x00481950."""
+    with path.open("r", encoding="latin1", newline="") as f:
+        raw_rows = list(csv.DictReader(f, delimiter="\t"))
+    out = []
+    for i, r in enumerate(raw_rows):
+        def gi(c: str) -> int:
+            v = r.get(c, "").strip()
+            return int(v) if v else 0
+        rec = {"index": i, "handle": r.get("Handle", ""), "indoors": gi("Indoors") & 0xFF}
+        for c in SOUND_ENV_COLS_BEFORE + SOUND_ENV_COLS_AFTER:
+            rec[c] = gi(c)
+        out.append(rec)
+    return out
+
+
+def pack_soundenv_table(rows: list[dict]) -> bytes:
+    """Pack SoundEnviron rows into exact 0x58-byte records."""
+    buf = bytearray(len(rows) * SOUND_ENV_SIZE)
+    for i, r in enumerate(rows):
+        base = i * SOUND_ENV_SIZE
+        for j, c in enumerate(SOUND_ENV_COLS_BEFORE):
+            struct.pack_into("<i", buf, base + j * 4, r[c])
+        buf[base + 0x18] = r["indoors"] & 0xFF
+        for j, c in enumerate(SOUND_ENV_COLS_AFTER):
+            struct.pack_into("<i", buf, base + 0x1C + j * 4, r[c])
+    return bytes(buf)
+
+
+def load_levels_soundenv(path: Path) -> dict[int, int]:
+    """Map Levels.txt Id -> SoundEnv."""
+    out: dict[int, int] = {}
+    with path.open("r", encoding="latin1", newline="") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            sid = r.get("Id", "").strip()
+            se = r.get("SoundEnv", "").strip()
+            if sid and se:
+                try:
+                    out[int(sid)] = int(se)
+                except ValueError:
+                    pass
+    return out
+
+
+def load_monsounds_lookup(excel_dir: Path, sounds_rows: list[dict]) -> tuple[dict[str, dict], dict[int, set[str]]]:
+    """Load MonSounds.txt (with sound-name -> Sounds.txt index) and MonStats/SuperUniques class -> MonSound names."""
+    name_to_sid = {r["sound"]: r["index"] for r in sounds_rows if r["sound"]}
+    ms_by_id: dict[str, dict] = {}
+    with (excel_dir / "monsounds.txt").open("r", encoding="latin1", newline="") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            mid = r.get("Id", "").strip()
+            if not mid:
+                continue
+            def gs(c: str) -> int:
+                v = r.get(c, "").strip()
+                return name_to_sid.get(v, 0) if v else 0
+            def gi(c: str, d: int = 0) -> int:
+                v = r.get(c, "").strip()
+                return int(v) if v else d
+            ms_by_id[mid] = {
+                "Attack1": gs("Attack1"), "Att1Del": gi("Att1Del"), "Att1Prb": gi("Att1Prb"),
+                "Weapon1": gs("Weapon1"), "Wea1Del": gi("Wea1Del"), "Wea1Vol": gi("Wea1Vol"),
+                "Attack2": gs("Attack2"), "Att2Del": gi("Att2Del"), "Att2Prb": gi("Att2Prb"),
+                "Weapon2": gs("Weapon2"), "Wea2Del": gi("Wea2Del"), "Wea2Vol": gi("Wea2Vol"),
+                "HitSound": gs("HitSound"), "HitDelay": gi("HitDelay"),
+                "DeathSound": gs("DeathSound"), "DeaDelay": gi("DeaDelay"),
+                "Neutral": gs("Neutral"), "Footstep": gs("Footstep"),
+            }
+    cls_to_ms: dict[int, set[str]] = {}
+    id_to_cls: dict[str, int] = {}
+    with (excel_dir / "monstats.txt").open("r", encoding="latin1", newline="") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            hc = r.get("hcIdx", "").strip()
+            if not hc:
+                continue
+            cls = int(hc)
+            mid_str = r.get("Id", "").strip()
+            if mid_str:
+                id_to_cls[mid_str] = cls
+            s = cls_to_ms.setdefault(cls, set())
+            for col in ("MonSound", "UMonSound"):
+                v = r.get(col, "").strip()
+                if v and v in ms_by_id:
+                    s.add(v)
+    su_path = excel_dir / "superuniques.txt"
+    if su_path.exists():
+        with su_path.open("r", encoding="latin1", newline="") as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                cname = r.get("Class", "").strip()
+                ms = r.get("MonSound", "").strip()
+                if cname in id_to_cls and ms in ms_by_id:
+                    cls_to_ms.setdefault(id_to_cls[cname], set()).add(ms)
+    return ms_by_id, cls_to_ms
+
+
+def sound_linear_to_db(lo: float, hi: float, v: float, *, mutate: str | None = None) -> float:
+    """fn:sub_005165F0_SoundLinearToDb@0x005165F0."""
+    vf, lof, hif = f32(v), f32(lo), f32(hi)
+    if vf <= lof + EPS_DB_F64:
+        return -10000.0
+    if vf >= hif - EPS_DB_F64:
+        return 0.0
+    coeff = -1000.0 if mutate == "db_1000_coeff" else -2000.0
+    # 0x00516640..0x0051665C: log10((hi - lo) / (v - lo)) * (-2000.0), stored to f32
+    return f32(math.log10((hif - lof) / (vf - lof)) * coeff)
+
+
+def sound_buf_vol_db(vol: int, master: int, occl: float, bflags: int, *, mutate: str | None = None) -> int:
+    """fn:sub_005157B0_SoundBufSetVolume@0x005157B0 (2D / software occlusion path)."""
+    v = c_div_trunc(master * vol, 255)
+    if (bflags & 4) == 0:
+        v = int((1.0 - f32(occl)) * v)
+    return int(sound_linear_to_db(0.0, 255.0, float(v), mutate=mutate))
+
+
+def sound_buf_pan_db(pan: int, *, mutate: str | None = None) -> int:
+    """fn:sub_00515890_SoundBufSetPan@0x00515890."""
+    if pan == 128:
+        return 0
+    if pan > 128:
+        return int(-sound_linear_to_db(0.0, 127.0, float(255 - pan), mutate=mutate))
+    return int(sound_linear_to_db(0.0, 127.0, float(pan), mutate=mutate))
+
+
+def sound_footstep_slot(base: int, mat: int, run: int, *, mutate: str | None = None) -> int:
+    """fn:sub_004CAEB0_UnitFootstepSoundSlot@0x004CAEB0."""
+    if base == 0:
+        return 0
+    sid = base
+    if 2 <= mat <= 6:
+        sid += 4 * (mat - 1)
+    if run != 0 and mutate != "fstep_no_run24":
+        sid += 24
+    return sid
+
+
+def music_next_block_offset(pos: int, blocks: list[int], *, mutate: str | None = None) -> int:
+    """fn:sub_004DCAA0_MusicTick@0x004DCAA0 Block 1..3 resume offset selection."""
+    b1, b2, b3 = blocks
+    off = 0
+    if mutate == "mus_blk_drop_b1":
+        b1 = -1
+    if 0 <= pos < b1:
+        off = b1
+    if b1 <= pos < b2:
+        off = b2
+    if b2 <= pos < b3:
+        off = b3
+    return off
+
+
+def sound_env_event_init(ev_delay: int, tick: int, seed: list[int], *, mutate: str | None = None) -> tuple[int, int]:
+    """fn:sub_004E42E0_SoundEnvTick@0x004E4529..0x004E4556 (2 client-seed draws)."""
+    span = ev_delay // (4 if mutate == "env_evt_div4" else 3)
+    delay = (ev_delay + client_player_range_sym(seed, span)) & 0xFFFFFFFF
+    last_tick = (tick - client_player_range(seed, delay)) & 0xFFFFFFFF
+    return delay, last_tick
+
+
+def sound_env_event_fire(ev_delay: int, seed: list[int], *, mutate: str | None = None) -> tuple[int, int, int]:
+    """fn:sub_004E42E0_SoundEnvTick@0x004E4585..0x004E45E3 (4 client-seed draws)."""
+    sign = 1 if client_player_range(seed, 2) != 0 else -1
+    lo = 400 if mutate == "env_evt_wrong_lo" else 450
+    x = sign * client_player_range_lo_hi(seed, lo, 750)
+    y = client_player_range_sym(seed, 100)
+    next_delay = (ev_delay + client_player_range_sym(seed, ev_delay // 3)) & 0xFFFFFFFF
+    return x, y, next_delay
+
+
 def load_sounds_txt(path: Path) -> list[dict]:
     """Load Sounds.txt and run SoundTablesLoad@0x00481950 post-pass."""
     with path.open("r", encoding="latin1", newline="") as f:
@@ -254,10 +448,10 @@ def pack_sounds_table(rows: list[dict]) -> bytes:
 def sound_build_path(sound_id: int, filename: str, *, mutate: str | None = None) -> tuple[bool, str]:
     """fn:sub_00482710_SoundBuildPath@0x00482710. Returns (ok, path_or_empty)."""
     u_local = (sound_id - 0xB76) & 0xFFFFFFFF
-    local_lim = 0x6BA if mutate == "path_local_off1" else 0x6BB
+    local_lim = 0x6BA if mutate == "path_local_off1" else (0 if mutate == "path_no_local" else 0x6BB)
     root = "DATA\\LOCAL" if u_local < local_lim else "DATA\\GLOBAL"
     u_music = (sound_id - 0x1231) & 0xFFFFFFFF
-    sub = "\\MUSIC\\" if u_music < 0x2A else "\\SFX\\"
+    sub = "\\MUSIC\\" if (u_music < 0x2A and mutate != "path_no_music") else "\\SFX\\"
     prefix = root + sub
     if len(prefix) + len(filename) < 0x50:
         return True, prefix + filename
@@ -434,7 +628,7 @@ def sound_channel_update_spatial(
     min_d = f32(sound_min_dist(row["falloff"]))
     max_d = f32(sound_max_dist(row["falloff"]))
     vol = node_vol
-    if row["music_vol"] != 0:
+    if row["music_vol"] != 0 and mutate != "spatial_no_music_vol":
         vol = c_div_trunc(music_vol * vol, 100)
     vol = c_div_trunc(sfx_vol * vol, 100)
     if menu_duck != 100:
@@ -538,6 +732,8 @@ def speech_sound_from_tbl_key(
     """fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650."""
     if enabled == 0 and mutate != "speech_ignore_en":
         return 0
+    if mutate == "speech_key_off1":
+        tbl_key_u16 = (tbl_key_u16 + 1) & 0xFFFF
     key_s16 = struct.unpack("<h", struct.pack("<H", tbl_key_u16 & 0xFFFF))[0]
     for snd_id, k in pairs:
         if struct.unpack("<h", struct.pack("<H", k & 0xFFFF))[0] == key_s16:
@@ -1339,19 +1535,460 @@ def cmd_check(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+# ---------------------------------------------------------------------------
+# Live --sound harness log checker (Plan 0081 Phase 3)
+# ---------------------------------------------------------------------------
+def _u32_to_f32(u: int) -> float:
+    return struct.unpack("<f", struct.pack("<I", u & 0xFFFFFFFF))[0]
+
+
+def _sounds_static_sha(rows: list[dict]) -> str:
+    packed = pack_sounds_table(rows)
+    h = hashlib.sha256()
+    for i in range(len(rows)):
+        b = i * SOUND_HDR_SIZE
+        h.update(packed[b : b + 0x50])
+        h.update(packed[b + 0x51 : b + 0x64])
+        h.update(packed[b + 0x80 : b + 0x81])
+    return h.hexdigest()
+
+
+def parse_live_logs(log_paths: list[Path]) -> tuple[list[tuple[str, str, dict]], int]:
+    """Parse AU* JSON event lines and count LOGERR lines across live logs."""
+    events: list[tuple[str, str, dict]] = []
+    logerrs = 0
+    for lp in log_paths:
+        with lp.open("r", encoding="latin1", errors="replace") as f:
+            for ln in f:
+                if " " not in ln:
+                    continue
+                tag, rest = ln.split(" ", 1)
+                if tag == "LOGERR":
+                    logerrs += 1
+                elif tag.startswith("AU"):
+                    try:
+                        events.append((lp.name, tag, json.loads(rest)))
+                    except json.JSONDecodeError:
+                        logerrs += 1
+    return events, logerrs
+
+
+def eval_live_events(
+    events: list[tuple[str, str, dict]],
+    *,
+    rows: list[dict],
+    env_rows: list[dict],
+    lvl_env: dict[int, int],
+    ms_by_id: dict[str, dict],
+    cls_to_ms: dict[int, set[str]],
+    npc_entries: dict[int, list[int]],
+    speech_pairs: list[tuple[int, int]],
+    plr_numpad_base: dict[int, int],
+    mutate: str | None = None,
+) -> tuple[dict[str, dict], dict]:
+    """Check every logged live audio event against the clean-room Python models."""
+    exp_sounds_sha = _sounds_static_sha(rows)
+    exp_env_sha = hashlib.sha256(pack_soundenv_table(env_rows)).hexdigest()
+    pos_songs = [r["Song"] for r in env_rows if r["Song"] > 0]
+    exp_min_song, exp_max_song = min(pos_songs), max(pos_songs)
+
+    stats: dict[str, dict] = {}
+    cov: dict = {
+        "wrap80_cases": 0,
+        "wrap80_sids": set(),
+        "alloc_kinds": collections.Counter(),
+        "pan_vals": set(),
+        "atten_vals": set(),
+        "d_ge2_cases": 0,
+        "d_lt2_cases": 0,
+        "mducks": set(),
+        "sducks": set(),
+        "music_vols": set(),
+        "songs_seen": set(),
+        "hysteresis_deltas": [],
+        "amb_switches": [],
+        "evt_init_cnt": 0,
+        "evt_fire_cnt": 0,
+        "fstep_mats": set(),
+        "mon_att": 0,
+        "mon_wea": 0,
+        "mon_hit": 0,
+        "mon_death": 0,
+        "mon_neu": 0,
+        "var_modes": collections.Counter(),
+        "speech_keys": [],
+        "pkt3f_phrases": [],
+        "stream_paths": set(),
+    }
+
+    def rec(fam: str, ok: bool, err: str = "") -> None:
+        st = stats.setdefault(fam, {"checked": 0, "ok": 0, "bad": 0, "first_err": None})
+        st["checked"] += 1
+        if ok:
+            st["ok"] += 1
+        else:
+            st["bad"] += 1
+            if st["first_err"] is None:
+                st["first_err"] = err
+
+    for fname, tag, d in events:
+        if tag == "AUTBL":
+            ov_ok = True
+            for k, v in d["overlaps"].items():
+                r = rows[int(k)]
+                if v != [r["group_size"], r["base_sound_id"], r["num_blocks"]]:
+                    ov_ok = False
+            ok = (
+                d["sounds_count"] == len(rows)
+                and d["env_count"] == len(env_rows)
+                and d["min_song"] == exp_min_song
+                and d["max_song"] == exp_max_song
+                and d["resume_ptr"] != 0
+                and d["sounds_sha"] == exp_sounds_sha
+                and d["env_sha"] == exp_env_sha
+                and ov_ok
+            )
+            rec("table_load", ok, f"{fname}: AUTBL mismatch cnt={d['sounds_count']}/{d['env_count']}")
+        elif tag == "AUMIXINIT":
+            exp_cf = [1, 1, 1, 1] + [0 if d["mode"] == 0 else (2 if d["mode"] == 1 else 6)] * 12
+            rec("mixer_init", d["mixer"] == 1 and d["chan_flags"] == exp_cf, f"{fname}: chan_flags={d['chan_flags']}")
+        elif tag == "AUPATH":
+            sid = d["sid"]
+            eok, ep = sound_build_path(sid, rows[sid]["filename"], mutate=mutate)
+            rec("build_path", eok and ep == d["path"], f"{fname}: sid={sid} got={d['path']!r} exp={ep!r}")
+        elif tag == "AUGRP":
+            if d["seed0"] is None or d["seed1"] is None:
+                continue
+            seed = list(d["seed0"])
+            ep = sound_group_pick(
+                d["sid"], rows, seed,
+                table_null=(d["tbl"] == 0),
+                last_played_override=tuple(d["lp"]),
+                mutate=mutate,
+            )
+            rec("group_pick", ep == d["ret"] and seed == d["seed1"],
+                f"{fname}: sid={d['sid']} gs={d['gs']} got=({d['ret']},{d['seed1']}) exp=({ep},{seed})")
+        elif tag == "AUVAR":
+            if d["seed0"] is None or d["seed1"] is None:
+                continue
+            seed = list(d["seed0"])
+            cls = d["cls"]
+            ent = list(npc_entries[cls]) if cls in npc_entries else None
+            if ent is not None and d["prev_lp"] is not None:
+                ent[4] = d["prev_lp"]
+            ep, elp = sound_variant_pick(cls, d["mode"], d["tod"], ent, rows, seed, mutate=mutate)
+            ok = (ep == d["ret"] and seed == d["seed1"] and (ent is None or elp == d["new_lp"]))
+            cov["var_modes"][d["mode"]] += 1
+            rec("variant_pick", ok, f"{fname}: cls={cls} mode={d['mode']} got={d['ret']} exp={ep}")
+        elif tag == "AUSPTBL":
+            er = speech_sound_from_tbl_key(d["key"], speech_pairs, d["en"], mutate=mutate)
+            cov["speech_keys"].append((d["key"], d["ret"]))
+            rec("speech_tbl", er == d["ret"], f"{fname}: key={d['key']} got={d['ret']} exp={er}")
+        elif tag == "AUPLAY":
+            dx, dy, dz = _u32_to_f32(d["dx_h"]), _u32_to_f32(d["dy_h"]), _u32_to_f32(d["dz_h"])
+            got_dsq = _u32_to_f32(d["dsq_h"])
+            exp_dsq = sound_set_pos(dx, dy, dz, mutate=mutate)
+            if d["is_plr"] == 1:
+                if mutate == "play_no_wrap80":
+                    exp_post = min(d["pre_prio"] + 0x50, 255)
+                else:
+                    exp_post = (d["pre_prio"] + 0x50) & 0xFF
+                if d["pre_prio"] + 0x50 >= 256:
+                    cov["wrap80_cases"] += 1
+                    cov["wrap80_sids"].add(d["sid"])
+            else:
+                exp_post = d["pre_prio"]
+            ok = (got_dsq == exp_dsq and d["post_prio"] == exp_post)
+            rec("play_prio_pos", ok,
+                f"{fname}: sid={d['sid']} is_plr={d['is_plr']} prio={d['pre_prio']}->{d['post_prio']} exp={exp_post} dsq={got_dsq}/{exp_dsq}")
+        elif tag == "AUALLOC":
+            slots = []
+            for s in d["slots"]:
+                n = s["node"]
+                n2 = None if n is None else {
+                    "addr": n["addr"], "prio": n["prio"], "start_tick": n["start_tick"],
+                    "dist_sq": _u32_to_f32(n["dsq_h"]),
+                }
+                slots.append({
+                    "idx": s["idx"], "addr": s["addr"], "flags": s["flags"],
+                    "is_playing": s["is_playing"], "node": n2,
+                })
+            inc = d["inc"]
+            inc2 = {
+                "addr": inc["addr"], "prio": inc["prio"], "start_tick": inc["start_tick"],
+                "dist_sq": _u32_to_f32(inc["dsq_h"]),
+            }
+            ea, _ = sound_channel_alloc(slots, d["want"], inc2, mutate=mutate)
+            cov["alloc_kinds"][d["kind"]] += 1
+            rec("chan_alloc", ea == d["ret"], f"{fname}: kind={d['kind']} got=0x{d['ret']:08X} exp=0x{ea:08X}")
+        elif tag == "AUPANVOL":
+            x, y, z = _u32_to_f32(d["x_h"]), _u32_to_f32(d["y_h"]), _u32_to_f32(d["z_h"])
+            dist = f32(math.sqrt(f32(x * x + y * y + z * z)))
+            if dist >= 2.0:
+                cov["d_ge2_cases"] += 1
+            else:
+                cov["d_lt2_cases"] += 1
+            cov["pan_vals"].add(d["pan"])
+            cov["atten_vals"].add(d["atten"])
+            ev, ep = sound_3d_to_2d_pan_vol(x, y, z, mutate=mutate)
+            rec("pan_vol_2d", (ev, ep) == (d["atten"], d["pan"]),
+                f"{fname}: ({x},{y},{z}) got=({d['atten']},{d['pan']}) exp=({ev},{ep})")
+        elif tag == "AUSPAT":
+            dx, dy, dz = _u32_to_f32(d["dx_h"]), _u32_to_f32(d["dy_h"]), _u32_to_f32(d["dz_h"])
+            cov["mducks"].add(d["menu_duck"])
+            cov["sducks"].add(d["solo_duck"])
+            cov["music_vols"].add(d["music_vol"])
+            ev, _ = sound_channel_update_spatial(
+                sound_id=d["sid"], row=rows[d["sid"]], node_vol=d["nvol"],
+                dx=dx, dy=dy, dz=dz, slot_flags=d["sflags"],
+                sfx_vol=d["sfx_vol"], music_vol=d["music_vol"],
+                menu_duck=d["menu_duck"], solo_duck=d["solo_duck"],
+                sound_mode=d["sound_mode"], bias_3d=d["bias_3d"], mixer_on=d["mixer_on"],
+                mutate=mutate,
+            )
+            if d["sflags"] == 0:
+                sx = f32(dx * SCALE_INV_320)
+                sy = f32(dy * SCALE_INV_320)
+                sz = f32(dz * SCALE_INV_320)
+                ea, ep = sound_3d_to_2d_pan_vol(sx, sy, sz, mutate=mutate)
+                efv = c_div_trunc(ev * ea, 255)
+                ok = (efv == d["final_vol"] and ea == d["atten"] and ep == d["pan"])
+                err = f"{fname}: 2D sid={d['sid']} got=({d['final_vol']},{d['atten']},{d['pan']}) exp=({efv},{ea},{ep})"
+            else:
+                ok = (ev == d["final_vol"] and d["pan"] is None)
+                err = f"{fname}: stereo sid={d['sid']} got={d['final_vol']} exp={ev}"
+            rec("spatial_vol", ok, err)
+        elif tag == "AUDBVOL":
+            occl = _u32_to_f32(d["occl_h"])
+            edb = sound_buf_vol_db(d["vol"], d["master"], occl, d["bflags"], mutate=mutate)
+            rec("linear_to_db", edb == d["db"], f"{fname}: vol={d['vol']} master={d['master']} got={d['db']} exp={edb}")
+        elif tag == "AUDBPAN":
+            edb = sound_buf_pan_db(d["pan"], mutate=mutate)
+            rec("linear_to_db", edb == d["db"], f"{fname}: pan={d['pan']} got={d['db']} exp={edb}")
+        elif tag == "AUCHSTART":
+            r = rows[d["sid"]]
+            band_ok = (d["chan"] < 4) if d["stereo"] != 0 else (4 <= d["chan"] < 16)
+            ok = (d["stream"] == r["stream"] and d["loop"] == r["loop"] and band_ok)
+            if d["stream"] != 0:
+                eok, ep = sound_build_path(d["sid"], r["filename"], mutate=mutate)
+                ok = ok and eok and d["path"] == ep
+                cov["stream_paths"].add(d["path"])
+            rec("chan_start", ok, f"{fname}: sid={d['sid']} chan={d['chan']} path={d['path']!r}")
+        elif tag == "AUENV":
+            if d["kind"] == "amb":
+                se = lvl_env.get(d["lvl"])
+                er = env_rows[d["env"]] if 0 <= d["env"] < len(env_rows) else None
+                ok = (se == d["env"] and er is not None and d["new_amb"] in (er["Day Ambience"], er["Night Ambience"]))
+                cov["amb_switches"].append((d["lvl"], d["old_amb"], d["new_amb"]))
+                rec("env_music", ok, f"{fname}: amb lvl={d['lvl']} env={d['env']} new={d['new_amb']}")
+            elif d["kind"] == "pin":
+                se = lvl_env.get(d["new_lvl"])
+                er = env_rows[se] if se is not None else None
+                ok = (er is not None and d["mat1"] == er["Material 1"] and d["mat2"] == er["Material 2"])
+                rec("env_music", ok, f"{fname}: pin lvl={d['new_lvl']} mat={d['mat1']},{d['mat2']}")
+        elif tag == "AUENVEVT":
+            if d["seed0"] is None or d["seed1"] is None:
+                continue
+            seed = list(d["seed0"])
+            if d["kind"] == "init":
+                ed, el = sound_env_event_init(d["ev_delay"], d["tick"], seed, mutate=mutate)
+                cov["evt_init_cnt"] += 1
+                ok = (ed == d["delay"] and el == d["last_tick"] and seed == d["seed1"])
+                rec("env_event_rng", ok, f"{fname}: evt_init got=({d['delay']},{d['last_tick']}) exp=({ed},{el})")
+            elif d["kind"] == "fire":
+                ex, ey, endel = sound_env_event_fire(d["ev_delay"], seed, mutate=mutate)
+                cov["evt_fire_cnt"] += 1
+                ok = (ex == d["x"] and ey == d["y"] and endel == d["next_delay"] and seed == d["seed1"])
+                rec("env_event_rng", ok, f"{fname}: evt_fire got=({d['x']},{d['y']},{d['next_delay']}) exp=({ex},{ey},{endel})")
+        elif tag == "AUMUS":
+            if d["kind"] == "song":
+                se = lvl_env.get(d["lvl"])
+                er = env_rows[se] if se is not None else None
+                hyst_ok = True
+                if d["old_song"] != 0:
+                    delta = (d["tick"] - d["enter_tick"]) & 0xFFFFFFFF
+                    cov["hysteresis_deltas"].append(delta)
+                    hyst_ok = (delta >= 75)
+                ok = (er is not None and d["new_song"] == er["Song"] and hyst_ok)
+                cov["songs_seen"].add(d["new_song"])
+                rec("env_music", ok, f"{fname}: song lvl={d['lvl']} old={d['old_song']} new={d['new_song']} dt={d['tick']-d['enter_tick']}")
+        elif tag == "AUMUSBLK":
+            r = rows[d["song"]]
+            exp_blks = [r["block1"], r["block2"], r["block3"]]
+            exp_off = music_next_block_offset(d["pos"], exp_blks, mutate=mutate)
+            ok = (d["blocks"] == exp_blks and d["new_off"] == exp_off)
+            rec("music_blocks", ok, f"{fname}: song={d['song']} pos={d['pos']} got={d['new_off']} exp={exp_off}")
+        elif tag == "AUMATK":
+            ms_names = cls_to_ms.get(d["ucls"], set())
+            ok = False
+            if d["part"] == "att":
+                cov["mon_att"] += 1
+                for mn in ms_names:
+                    m = ms_by_id[mn]
+                    k_sid = "Attack1" if d["mode"] == 4 else "Attack2"
+                    k_del = "Att1Del" if d["mode"] == 4 else "Att2Del"
+                    if m[k_sid] == d["sid"] and d["delay"] in (0, m[k_del]):
+                        ok = True
+                        break
+            else:
+                cov["mon_wea"] += 1
+                spd = max(d["anim_spd"], 1) if d["anim_spd"] != 0 else 1
+                for mn in ms_names:
+                    m = ms_by_id[mn]
+                    k_sid = "Weapon1" if d["mode"] == 4 else "Weapon2"
+                    k_del = "Wea1Del" if d["mode"] == 4 else "Wea2Del"
+                    k_vol = "Wea1Vol" if d["mode"] == 4 else "Wea2Vol"
+                    exp_del = ((m[k_del] << 8) + 128) // spd
+                    if m[k_sid] == d["sid"] and m[k_vol] == d["vol"] and d["delay"] == exp_del:
+                        ok = True
+                        break
+            rec("monsounds", ok, f"{fname}: AUMATK {d}")
+        elif tag == "AUMHD":
+            ms_names = cls_to_ms.get(d["ucls"], set())
+            is_hit = d["mode"] in (3, 13)
+            if is_hit:
+                cov["mon_hit"] += 1
+            else:
+                cov["mon_death"] += 1
+            ok = False
+            for mn in ms_names:
+                m = ms_by_id[mn]
+                if is_hit and m["HitSound"] == d["sid"] and d["delay"] == m["HitDelay"]:
+                    ok = True
+                    break
+                if (not is_hit) and m["DeathSound"] == d["sid"] and d["delay"] == m["DeaDelay"]:
+                    ok = True
+                    break
+            rec("monsounds", ok, f"{fname}: AUMHD {d}")
+        elif tag == "AUMNEU":
+            cov["mon_neu"] += 1
+            ms_names = cls_to_ms.get(d["ucls"], set())
+            ok = any(ms_by_id[mn]["Neutral"] == d["sid"] for mn in ms_names)
+            rec("monsounds", ok, f"{fname}: AUMNEU {d}")
+        elif tag == "AUFSTEP":
+            cov["fstep_mats"].add((d["utype"], d["mat"], d["run"]))
+            esid = sound_footstep_slot(d["base"], d["mat"], d["run"], mutate=mutate)
+            rec("footstep_slot", esid == d["sid"], f"{fname}: fstep {d} exp={esid}")
+        elif tag == "AUPKT3F":
+            cov["pkt3f_phrases"].append(d["phrase"])
+            rec("net_voice", 0x19 <= d["phrase"] <= 0x20, f"{fname}: pkt3f {d}")
+        elif tag == "AUVOICE":
+            base = plr_numpad_base.get(d["ucls"])
+            esid = base + 2 * (d["evt"] - 0x19) if base is not None else -1
+            rec("net_voice", esid == d["sid"], f"{fname}: voice {d} exp={esid}")
+
+    return stats, cov
+
+
+def cmd_check_live(args: argparse.Namespace) -> None:
+    excel_dir = Path(args.excel_dir)
+    rows = load_sounds_txt(excel_dir / "sounds.txt")
+    env_rows = load_soundenviron_txt(excel_dir / "soundenviron.txt")
+    lvl_env = load_levels_soundenv(excel_dir / "levels.txt")
+    ms_by_id, cls_to_ms = load_monsounds_lookup(excel_dir, rows)
+
+    pe = PEImage(Path(args.game_exe))
+    npc_raw = pe.read(VA_NPC_TABLE_LO, VA_NPC_TABLE_HI - VA_NPC_TABLE_LO)
+    npc_entries = {cls: list(struct.unpack_from("<6i", npc_raw, va - VA_NPC_TABLE_LO))
+                   for cls, va in NPC_CLASS_TO_VA.items()}
+    sp_raw = pe.read(VA_SPEECH_PAIRS_LO, VA_SPEECH_PAIRS_HI - VA_SPEECH_PAIRS_LO)
+    speech_pairs: list[tuple[int, int]] = []
+    for off in range(0, len(sp_raw) - 8, 8):
+        sid, key = struct.unpack_from("<ii", sp_raw, off)
+        if sid == 0:
+            break
+        speech_pairs.append((sid, key))
+    pvp = struct.unpack("<7I", pe.read(VA_PLAYER_VOICE_TABLE, 28))
+    plr_numpad_base = {cls: struct.unpack("<I", pe.read(va + 0x20, 4))[0] for cls, va in enumerate(pvp)}
+
+    log_paths = [Path(p) for p in args.logs]
+    events, logerrs = parse_live_logs(log_paths)
+    common_kw = dict(
+        rows=rows, env_rows=env_rows, lvl_env=lvl_env, ms_by_id=ms_by_id,
+        cls_to_ms=cls_to_ms, npc_entries=npc_entries, speech_pairs=speech_pairs,
+        plr_numpad_base=plr_numpad_base,
+    )
+    stats, cov = eval_live_events(events, mutate=None, **common_kw)
+    total = sum(s["checked"] for s in stats.values())
+    ok = sum(s["ok"] for s in stats.values())
+    bad = sum(s["bad"] for s in stats.values())
+
+    # Single-rule negative controls (each must fail >= 1 live event in its target family)
+    live_controls = [
+        ("panvol_3db",           "pan_vol_2d"),
+        ("panvol_div15",         "pan_vol_2d"),
+        ("play_no_wrap80",       "play_prio_pos"),
+        ("spatial_no_falloff",   "spatial_vol"),
+        ("spatial_no_music_vol", "spatial_vol"),
+        ("spatial_duck_ui",      "spatial_vol"),
+        ("spatial_duck_solo",    "spatial_vol"),
+        ("group_no_hist",        "group_pick"),
+        ("path_no_local",        "build_path"),
+        ("path_no_music",        "build_path"),
+        ("alloc_evict_dist",     "chan_alloc"),
+        ("db_1000_coeff",        "linear_to_db"),
+        ("fstep_no_run24",       "footstep_slot"),
+        ("env_evt_wrong_lo",     "env_event_rng"),
+        ("mus_blk_drop_b1",      "music_blocks"),
+        ("speech_key_off1",      "speech_tbl"),
+    ]
+    ctrl_rows = []
+    ctrl_ok = 0
+    for mut, fam in live_controls:
+        mst, _ = eval_live_events(events, mutate=mut, **common_kw)
+        fbad = mst.get(fam, {}).get("bad", 0)
+        passed = fbad > 0
+        if passed:
+            ctrl_ok += 1
+        ctrl_rows.append((mut, fam, fbad, passed))
+
+    print(f"CHECK audio_live logs={len(log_paths)} total={total} ok={ok} mismatches={bad} logerrs={logerrs} controls={ctrl_ok}/{len(live_controls)}")
+    print("Per-family checks:")
+    for fam in sorted(stats):
+        st = stats[fam]
+        extra = f"  FIRST_ERR={st['first_err']}" if st["first_err"] else ""
+        print(f"  {fam:16s} : {st['checked']:5d} checked, {st['bad']:4d} mismatches{extra}")
+    print("Coverage highlights:")
+    print(f"  wrap80_cases     : {cov['wrap80_cases']} (sids={sorted(cov['wrap80_sids'])})")
+    print(f"  alloc_kinds      : {dict(cov['alloc_kinds'])}")
+    pmin = min(cov["pan_vals"]) if cov["pan_vals"] else None
+    pmax = max(cov["pan_vals"]) if cov["pan_vals"] else None
+    amin = min(cov["atten_vals"]) if cov["atten_vals"] else None
+    amax = max(cov["atten_vals"]) if cov["atten_vals"] else None
+    print(f"  pan_vol_2d       : pan=[{pmin}..{pmax}] ({len(cov['pan_vals'])} distinct), atten=[{amin}..{amax}] ({len(cov['atten_vals'])} distinct), d>=2={cov['d_ge2_cases']}, d<2={cov['d_lt2_cases']}")
+    print(f"  ducking          : menu_duck={len(cov['mducks'])} vals ([{min(cov['mducks']) if cov['mducks'] else None}..{max(cov['mducks']) if cov['mducks'] else None}]), solo_duck={len(cov['sducks'])} vals ([{min(cov['sducks']) if cov['sducks'] else None}..{max(cov['sducks']) if cov['sducks'] else None}]), music_vols={sorted(cov['music_vols'])}")
+    print(f"  env_music        : songs={sorted(cov['songs_seen'])}, hyst_deltas={cov['hysteresis_deltas']}, amb_switches={cov['amb_switches']}, evt_init={cov['evt_init_cnt']}, evt_fire={cov['evt_fire_cnt']}")
+    print(f"  monsounds        : att={cov['mon_att']}, wea={cov['mon_wea']}, hit={cov['mon_hit']}, death={cov['mon_death']}, neu={cov['mon_neu']}")
+    print(f"  footstep_mats    : {sorted(cov['fstep_mats'])}")
+    print(f"  npc_and_voice    : var_modes={dict(cov['var_modes'])}, speech_keys={cov['speech_keys']}, pkt3f={cov['pkt3f_phrases']}")
+    print(f"  stream_paths     : {sorted(cov['stream_paths'])}")
+    print("Negative controls (must fail >= 1 event each):")
+    for mut, fam, fbad, passed in ctrl_rows:
+        print(f"  {mut:22s} ({fam:14s}) : fails={fbad:5d} [{'PASS' if passed else 'FAIL'}]")
+
+    if bad != 0 or logerrs != 0 or ctrl_ok != len(live_controls):
+        sys.exit(1)
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Diablo II 1.14d audio model & ADR-0015 emulation harness")
+    ap = argparse.ArgumentParser(description="Diablo II 1.14d audio model, ADR-0015 emulation & live log checker")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("generate", "check"):
         p = sub.add_parser(name)
         p.add_argument("--out-dir", default="workspace/logs/r81p2")
         p.add_argument("--game-exe", default="workspace/install/app/game.exe")
         p.add_argument("--sounds-txt", default="workspace/merged/data/global/excel/sounds.txt")
+    pl = sub.add_parser("check-live")
+    pl.add_argument("logs", nargs="+")
+    pl.add_argument("--game-exe", default="workspace/install/app/game.exe")
+    pl.add_argument("--excel-dir", default="workspace/merged/data/global/excel")
     args = ap.parse_args()
     if args.cmd == "generate":
         cmd_generate(args)
-    else:
+    elif args.cmd == "check":
         cmd_check(args)
+    else:
+        cmd_check_live(args)
 
 
 if __name__ == "__main__":
