@@ -454,6 +454,8 @@ class Auditor:
     INTERP = re.compile(r"(?:^|[\s;|&(`])(?:\S*/)?(?:bash|sh|zsh|dash|ksh|python[0-9.]*|perl|ruby|node|source|eval|xargs|env|ssh|awk|sed|\.)(?=[\s;|&)`]|$)")
 
     SHELL = re.compile(r"(?:^|[\s;|&(`])(?:\S*/)?(?:bash|sh|zsh|dash|ksh|source|eval|xargs|env|ssh|\.)(?=[\s;|&)`]|$)")
+    WRAPPED_ABS_PATH = re.compile(r"""^[A-Za-z0-9_.]*\(?\\?['"](/[^'"\\\s)]+)\\?['"]\)?[,;:]?$""")
+    SED_REGEX = re.compile(r"^/(?:[^/\n]*[\s^$*+?\[\]()][^/\n]*)/(?:,/[^/\n]+/)?[pdq=!]*$")
 
     @classmethod
     def split_heredocs(cls, cmd):
@@ -525,6 +527,8 @@ class Auditor:
                     if m and m.group(1).split("/")[0].lower() in PROJECT_DIRS:
                         self.hits.append((line, tool, w, "a path inside a git revision"))
             exempt = self.exempt_script(seg)
+            is_sed = os.path.basename(seg[0]) == "sed"
+            sed_script_seen = False
             code = False
             for i, w in enumerate(seg):
                 if i == exempt:
@@ -536,12 +540,25 @@ class Auditor:
                     continue
                 if w in ("-c", "-e") and i > 0:
                     code = True
+                    if is_sed:
+                        sed_script_seen = True
+                    continue
+                if is_sed and w == "-f" and i > 0:
+                    sed_script_seen = True
                     continue
                 v = w
                 if v.startswith("-"):
                     if "=" not in v:
                         continue
                     v = v.split("=", 1)[1]
+                if is_sed and i > 0 and not sed_script_seen:
+                    sed_script_seen = True
+                    if self.SED_REGEX.match(v):
+                        continue
+                wm = self.WRAPPED_ABS_PATH.match(v)
+                if wm:
+                    self.check_path(line, tool, wm.group(1), cwd, strict=False)
+                    continue
                 if re.search(r"[\s{}$`]", v) and not v.startswith(("/", "./", "../", "~")):
                     continue
                 if v.startswith(("/", "~", "./", "../")) or "/" in v or v.lower() in PROJECT_DIRS:

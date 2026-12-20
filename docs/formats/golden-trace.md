@@ -68,9 +68,9 @@ predicted one. (A format rule of this project, not a game fact; `emit` writes an
 
 - `combat`: `event` (`"mas"`, `"melee"` or `"missile"`), `frame`, `difficulty` (0 to 2), `expansion` (0 or 1).
   - `"mas"` (`MonAttackStats`): adds `class_id` (`MonStats` row), `mode` (`Unit+0x10`) and `unit_seed` (`low:high`).
-  - `"melee"` and `"missile"`: add `role` (`0` player melee `pa`, `1` monster melee `ma`, `2` hireling melee `ha`, `3` monster/env missile `md`, `4` player/hireling missile `pm`), `attacker` and `defender` (each `{type, class_id, mode, flags, unit_flags, seed, stats}` where `flags` is `MonData+0x16` byte, `unit_flags` is `Unit+0xC4` u32, and `stats` maps decimal `"stat"` or `"stat:layer"` strings to signed 32-bit values). `"melee"` adds optional `ar_pct`, `mastery_ar_pct`, `auto_hit` (`1` on a running player defender without a hit roll), `build` (`{packet_in, src_dam, no_crit}` plus optional `weapon_class`, `base_phys`, `two_handed`, `mastery_ed`, `mastery_crit`) or `packet_in` (28 signed 32-bit ints when no `BD0..BD1` ran); `"missile"` adds `missile_id` (`Missiles` row), `missile_seed` (`low:high`), `packet_in` (28 signed 32-bit ints at `AD0`, or `MS0` when no delivery ran) and optional `use_block`. Both add optional `can_block` (`1`), `is_moving` (`1`), `weapon_block` (chance), and `deliver` (`{attacker_life, defender_life, handlers}` plus optional `def_mana_stam`, where `attacker_life` and `defender_life` are 6-int lists `[hp, max_hp, mana, max_mana, stam, max_stam]` in 256ths at `AD0`, `def_mana_stam` is `[def_mana, def_stam]` from `LE1` when present, and `handlers` lists `15` for `STATEVENT_CrushingBlow` and `16` for `STATEVENT_OpenWounds` in execution order). Observed only.
+  - `"melee"` and `"missile"`: add `role` (`0` player melee `pa`, `1` monster melee `ma`, `2` hireling melee `ha`, `3` monster/env missile `md`, `4` player/hireling missile `pm`), `attacker` and `defender` (each `{type, class_id, mode, flags, unit_flags, seed, stats}` where `flags` is `MonData+0x16` byte, `unit_flags` is `Unit+0xC4` u32, and `stats` maps decimal `"stat"` or `"stat:layer"` strings to signed 32-bit values). `"melee"` adds optional `ar_pct`, `mastery_ar_pct`, `auto_hit` (`1` on a running player defender without a hit roll), `build` (`{packet_in, src_dam, no_crit}` plus optional `weapon_class`, `base_phys`, `two_handed`, `mastery_ed`, `mastery_crit`) or `packet_in` (28 signed 32-bit ints when no `BD0..BD1` ran); `"missile"` adds `missile_id` (`Missiles` row), `missile_seed` (`low:high`), `packet_in` (28 signed 32-bit ints at `AD0`, or `MS0` when no delivery ran) and optional `use_block`. Both add optional `can_block` (`1`, the unified block-eligibility oracle for **both** players — shield check — and monsters — shield / `NoShldBlock` check), `is_moving` (`1`), `weapon_block` (chance), and `deliver` (`{attacker_life, defender_life, handlers}` plus optional `def_mana_stam`, where `attacker_life` and `defender_life` are 6-int lists `[hp, max_hp, mana, max_mana, stam, max_stam]` in 256ths at `AD0`, `def_mana_stam` is `[def_mana, def_stam]` from `LE1` when present, and `handlers` lists synthetic golden-trace handler IDs `15` for `STATEVENT_CrushingBlow` and `16` for `STATEVENT_OpenWounds` in execution order — note these two synthetic IDs are swapped relative to `ItemStatCost.itemeventfunc1`, where `15` is Open Wounds and `16` is Crushing Blow). Observed only.
 
-- `ai`: `mode` (`"first"` for the first-boundary think model of `tools/ai.py`, `"block"` for the full catalogue decision model of `tools/ai_model_check.py`), `ai` (`MonAi` row 0..147), `state` (`AiCtl+0x00` special-state row 0..17; `0` uses `ai`), `alt` (`0` primary think `+0x08`, `1` alternate think `+0x0C` in `g_MonAiTable` / `g_MonAiStateRows`), `class_id` (`MonStats` row, from which `aip1..8` and `Skill1..8`/`Sk1mode..8` are read — no table bytes are stored), `difficulty` (0 to 2), `frame`, `unit_mode`, `entry_seed` (`s0`) and `unit_seed` (`s`), `v14`, `v18`, `v1c` (signed 32-bit `AiCtl+0x14..+0x1C`), `unit_flags` (`Unit+0xC4` u32), `mon_flags` (`MonData+0x16` byte), `has_target` (`0` or `1`), `distance` (signed 32-bit sub-tiles), `melee` (`0` or `1`), `pos` (`[x, y]`), plus optional `target` (`[type, class_id, mode, align, x, y, flags]`), `param_head` (7 tagged words `[tag, val]`), `ctl_words` (non-zero `AiCtl` dwords outside `+0x14..+0x1C`, decimal byte-offset string to `[tag, val]`), `logger_rev`, `rev_words` (string code `"1".."20"` to scalar or tagged word; § AI cases), and, in `"block"` mode, `oracles` (`[[ret_word, seed_after, [v14, v18, v1c], c4, out_blocks], ...]` per top-level boundary call, the boundary returns of ADR-0004). Observed only.
+- `ai`: `mode` (`"first"` for the first-boundary think model of `tools/ai.py`, `"block"` for the full catalogue decision model of `tools/ai_model_check.py`), `ai` (`MonAi` row 0..147), `state` (`AiCtl+0x00` special-state row 0..17; `0` uses `ai`), `alt` (`0` primary think `+0x08`, `1` alternate think `+0x0C` in `g_MonAiTable` / `g_MonAiStateRows`), `class_id` (`MonStats` row, from which `aip1..8` and `Skill1..8`/`Sk1mode..8` are read — no table bytes are stored), `difficulty` (0 to 2), `frame`, `unit_mode`, `entry_seed` (`s0`) and `unit_seed` (`s`), `v14`, `v18`, `v1c` (signed 32-bit `AiCtl+0x14..+0x1C`), `unit_flags` (`Unit+0xC4` u32), `mon_flags` (`MonData+0x16` byte), `has_target` (`0` or `1`), `distance` (signed 32-bit sub-tiles), `melee` (`0` or `1`), `pos` (`[x, y]`), plus optional `target` (`[type, class_id, align, mode, x, y, flags]`), `param_head` (7 tagged words `[tag, val]`), `ctl_words` (non-zero `AiCtl` dwords outside `+0x14..+0x1C`, decimal byte-offset string to `[tag, val]`), `logger_rev`, `rev_words` (string code `"1".."20"` to scalar or tagged word; § AI cases), and, in `"block"` mode, `oracles` (`[[ret_word, seed_after, [v14, v18, v1c], c4, out_blocks], ...]` per top-level boundary call, the boundary returns of ADR-0004). Observed only.
 
 - `frame`: `scene` (`"town"`, `"pack"` or `"maze"`), `rev` (`1` aggregate-step window or `2` per-draw `XS` window), `start_frame`, `frame_count` (1 to 8 consecutive frames), `game_seed` (`FT0.gs` at `start_frame`), `hit_counter` (`FT0.hc` at `start_frame`), `initial_seeds` (`[[1, unit_type, unit_id, seed], ...]` for units whose first event is not a newly created `Init` missile, and `[[2, 0, room_idx, seed], ...]` for rooms active before `RC`), and `frames` (one list of compact integer-coded event/step tuples per frame, codes `1..15`; § Frame cases). Observed only.
 
@@ -136,7 +136,7 @@ sha256 of its canonical JSON (`golden.py digest --value`), named `*_digest`.
 | `ai.decision.end_c4` | int (u32) | `Unit+0xC4` flags at `AIX` | [monsters/ai/machinery § B](../specs/monsters/ai/machinery.md#b-the-command) |
 | `ai.decision.end_seed` | `low:high` | the monster's unit seed at `AIX` | monsters/ai/overview § A |
 | `frame.tick.end_game_seed`, `.ft1_seeds_digest` | `low:high`, sha256 | the game seed after the last frame and its message drain; digest of `[ft1_seed, ...]` across the slice's frames | [sim/frame § B](../specs/sim/frame.md#b-gametick) |
-| `frame.timers.due` | `[t20, d12, u11, s1500]` | frames in `[start_frame, start_frame + frame_count)` hitting `f % 20 == 0`, `f % 12 == 0`, `f % 11 == 0`, `f % 1500 == 0` | [sim/frame § I](../specs/sim/frame.md#i-the-periodic-calls) |
+| `frame.timers.due` | `[t20, d12, u11, s1500]` | four integer counts of frames in `[start_frame, start_frame + frame_count)` hitting `f % 20 == 0`, `f % 12 == 0`, `f % 11 == 0`, `f % 1500 == 0` | [sim/frame § I](../specs/sim/frame.md#i-the-periodic-calls) |
 | `frame.order.ue_count`, `.ranks_digest` | int, sha256 | unit events (`UE0`) run; digest of `[[frame, rank, type, id, kind], ...]` over top-level unit events | [sim/frame § D](../specs/sim/frame.md#d-the-unit-events-the-control-the-pass-the-runners) |
 | `frame.seeds.chained_entries` | int | top-level event entries whose seeds handed off unchanged from their prior observation in the slice | [sim/frame § K](../specs/sim/frame.md#k-what-the-frame-windows-test) |
 | `frame.seeds.step_counts` | `[own, game, pass, kill, room, combat]` | LCG steps applied to own unit/room seeds, the game seed inside pairs, pass-level sites, and touch sites (kill/killev, room, owner/defender) | [sim/frame § J](../specs/sim/frame.md#j-draws-per-pass-and-the-shared-seeds) |
@@ -225,7 +225,7 @@ Every list is built by `drop_case` from the call's logger lines, `TCR` to `TCEND
 
 Every `combat` case is one self-contained single-frame combat event from `tools/gdb/combat.py`, checked first by `tools/combat.py` (`0` mismatches on the log) and then re-evaluated from `case["inputs"]` alone by `model_combat` before the case is written. [C] (`tools/golden.py observed_combat`, `tools/test_golden.py` `test_synthetic_combat_observed_and_model_check`)
 
-- **Packets and digests.** A damage packet is 28 signed 32-bit little-endian integers (`0x00..0x6C`, `struct.unpack("<28i", ...)`). `combat.build.packet_digest` and `combat.reduce.packet_digest` are `value_digest(packet)` over that 28-element JSON integer list at `BD1` and `RD1`. On a melee hit where `BD0..BD1` ran, the packet enters `COMBAT_ApplyReductions` preserving `BD1`'s `F_RES` (`+0x04`) low bits (`0x0001` hit, `0x0004` melee, `0x2000` crit/deadly) rather than resetting `+0x04` to `1`. On a missile hit where `AD0` ran, `inputs.packet_in` is the `AD0` packet (after `MISSILE_ApplyDamage`'s pre-delivery `MonCritDouble` and hit-class adjustments); when `MS0`'s physical field (`+0x08`) and `AD0`'s differ in non-zeroness, `inputs.use_block` records `MS0`'s physical test (`1` or `0`) for the block roll.
+- **Packets, seeds, `can_block` and `deliver.handlers`.** A damage packet is 28 signed 32-bit little-endian integers (`0x00..0x6C`, `struct.unpack("<28i", ...)`). `combat.build.packet_digest` and `combat.reduce.packet_digest` are `value_digest(packet)` over that 28-element JSON integer list at `BD1` and `RD1`. On a melee hit where `BD0..BD1` ran, the packet enters `COMBAT_ApplyReductions` preserving `BD1`'s `F_RES` (`+0x04`) low bits (`0x0001` hit, `0x0004` melee, `0x2000` crit/deadly) rather than resetting `+0x04` to `1`. On a missile hit where `AD0` ran, `inputs.packet_in` is the `AD0` packet **after** `MISSILE_ApplyDamage`'s pre-delivery `MonCritDouble` and hit-class adjustments, whereas `inputs.attacker.seed` is captured **before** `MonCritDouble`: a missile evaluator must therefore advance `attacker.seed` by `MonCritDouble`'s single `Range(100)` draw when `attacker.type == 1` and `MonStats[class_id].Crit != 0`, without re-doubling `packet_in`. When `MS0`'s physical field (`+0x08`) and `AD0`'s differ in non-zeroness, `inputs.use_block` records `MS0`'s physical test (`1` or `0`) for the block roll. `inputs.can_block == 1` is the unified block-eligibility oracle for **both** players (shield check) and monsters (shield / `NoShldBlock` check). In `inputs.deliver.handlers`, `15` denotes `STATEVENT_CrushingBlow` and `16` denotes `STATEVENT_OpenWounds` (golden-trace synthetic IDs, swapped relative to `ItemStatCost.itemeventfunc1` where `15` is Open Wounds and `16` is Crushing Blow). [C] (`tools/golden.py model_combat`)
 - **Presence of stage fields.** An event holds only the fields of the stages it reached: `"mas"` holds `combat.mas.*`; `"melee"` holds `combat.tohit.*` unless `auto_hit` is `1`; `"missile"` always holds `combat.missile.end_seed`; `combat.defence.*` is present whenever the hit test succeeded (or `auto_hit` / `"missile"`); `combat.build.*` is present when `BD0..BD1` ran; `combat.reduce.*` and `combat.deliver.{defender_hp,attacker_seed,defender_seed}` are present when `AD0..AD1` ran (and `combat.deliver.leech` whenever the defender was not already dead at `AD0`); `combat.deliver.cb_life` and `combat.deliver.ow_bleed` are present when `deliver.handlers` contains `15` (`STATEVENT_CrushingBlow`) or `16` (`STATEVENT_OpenWounds`), respectively.
 - **Self-contained single-frame boundary.** Deferred melee deliveries (`AD0.fr != EV0.g.frame` or `EVX.fr != EV0.g.frame`, where AI draws occur between hit test and delivery), program/conversion hooks (`PRG`, packet `+0x64` high byte), attacker-nested `MAS0`, monster on-hit skills (`MH0`), and unmodelled `EVH` handlers (such as `STATEVENT_Freeze` or defender thorns) are not emitted as standalone cases: `tools/combat.py` checks them across the full log stream with value oracles, whereas a golden case must evaluate from `inputs` alone with no mid-event resynchronisation.
 
@@ -235,8 +235,189 @@ Every `ai` case is one monster think decision (`AID .. AIX`, `tools/gdb/ai.py`) 
 
 - **No table bytes and no image addresses.** `AID` logs 48 bytes of `aip1..8` (`MonStats+0x56`) and 24 bytes of `Skill1..8`/`Sk1mode..8` (`MonStats+0x170`), plus the think function pointer `th`. `observed_ai` verifies that `aip` and `sk` match `monstats.bin[class_id]` and resolves `th` to `(ai, state, alt)` via `g_MonAiTable` (`0x0073CA18`, 148 rows) or `g_MonAiStateRows` (`0x0073D358`, 18 rows when `state > 0`), storing only `class_id`, `ai`, `state` and `alt`.
 - **Action codes (`0..141`).** `ai_action_maps()` collects every boundary callee address in `tools/ai_model_check.py` `CONV` and `tools/ai.py` `OBSERVE` / `HAND_OBS`, sorts the 141 distinct addresses in ascending order, and numbers them `1..141`, with `0` for a direct return without calling an observed boundary (`60` is `MonAiUseSeqSkill`, `67` is `MonAiUseSkill`). No address in `Game.exe`'s mapped image (`0x00400000..0x009B9FFF`) appears in `inputs` or `expected`; `UnitSearch` (`51`) omits its `cb` callback code-pointer argument from `ai.decision.calls`.
-- **Symbolic pointers, tagged words and `out_blocks`.** Live Win32 stack, heap and mapped-image addresses (`0x00200000..0x7FFFFFFF`) and `SMemAlloc` debug fill (`0xDEADDEAD`) in `AiCtl`, `param_head`, `rev_words`, `oracles` and boundary call `args` are replaced by deterministic negative symbols: `-1` `Game`, `-2` `Unit` (`U`), `-3` target (`t`), `-4` `AiCtl`, `-5` `MonData`, `-6` `MonStats` row, `-7` AI context, `-8` `param_head`, `[-2, off]` or `[-3, off]` for interior unit pointers (`0 < off < 0x40`), and `-100 - k` (`k >= 1`) for the `k`-th dynamic pointer first seen in the decision. Tagged words in `param_head`, `ctl_words`, `rev_words` and `oracles` use `[0, literal_int]`, `[1, sym_code]` (`-1..-8`), or `[2, dyn_index]` (`k >= 1`). In `oracles[i][4]` (`out_blocks`), `observed_ai` records only the stack-argument indices and word offsets that the catalogue model reads via `ret.out(arg, word)` (slicing each read argument's list to `max_word + 1` and writing `[0, 0]` at any unread intermediate offset), so unread caller-stack dwords past an output variable never enter the trace.
-- **`rev_words` keys (`"1".."20"`).** When a catalogue think reads an extra rev-7 logger word (`R7W`), `inputs.rev_words` keys it by decimal string `"1".."20"` in `R7_KEYS` order: `"1"` `speed`, `"2"` `run_bonus`, `"3"` `arrow.region`, `"4"` `AiNearestPlayer`, `"5"` `MonPlayerBonus`, `"6"` `MonsterOwnerRef`, `"7"` `R73.aurastate`, `"8"` `R73.md0e`, `"9"` `R118.cmp`, `"10"` `R118.ctl`, `"11"` `R118.flag0x20`, `"12"` `R119.cmp`, `"13"` `R119.flag0x20`, `"14"`..`"16"` `R120.hasskill1..3`, `"17"` `R48.act`, `"18"` `R48.quest21`, `"19"` `owner.mode`, `"20"` `found.mode`.
+- **Symbolic pointers, tagged words, `out_blocks`, and `end_ctl` `null`s.** Live Win32 stack, heap and mapped-image addresses (`0x00200000..0x7FFFFFFF`) and `SMemAlloc` debug fill (`0xDEADDEAD`) in `AiCtl`, `param_head`, `rev_words`, `oracles` and boundary call `args` are replaced by deterministic negative symbols: `-1` `Game`, `-2` `Unit` (`U`), `-3` target (`t`), `-4` `AiCtl`, `-5` `MonData`, `-6` `MonStats` row, `-7` AI context, `-8` `param_head`, `[-2, off]` or `[-3, off]` for interior unit pointers (`0 < off < 0x40`), and `-100 - k` (`k >= 1`) for the `k`-th dynamic pointer first seen in the decision. Tagged words in `param_head`, `ctl_words`, `rev_words` and `oracles` use `[0, literal_int]`, `[1, sym_code]` (`-1..-8`), or `[2, dyn_index]` (`k >= 1`). Note that integer `0x7FFFFFFF` (`2147483647`) falls inside the Win32 pointer sanitization band `0x00200000..0x7FFFFFFF` and therefore encodes as a dynamic pointer `[2, k]` in `out_blocks` (notably `MonAiFindHostile`'s no-hostile sentinel distance `0x7FFFFFFF` in `oracles[i][4]["0"][0]`). In `oracles[i][4]` (`out_blocks`), `observed_ai` records only the stack-argument indices and word offsets that the catalogue model reads via `ret.out(arg, word)` (slicing each read argument's list to `max_word + 1` and writing `[0, 0]` at any unread intermediate offset), so unread caller-stack dwords past an output variable never enter the trace. When a catalogue think stores an unlogged value into `AiCtl+0x14..+0x1C` (`store_unknown` in `tools/ai_model_check.py` — e.g. `R71` `do_eat` `v18 ← s.found.guid`, `R54` `v18`, or `R23` fallback `v18, v1C`), that slot is set to `None` and emitted as JSON `null` in `ai.decision.end_ctl` (e.g. `[2, null, 0]` for `R71` `do_eat`). [C] (`tools/golden.py _encode_ptr`, `model_ai`, `tools/ai_model_check.py store_unknown`)
+- **`rev_words` keys (`"1".."20"`).** When a catalogue think reads an extra rev-7/8 logger word (`R7W`), `inputs.rev_words` keys it by decimal string `"1".."20"` in `R7_KEYS` order. Each integer is encoded as a tagged word `[0, val]` (or pointer tag `[1, sym]`/`[2, k]`); list-valued words are lists of tagged words:
+  - `"1"` `speed`: `[[0, vel], [0, run]]` (`MonStats.Velocity`, `MonStats.Run`; run bonus `100 * (run - vel) // vel` when `vel > 0`);
+  - `"2"` `run_bonus`: `[0, bonus]`;
+  - `"3"` `arrow.region`: `[0, region]` (replaces `MonRegionGet` in `R78`/`R79`);
+  - `"4"` `AiNearestPlayer`: `[p_tw, f_tw, unit_type_tw]` (nearest-unit pointer, flag, unit type);
+  - `"5"` `MonPlayerBonus`: `[0, bonus]`;
+  - `"6"` `MonsterOwnerRef`: `[tag, ptr]`;
+  - `"7"` `R73.aurastate`: `[0, state]` (or `null` when `Skill2` is outside the table);
+  - `"8"` `R73.md0e`: `[0, md0e]` (`MonsterData+0x0E`);
+  - `"9"` `R118.cmp`: `[[0, dist], [0, aip4]]`;
+  - `"10"` `R118.ctl`: `[[0, armed], [0, mode], [0, n]]`;
+  - `"11"` `R118.flag0x20`: `[0, val]`;
+  - `"12"` `R119.cmp`: `[[0, dist], [0, aip4]]`;
+  - `"13"` `R119.flag0x20`: `[0, val]`;
+  - `"14"`..`"16"` `R120.hasskill1..3`: `[0, bool]` (`MonHasSkill` result);
+  - `"17"` `R48.act`: `[0, act]`;
+  - `"18"` `R48.quest21`: `[0, val]`;
+  - `"19"` `owner.mode`: `[0, mode]`;
+  - `"20"` `found.mode`: `[0, mode]`. [C] (`tools/golden.py R7_KEYS`, `observed_ai`, `model_ai`)
+- **Boundary membership (`block` vs `first` mode).**
+  - In `"block"` mode, observed boundary calls are **strictly** the 103 functions in `tools/ai_model_check.py` `CONV` (rows marked `block, first` in the table below). Non-`CONV` helpers are inlined or unobserved: in particular, `MonAiMoveToUnitDist` (`0x005DE4E0`) is not a boundary whereas `RNG_RangePow2` (`7`) is; `AiUseSkillNearSelf` (`0x005DF850`, used by `R122`/`S16`) inlines into `UnitGetGame` (`19`) + `UseSkill` (`67` with explicit `_ecx = -1`) after its two jitter draws; `UnitGetPos` and `MonRegionGet` are not boundaries whereas `AiTrapArrowKind`'s inner `UnitGetRoom` (`101`) and `RoomGetLevelId` (`96`) are; and `MonPlayerBonus` and `DelayE` are not boundaries.
+  - In `"first"` mode, the 5 hand-modelled thinks observe only `HAND_OBS`: `R6` (`Fallen`) `{10}`, `R13` (`FallenShaman`) `{37, 58}`, `R28` (`Vampire`) `{56}`, `R29` (`BatDemon`) `{105}`, and `R35` (`CorruptArcher`) `{56}`. For emulation-module thinks (`ai_cat_emu`..`ai_cat_emu9`), each module's `OBSERVE` set determines which calls stop the trace: specifically, `AiMonState3or19` (`54`) and `AiParamsHead` (`30`) are inlined (not observed first boundaries) in `first` mode for `R2, R4, R9, R20, R21, R22, R30, R37, R39, R64, R71, R73, R89, R113, R125` (observed in `R34, R61, R67`), and `MonsterOwner` (`33`) is inlined into `GameFindUnit` (`16`) in `first` mode for `R2, R4, R9, R20, R21, R22, R30, R89, R113` (observed directly in `R34, R37, R39, R61, R64, R67, R71, R73, R125`). [C] (`tools/ai.py HAND_OBS`, `ai_cat_emu*.OBSERVE`, `tools/golden.py observed_ai`)
+- **Per-callee `args` tuple schema (`CleanRun.call`).** For a `"block"` boundary call whose `CONV` entry is `(addr, ecx, edx, stack_names)`, `ai.decision.calls[i][1]` lists, in order: `ecx` (when not `None` and not `"G"`/`"U"`, unless overridden via `_ecx`), `edx` (when not `None` and not `"G"`/`"U"`, unless overridden via `_edx`), and each `name` in `stack_names` except `"cb"` — **omitting** any slot not passed by the model (caller-stack output pointers or unlogged values). Call-site omissions and overrides across the catalogue models:
+  - `22 UnitTeleport` (`R136`), `34 HelpBlock` (`R65`), `134 PathSetTargetPoint` (`R94`), `135 PathSetStopDist` (`R36`): `[]` (no args compared);
+  - `51 UnitSearch`: `[kind]` (`ps` stack output pointer and `cb` callback omitted);
+  - `55 FindTarget`: `[ctl]` (`pd`, `pm` stack output pointers omitted);
+  - `56 FindHostile`: `[pm]` (i.e. `[0]`) when `pm` is literal `0` (`R15, R95, R96, R122`, etc.); `[]` when `pm` is a stack output pointer (`R4, R41, R46, R141`, etc.);
+  - `67 UseSkill`: `[mode, skill, t, x, y]` normally; `[-1, mode, skill, 0, x, y]` (`_ecx = game` from `UnitGetGame`) when called via inlined `AiUseSkillNearSelf` (`R122`);
+  - `69 WalkZ`: `[t]` (`flags` omitted);
+  - `77 RunStop`: `[t, stop]` normally (`R10`); `[t]` in `R36` (`stop` omitted);
+  - `104 UnitSetOverlayStat`: `[u, stat, layer]` (`s4, s5` omitted);
+  - `129 PathSetFacing`: `[facing]` (`path` omitted);
+  - `12 QueueEvent`: `[kind, frame, a, b]` normally; `[_edx, kind, frame, a, b]` when `_edx` is another unit (`r.t`);
+  - `18 GetTargetUnit`: `[]` normally; `[_edx]` when `_edx` is another unit (`o`). [C] (`tools/golden.py CleanRun.call`, `tools/ai_model_check.py CONV`)
+
+#### AI action-code table (`0..141`)
+
+Code `0` is a direct return without calling an observed boundary (`args = []`). Codes `1..141` are the 141 distinct boundary callee addresses in `tools/ai_model_check.py` `CONV` and `tools/ai.py` `OBSERVE` / `HAND_OBS`, sorted in ascending address order (`CONV` `args` lists the non-`G`/`U`, non-`cb` slots before call-site omissions above). [C] (`tools/golden.py ai_action_maps`, `tools/ai_model_check.py CONV`, `tools/ai.py`)
+
+| Code | Address | `CONV` / Model name | Symbol (`re/symbols.csv`) | `CONV` `args` | Modes |
+|---:|---|---|---|---|---|
+| 1 | `0x0045ADF0` | `sub_0045ADF0_UnitGetSubX` | `—` | `—` | first |
+| 2 | `0x0045AE20` | `sub_0045AE20_UnitGetSubY` | `—` | `—` | first |
+| 3 | `0x0045C3E0` | `RNG_RangeB` | `—` | `—` | first |
+| 4 | `0x00463740` | `RoomAtSubtile` | `sub_00463740_RoomAtSubtile` | `[c, d]` | block, first |
+| 5 | `0x00463860` | `sub_00463860_MonBaseId` | `—` | `—` | first |
+| 6 | `0x0046ACE0` | `MissileRec` | `sub_0046ACE0_MissileRec` | `[c]` | block, first |
+| 7 | `0x00472210` | `RangePow2` | `RNG_RangePow2` | `[seedp, n]` | block, first |
+| 8 | `0x004E6C70` | `SkillGetParam5` | `sub_004E6C70_SkillGetParam5` | `[c]` | block, first |
+| 9 | `0x004EFCB0` | `sub_004EFCB0_SkillParam5ByLevel` | `—` | `—` | first |
+| 10 | `0x00540E60` | `CancelEvents` | `UNIT_CancelEvents` | `[kind, z]` | block, first |
+| 11 | `0x005415A0` | `UnitEventFirstFrame` | `sub_005415A0_UnitEventFirstFrame` | `[c, d, s1]` | block, first |
+| 12 | `0x005417D0` | `QueueEvent` | `sub_005417D0_UnitQueueEvent` | `[kind, frame, a, b]` | block, first |
+| 13 | `0x00544300` | `QUESTS_SetState` | `—` | `—` | first |
+| 14 | `0x0054DA60` | `ClassChainStep` | `sub_0054DA60_MonClassChainStep` | `[cls, pos]` | block, first |
+| 15 | `0x0054DC40` | `SpawnPosPick` | `sub_0054DC40_SpawnPosPick` | `[c, d, s1, s2, s3, s4, s5]` | block, first |
+| 16 | `0x00552F60` | `GameFindUnit` | `sub_00552F60_GameFindUnit` | `[type, guid]` | block, first |
+| 17 | `0x00552FD0` | `UnitGetOwner` | `sub_00552FD0_UnitGetOwner` | `[c, d]` | block, first |
+| 18 | `0x00553540` | `GetTargetUnit` | `UNIT_GetTargetUnit` | `[]` | block, first |
+| 19 | `0x00554010` | `UnitGetGame` | `sub_00554010_UnitGetGame` | `[c]` | block, first |
+| 20 | `0x005541B0` | `UnitIsDead` | `sub_005541B0_UnitIsDead` | `[c]` | block, first |
+| 21 | `0x00554200` | `UnitsHostile` | `sub_00554200_UnitsHostile` | `[c, d, s1]` | block, first |
+| 22 | `0x00554EA0` | `UnitTeleport` | `sub_00554EA0_UnitTeleport` | `[c, d, s1]` | block, first |
+| 23 | `0x0056DEB0` | `UnitSkillAdd` | `sub_0056DEB0_UnitSkillAdd` | `[]` | block, first |
+| 24 | `0x0056EDE0` | `sub_0056EDE0_MissileCreateAt` | `—` | `—` | first |
+| 25 | `0x005701B0` | `PlayerSetSkill` | `sub_005701B0_PlayerSetSkill` | `[]` | block, first |
+| 26 | `0x00574BD0` | `PETS_GetInfo` | `—` | `—` | first |
+| 27 | `0x00574DE0` | `fn_00574de0` | `—` | `—` | first |
+| 28 | `0x0057CCB0` | `UnitKilled` | `sub_0057CCB0_UnitKilled` | `[c, d, s1, s2]` | block, first |
+| 29 | `0x0058ED10` | `ParamsPop` | `sub_0058ED10_AiParamsPop` | `[]` | block, first |
+| 30 | `0x0058EE80` | `ParamsHead` | `sub_0058EE80_AiParamsHead` | `[]` | block, first |
+| 31 | `0x0058EEF0` | `ParamsFind` | `sub_0058EEF0_AiParamsFind` | `[kind, z]` | block, first |
+| 32 | `0x0058EF40` | `AiParamsPush` | `sub_0058EF40_AiParamsPush` | `[c, d, s1]` | block, first |
+| 33 | `0x0058F0D0` | `MonsterOwner` | `sub_0058F0D0_MonsterOwner` | `[]` | block, first |
+| 34 | `0x0058F730` | `HelpBlock` | `sub_0058F730_MonHelpBlock` | `[pblk]` | block, first |
+| 35 | `0x00599420` | `sub_00599420_A2Q1_BossSeen` | `—` | `—` | first |
+| 36 | `0x0059C330` | `A2Q5_BossSeen` | `sub_0059C330_A2Q5_BossSeen` | `[d, s1, s2, s3, s4]` | block, first |
+| 37 | `0x005A0180` | `sub_005A0180_MonTypeFlag` | `—` | `—` | first |
+| 38 | `0x005A01E0` | `fn_005a01e0` | `—` | `—` | first |
+| 39 | `0x005A6190` | `fn_005a6190` | `—` | `—` | first |
+| 40 | `0x005A6260` | `PathOvrSet` | `sub_005A6260_AiPathOverrideSet` | `[a, b, c]` | block, first |
+| 41 | `0x005A7C20` | `sub_005A7C20_MonSetMode` | `—` | `—` | first |
+| 42 | `0x005A7E60` | `sub_005A7E60_MonCmdInit` | `—` | `—` | first |
+| 43 | `0x005B0BD0` | `UnitDistSq` | `sub_005B0BD0_UnitDistSq` | `[u, t]` | block, first |
+| 44 | `0x005B0E00` | `MonAiInit` | `sub_005B0E00_MonAiInit` | `[ctl, state]` | block, first |
+| 45 | `0x005B2F20` | `SpawnAtPos` | `sub_005B2F20_SpawnAtPos` | `[c, d, s1, s2, s3, s4, s5, s6]` | block, first |
+| 46 | `0x005B4390` | `A4Q1_IzualSeen` | `sub_005B4390_A4Q1_IzualSeen` | `[c, d]` | block, first |
+| 47 | `0x005DC380` | `AiDistUnits` | `sub_005DC380_AiDistUnits` | `[c, d]` | block, first |
+| 48 | `0x005DC480` | `AiDistToPointSized` | `sub_005DC480_AiDistToPointSized` | `[c, d, s1]` | block, first |
+| 49 | `0x005DC5C0` | `PathDist` | `sub_005DC5C0_AiPathDistToPoint` | `[u, x, y]` | block, first |
+| 50 | `0x005DC640` | `ApproachPointTest` | `sub_005DC640_AiApproachPointTest` | `[u, t]` | block, first |
+| 51 | `0x005DD0B0` | `UnitSearch` | `sub_005DD0B0_AiUnitSearch` | `[ps, kind]` | block, first |
+| 52 | `0x005DD280` | `LifePct` | `sub_005DD280_AiLifePct` | `[]` | block, first |
+| 53 | `0x005DD290` | `AiLineClear` | `sub_005DD290_AiLineClear` | `[c, d]` | block, first |
+| 54 | `0x005DD2B0` | `St3or19` | `sub_005DD2B0_AiMonState3or19` | `[]` | block, first |
+| 55 | `0x005DD7F0` | `FindTarget` | `sub_005DD7F0_MonAiFindTarget` | `[ctl, pd, pm]` | block, first |
+| 56 | `0x005DDC30` | `FindHostile` | `sub_005DDC30_MonAiFindHostile` | `[pd, pm]` | block, first |
+| 57 | `0x005DDE50` | `fn_005dde50` | `—` | `—` | first |
+| 58 | `0x005DDF90` | `SetModeAtUnit` | `sub_005DDF90_MonAiSetModeAtUnit` | `[mode, t]` | block, first |
+| 59 | `0x005DDFC0` | `SetMode` | `sub_005DDFC0_MonAiSetMode` | `[mode, x, y]` | block, first |
+| 60 | `0x005DE000` | `UseSeqSkill` | `sub_005DE000_MonAiUseSeqSkill` | `[skill, t, x, y]` | block, first |
+| 61 | `0x005DE080` | `Idle` | `sub_005DE080_MonAiIdle` | `[n]` | block, first |
+| 62 | `0x005DE0F0` | `Delay` | `sub_005DE0F0_MonAiDelay` | `[n]` | block, first |
+| 63 | `0x005DE190` | `Ovr` | `sub_005DE190_MonAiPathOverride` | `[type, param, byte]` | block, first |
+| 64 | `0x005DE200` | `Ring` | `sub_005DE200_MonAiWanderRing` | `[r]` | block, first |
+| 65 | `0x005DE440` | `MoveToPoint` | `sub_005DE440_MonAiMoveToPoint` | `[x, y, n]` | block, first |
+| 66 | `0x005DE6D0` | `Toward` | `sub_005DE6D0_MonAiWalkTowardUnit` | `[t, max, ring]` | block, first |
+| 67 | `0x005DEAD0` | `UseSkill` | `sub_005DEAD0_MonAiUseSkill` | `[mode, skill, t, x, y]` | block, first |
+| 68 | `0x005DEC80` | `Walk` | `sub_005DEC80_MonAiWalkToUnit` | `[t, flags]` | block, first |
+| 69 | `0x005DECA0` | `WalkZ` | `sub_005DECA0_MonAiWalkToUnitOrZero` | `[t, flags]` | block, first |
+| 70 | `0x005DED00` | `RunFlags` | `sub_005DED00_MonAiRunToUnitFlags` | `[t, flags]` | block, first |
+| 71 | `0x005DED20` | `RunToUnit` | `sub_005DED20_MonAiRunToUnit` | `[t]` | block, first |
+| 72 | `0x005DED40` | `Walk13` | `sub_005DED40_MonAiWalkToUnitType13` | `[t, flags]` | block, first |
+| 73 | `0x005DED90` | `WalkToPoint` | `sub_005DED90_MonAiWalkToPoint` | `[x, y]` | block, first |
+| 74 | `0x005DEDE0` | `RunToPoint` | `sub_005DEDE0_MonAiRunToPoint` | `[x, y]` | block, first |
+| 75 | `0x005DEE50` | `sub_005DEE50_MonAiWalkToPointOrStop` | `—` | `—` | first |
+| 76 | `0x005DEF80` | `WalkStop` | `sub_005DEF80_MonAiWalkToUnitStop` | `[t, n]` | block, first |
+| 77 | `0x005DEFB0` | `RunStop` | `sub_005DEFB0_MonAiRunToUnitStop` | `[t, stop]` | block, first |
+| 78 | `0x005DEFE0` | `StepAway` | `sub_005DEFE0_MonAiStepAway` | `[t, d, flag]` | block, first |
+| 79 | `0x005DF140` | `StepAwayXY` | `sub_005DF140_MonAiStepAwayXY` | `[t, n, f]` | block, first |
+| 80 | `0x005DF400` | `sub_005DF400_MonAiWanderRingDirect` | `—` | `—` | first |
+| 81 | `0x005DF530` | `WanderNear` | `sub_005DF530_MonAiWanderNearUnit` | `[u, r]` | block, first |
+| 82 | `0x005DF680` | `MonAiRunNearUnit` | `sub_005DF680_MonAiRunNearUnit` | `[c, d, s1, s2]` | block, first |
+| 83 | `0x005DF7D0` | `T56` | `sub_005DF7D0_MonAiWalkToUnitType56` | `[t, byte, flag]` | block, first |
+| 84 | `0x005E17E0` | `AiImpSetHost` | `sub_005E17E0_AiImpSetHost` | `[c, d]` | block, first |
+| 85 | `0x005E3930` | `sub_005E3930_AiHireFollow` | `—` | `—` | first |
+| 86 | `0x005E3EA0` | `sub_005E3EA0_AiPetMove` | `—` | `—` | first |
+| 87 | `0x005E45D0` | `sub_005E45D0_AiPetGuard` | `—` | `—` | first |
+| 88 | `0x005E4D30` | `MERCAI_PickSkill` | `—` | `—` | first |
+| 89 | `0x005E5050` | `sub_005E5050_AiHireFight` | `—` | `—` | first |
+| 90 | `0x005F2EB0` | `TakeOff` | `sub_005F2EB0_AiVultureTakeOff` | `[]` | block, first |
+| 91 | `0x005F2FC0` | `Land` | `sub_005F2FC0_AiVultureLand` | `[]` | block, first |
+| 92 | `0x005F77C0` | `AiMephistoPickTarget` | `sub_005F77C0_AiMephistoPickTarget` | `[c, d, s1, s2]` | block, first |
+| 93 | `0x005F9E30` | `VileMotherSpawn` | `sub_005F9E30_AiVileMotherSpawn` | `[t, M]` | block, first |
+| 94 | `0x005FD350` | `SpawnClassCellTest` | `sub_005FD350_SpawnClassCellTest` | `[cls, room, x, y, z]` | block, first |
+| 95 | `0x005FD470` | `SkillTargetOk` | `sub_005FD470_MonSkillTargetOk` | `[skill, u, a, b]` | block, first |
+| 96 | `0x0061A1B0` | `RoomGetLevelId` | `sub_0061A1B0_RoomGetLevelId` | `[room]` | block, first |
+| 97 | `0x0061AB00` | `RoomIsTown` | `sub_0061AB00_RoomIsTown` | `[room]` | block, first |
+| 98 | `0x0061AD30` | `fn_0061ad30` | `—` | `—` | first |
+| 99 | `0x0061B130` | `LogicRegionId` | `sub_0061B130_LogicRegionIdAt` | `[room, x, y]` | block, first |
+| 100 | `0x006201D0` | `GetRightSkill` | `UNIT_GetRightSkill` | `[u]` | block, first |
+| 101 | `0x00620BB0` | `UnitGetRoom` | `sub_00620BB0_UnitGetRoom` | `[u]` | block, first |
+| 102 | `0x00620C10` | `SetPathTargetUnit` | `sub_00620C10_UnitSetPathTargetUnit` | `[u, t]` | block, first |
+| 103 | `0x00621DC0` | `UnitDirToPoint` | `sub_00621DC0_UnitDirToPoint` | `[u, x, y]` | block, first |
+| 104 | `0x00621E40` | `UnitSetOverlayStat` | `sub_00621E40_UnitSetOverlayStat` | `[s1, s2, s3, s4, s5]` | block, first |
+| 105 | `0x00621F20` | `UnitLifePct` | `sub_00621F20_UnitLifePct` | `[u]` | block, first |
+| 106 | `0x006221A0` | `UnitGetPlayerData` | `UNIT_GetPlayerData` | `[c, s1]` | block, first |
+| 107 | `0x00622AA0` | `UnitLineBlocked` | `sub_00622AA0_UnitLineBlocked` | `[s1, s2, s3]` | block, first |
+| 108 | `0x00622C40` | `InMeleeRange` | `sub_00622C40_InMeleeRange` | `[u, t, z]` | block, first |
+| 109 | `0x00625420` | `sub_00625420_StatListGetStat` | `—` | `—` | first |
+| 110 | `0x00625480` | `StatsGetUnitStat` | `STATS_GetUnitStat` | `[s1, s2, s3]` | block, first |
+| 111 | `0x006256B0` | `UNIT_FindStatListByState` | `—` | `—` | first |
+| 112 | `0x006259B0` | `UnitAlignGet` | `sub_006259B0_UnitAlignGet` | `[u]` | block, first |
+| 113 | `0x00625B70` | `UNIT_TestStateBit` | `—` | `—` | first |
+| 114 | `0x00625D10` | `UnitGetMaxHp` | `sub_00625D10_UnitGetMaxHp` | `[s1]` | block, first |
+| 115 | `0x00625D60` | `UnitGetMaxMana` | `UNIT_GetMaxMana` | `[s1]` | block, first |
+| 116 | `0x00639DB0` | `StateSet` | `STATE_Set` | `[u, state, v]` | block, first |
+| 117 | `0x00639DF0` | `HasState` | `UNIT_HasState` | `[u, state]` | block, first |
+| 118 | `0x0063A770` | `sub_0063A770_UnitHasStateSet33` | `—` | `—` | first |
+| 119 | `0x0063E7A0` | `Dir64To8` | `sub_0063E7A0_Dir64To8` | `[s1]` | block, first |
+| 120 | `0x0063E7E0` | `sub_0063E7E0_DirOffset` | `—` | `—` | first |
+| 121 | `0x0063EA40` | `MonIsDeathMode` | `sub_0063EA40_MonIsDeathMode` | `[s1]` | block, first |
+| 122 | `0x0063EC70` | `LevelClassVariant` | `sub_0063EC70_LevelClassVariant` | `[s1, s2]` | block, first |
+| 123 | `0x0063EFA0` | `SpawnClassByBase` | `sub_0063EFA0_SpawnClassByBase` | `[c, d, s1, s2, s3, s4, s5, s6]` | block, first |
+| 124 | `0x006416D0` | `UnitEdgeDistance` | `sub_006416D0_UnitEdgeDistance` | `[s1, s2]` | block, first |
+| 125 | `0x006439B0` | `SkillFindByOwner` | `sub_006439B0_SkillFindByOwner` | `[u, skill, n]` | block, first |
+| 126 | `0x006439F0` | `GetUnitSkill` | `SKILLS_GetUnitSkill` | `[u, skill]` | block, first |
+| 127 | `0x006442A0` | `GetSkillLevel` | `SKILLS_GetSkillLevel` | `[u, s, b]` | block, first |
+| 128 | `0x00646CA0` | `SKILLS_EvalCalc` | `—` | `—` | first |
+| 129 | `0x006488A0` | `PathSetFacing` | `sub_006488A0_PathSetFacing` | `[path, facing]` | block, first |
+| 130 | `0x006488C0` | `sub_006488C0_PathGetX` | `—` | `—` | first |
+| 131 | `0x00648900` | `sub_00648900_PathGetY` | `—` | `—` | first |
+| 132 | `0x00648A20` | `fn_00648a20` | `—` | `—` | first |
+| 133 | `0x00648A30` | `fn_00648a30` | `—` | `—` | first |
+| 134 | `0x00648AD0` | `PathSetTargetPoint` | `sub_00648AD0_PathSetTargetPoint` | `[c, d, s1, s2, s3]` | block, first |
+| 135 | `0x00649070` | `PathSetStopDist` | `sub_00649070_PathSetStopDist` | `[c, d, s1, s2]` | block, first |
+| 136 | `0x00649180` | `sub_00649180_UnitPathGet48` | `—` | `—` | first |
+| 137 | `0x0064C040` | `sub_0064C040_UnitMarkUpdated` | `—` | `—` | first |
+| 138 | `0x0064CB30` | `CollCellTestAt` | `COLL_CellTestAt` | `[s1]` | block, first |
+| 139 | `0x0064D910` | `COLL_PatternTestBool` | `—` | `—` | first |
+| 140 | `0x006510C0` | `ClassChainPos` | `MONSTATS_GetClassChainPos` | `[cls, a, b]` | block, first |
+| 141 | `0x006562F0` | `HIRELING_GetRecord` | `—` | `—` | first |
 
 ### Frame cases
 
@@ -254,7 +435,19 @@ Every `frame` case is a slice of 1 to 8 consecutive server frames extracted from
   - `12`: `[12]` (`FT1`, end of `GameTick` before the post-tick message drain);
   - `13`, `14`: `[13, player_id, opcode]` (`MSG0`, `player_id = -1` when none; must occur after `12`) and `[14]` (`MSG1`; `rev == 1` appends `player_steps, game_steps`);
   - `15`: `[15, site_kind, pre_step_low]` (server-applied `XS` LCG step in `rev == 2`, client between-tick steps already excluded; `site_kind` is `0` own/general, `1` `UnitSeedInit`, `2` `ItemSeedInit`, `3` server `PASSDRAW`, `4` `TOUCH` kill, `5` `TOUCH` killev, `6` `TOUCH` room, `7` `TOUCH` owner, `8` `TOUCH` defender).
-- **Predicted missile `Init` seeds.** In `rev == 2`, when a game-seed `XS` step at `site_kind == 1` (`UnitSeedInit`) is followed by `[8, 3, missile_id, kind]` (`QF` for unit type 3), `observed_frame` omits `missile_id` from `inputs.initial_seeds`; `model_frame` predicts its initial seed `(post_step_game_low, 0x0000029a)` (`Init(post.low)`) on its first `UE0` in a later frame and records `[missile_id, seed]` in `frame.seeds.missile_inits_digest`.
+- **`XS` low-word collision precedence and `step_counts` open-event `own` precedence.** In `rev == 2`, each `[15, site_kind, pre_step_low]` resolves its stepped seed as follows:
+  1. When `pre_step_low == game_seed.low` and (`stack` is non-empty or `site_kind == 3`): if `site_kind == 0` and `stack` is non-empty and the top open event's own unit/room seed has `seed.low == pre_step_low`, resolve to that own unit/room; otherwise (including all `site_kind in (1, 2)`) resolve to `game_seed`.
+  2. Otherwise if `pre_step_low == game_seed.low`: resolve to `game_seed`.
+  3. Otherwise match the unique tracked unit/room seed with `seed.low == pre_step_low`.
+  Once resolved, `step_counts` (`[own, game, pass, kill, room, combat]`) classifies a unit/room step by checking open-event ownership **first**: if the resolved unit or room belongs to **any** open `UE0`, `MSG0`, or `RU0` on the event stack, increment `step_counts[0]` (`own`) regardless of `site_kind` (`4`/`6`/`7`); only a step on a different unit/room falls through to the touch buckets (`step_counts[3]` for `site_kind == 4`, `step_counts[4]` for `site_kind == 6`, `step_counts[5]` for `site_kind in (5, 7, 8)`). Outside any open pair, `site_kind == 3` increments `step_counts[2]` (`pass`). [C] (`tools/golden.py model_frame`)
+- **`chained_entries` per-op rules.** `model_frame` tracks a `named` set (initially empty — neither `"G"` nor any `initial_seeds` entry starts in `named`). On a top-level (`stack` empty) entry:
+  - `UE0` (`1`): if a 6th element `recreated_seed` is present, overwrite `seeds[uk]` and discard `uk` from `named`; then increment `chained_entries` iff `"G" in named and uk in named`, and add `"G"` and `uk` to `named` (so a unit's first `UE0` — from `initial_seeds`, a predicted `Init` missile, or a recycled `recreated_seed` — establishes it without incrementing, and subsequent top-level `UE0`s increment);
+  - `RU0` (`3`): increment iff `"G" in named and rk in named`, then add `"G"` and `rk` (first `RU0` from `initial_seeds` does not increment; `RU0` after `RC` (`5`) does, because `RC` with a non-empty seed adds `rk` to `named`);
+  - `SV0` (`10`): increment iff `"G" in named`, then add `"G"`;
+  - `MSG0` (`13`): increment iff `"G" in named and (player_id < 0 or ("U", 0, player_id) in named)`, then add `"G"` and (when `player_id >= 0`) `("U", 0, player_id)`;
+  - `UE1` (`2`) with `gone == 1` and `RR` (`6`) remove the unit/room from `seeds` and `named`. [C] (`tools/golden.py model_frame`)
+- **Predicted missile `Init` seeds.** In `rev == 2`, a `game_seed` `XS` step with `site_kind == 1` (`UnitSeedInit`) records `pend_mis_low = post_step_game_low`, and a subsequent type-3 `QF` (`[8, 3, missile_id, kind]`) stores `pred_missiles[missile_id] = (pend_mis_low, 0x0000029a)` (`Init(post.low)`) and clears `pend_mis_low`. On a missile's `UE0` (`1`), the predicted seed is applied **only when `("U", 3, missile_id)` is not already in `seeds`** (guarding against a missile that already appears in `initial_seeds`), and `[missile_id, seed]` is appended to `frame.seeds.missile_inits_digest` in **first-`UE0` order** (not `QF` order), with `frame.seeds.missile_init_count = len(missile_inits)`. [C] (`tools/golden.py model_frame`)
+- **`kd_drops` segment boundaries.** Op `9` (`KD`) opens a drop segment on the innermost open `UE0` frame (closing and appending any already-open segment on that `UE0` first), and the enclosing op `2` (`UE1`) closes and appends any open segment. Each segment records `[u_c, i_c]` over the `game_seed` `XS` steps logged on that `UE0` between segment open and close (`site_kind == 1` for `u_c`, `site_kind == 2` for `i_c`). [C] (`tools/golden.py model_frame`)
 - **Digested shapes.** `frame.tick.ft1_seeds_digest` digests `[ft1_seed, ...]`; `frame.order.ranks_digest` digests `[[frame, pass_rank, unit_type, unit_id, kind], ...]` (`RANK`: missile `4/5`, player `6/7`, monster `8/9`, object `10/11`, item `12/13` for `ef/sl`); `frame.seeds.missile_inits_digest` digests `[[missile_id, seed], ...]`; `frame.seeds.unit_exits_digest` digests `{"<type>:<id>": seed, ...}` over live units at the slice's exit.
 
 ## Checking
