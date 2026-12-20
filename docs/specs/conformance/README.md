@@ -410,7 +410,7 @@ Under [ADR-0032](../../adrs/0032-clean-room-implementation-test.md), fresh isola
   `tools/cleanroom.py score`, [S1-rerun](../../plans/0064-cleanroom/S1-rerun.md),
   [S2-rerun](../../plans/0064-cleanroom/S2-rerun.md), [S3-rerun](../../plans/0064-cleanroom/S3-rerun.md),
   [S4-rerun2](../../plans/0064-cleanroom/S4-rerun2.md))
-- **Set v2 (`combat,ai,frame`, [plan 0075](../../plans/0075-simulation-clean-room-test.md)):** `488 327 / 488 327`
+- **Set v2 (`combat,ai,frame`, [plan 0075](../../plans/done/0075-simulation-clean-room-test.md)):** `488 327 / 488 327`
   (`0` different) across all `77 226` observed cases, with every transcript passing `cleanroom.py audit: clean`:
   combat `S5` `360 129 / 360 129` (`0` different on Run 1, 49 224 cases, [S5](../../plans/0075-cleanroom/S5.md));
   monster AI `S6` `0` different on all 5 behavioral simulation fields on Run 1/Run 2 ([S6](../../plans/0075-cleanroom/S6.md)),

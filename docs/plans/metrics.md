@@ -981,6 +981,9 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/r79p2 audit | 0079 P2 | architect-review | 0 | 5 | 3 | — | accept (Tier A 1-in-5 audit) | 0; 386/386 emu, 11/11 controls, verified 0x64C0C0/0x4DD060/0x4CAD60/0x72A968 in game.exe, renumbered to 0007/0008 |
 | 2026-12-20 | lane/s76p4 | 0076 P4 | spec-writer | 0 | 24 | 11 | — | — | — |
 | 2026-12-20 | lane/s76p4 review | 0076 P4 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; net/framing C 97/I 49/L 0, Q570..Q578, closed Plan 0076 |
+| 2026-12-20 | cleanroom S5/S6/S7/S6r | 0075 P2/P5 | cleanroom | 0 | 305 | 55 | — | pass (488327/488327) | S5 0/360129 R1, S7 0/4812 R1, S6r 64/123386 R1 (0 behavioral) -> 0/123386 R3, all audit:clean |
+| 2026-12-20 | lane/s75p5 | 0075 P5 | spec-writer | 0 | 20 | 8 | — | — | — |
+| 2026-12-20 | lane/s75p5 review | 0075 P5 | architect-review | 0 | 3 | 2 | — | accept (Tier A) | 0; closed Plan 0075 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
