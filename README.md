@@ -158,17 +158,18 @@ each row.
 | [`client/compositing`](docs/specs/client/compositing.md) | dual 512-bucket COF caches (`cmncof_a1..a4/a6.d2` + loose fallback), `DirRemap`/`DirSnap`, direction-major 16-layer `Composit` walk, `compcode`/equipment tokens, `.pl2` draw modes `0..7` and `RleBlit`, item colour shifts and monster `palshift.dat`/`randtransforms.dat`/`greenblood.dat` | reviewed | 2026-12-20 |
 | [`client/overlays`](docs/specs/client/overlays.md) | `OverlayNode` attachment, 10 lifecycle modes (`0..9`), `OverlayCelFrames` vs `Overlay.Frames`, `PreDraw` passes, `Height1..4`, dynamic `LightNode`, mode-8 50-tick state rotation, client-only RNG and S2C `0xA7`–`0xAA` / missile / skill / item triggers | reviewed | 2026-12-20 |
 | [`client/effects`](docs/specs/client/effects.md) | all five `Clt*` skill and missile dispatch tables, monotonic local unit ID sequence and bit-21 hash-table partition, complete RNG isolation from server seeds, and 100% of stock-referenced client skill and missile functions | reviewed | 2026-12-20 |
+| [`client/renderer`](docs/specs/client/renderer.md) | backend dispatch and `g_pGfxVtable` blit boundary, orthographic and 30°-pitch 3D perspective projection, viewport/panel modes `0..3`, `N × N` `DrawGrid` and 8-pass `WorldDraw`, single-pass unit sort, roof Pop fade and wall cutaway (`0x400`), `48×48` subtile light grid and ambient clock, and client weather | reviewed | 2026-12-20 |
 
 **Cross-cutting**
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (610 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (624 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-20 |
 
 ### Plans
 
-All 54 rows in the tables above are `reviewed`; open plans for client rendering, UI and audio are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 55 rows in the tables above are `reviewed`; open plans for client UI and audio are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

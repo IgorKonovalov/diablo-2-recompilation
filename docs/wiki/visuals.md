@@ -4,37 +4,39 @@ based_on:
   - docs/specs/client/compositing.md 2026-12-20
   - docs/specs/client/overlays.md 2026-12-20
   - docs/specs/client/effects.md 2026-12-20
+  - docs/specs/client/renderer.md 2026-12-20
 ---
 
-# Client visuals: layered sprites, colour shifts, overlays and client effects
+# Client visuals: layered sprites, colour shifts, overlays, effects and world rendering
 
-When Diablo II draws a player, monster, object or spell on screen, the server only sends compact updates — unit
-positions, modes, equipment, states and cast triggers — while the client assembles every visible sprite layer, colour
-tint, spell overlay and cosmetic projectile on its own. This page explains how the client resolves composite animation
-descriptors (`.cof`), maps facing to sprite directions, blends and recolours pixels through `.pl2` and `.dat` palette
-tables, attaches and cycles `Overlay.txt` animations, and runs the client-side skill and missile effect functions without
-ever colliding with server unit IDs or touching server [randomness](randomness.md).
+When Diablo II draws a frame, the server only sends compact updates — unit positions, modes, equipment, states, cast
+triggers and act clock ticks — while the client projects the isometric world, sorts every floor, shadow, wall, roof and
+unit into painter's order, fades occluding walls and roofs around the player, rebuilds the subtile light grid and
+weather particles, and assembles every layered sprite, colour tint, spell overlay and cosmetic projectile on its own
+without ever colliding with server unit IDs or touching server [randomness](randomness.md).
 
-Everything here restates four reviewed specifications: the [client overview](../specs/client/README.md#purpose),
+Everything here restates five reviewed specifications: the [client overview](../specs/client/README.md#purpose),
 [COF layer compositing and palette shifts](../specs/client/compositing.md#purpose),
-[client overlays](../specs/client/overlays.md#purpose), and
-[client skill and missile effects](../specs/client/effects.md#purpose). Operating-system graphics wrappers (Win32,
-DirectDraw, Direct3D, Glide), video codecs and wall-clock frame pacing stay out of scope; what the server does when a
-skill or missile hits lives on [Skills and missiles](skills.md) and [Stats and states](stats-and-states.md).
+[client overlays](../specs/client/overlays.md#purpose),
+[client skill and missile effects](../specs/client/effects.md#purpose), and
+[isometric world rendering and lighting](../specs/client/renderer.md#purpose). Operating-system graphics wrappers
+(Win32, GDI, DirectDraw, Direct3D, Glide), video codecs and wall-clock frame pacing stay out of scope; what the server
+does when a skill or missile hits lives on [Skills and missiles](skills.md) and [Stats and states](stats-and-states.md).
 
 ## How sure each statement is
 
 This page marks its evidence using four phrases, matching the tags of
 [client/compositing](../specs/client/compositing.md#entry-points),
-[client/overlays](../specs/client/overlays.md#entry-points) and
-[client/effects](../specs/client/effects.md#entry-points) (see [how we know](how-we-know.md) for the general method):
+[client/overlays](../specs/client/overlays.md#entry-points),
+[client/effects](../specs/client/effects.md#entry-points) and
+[client/renderer](../specs/client/renderer.md#entry-points) (see [how we know](how-we-know.md) for the general method):
 
 | Phrase on this page | What stands behind it | Where it stops |
 |---|---|---|
-| **Observed in play** | Read-only debugger logging across five fresh single-player Normal sessions (`23,179` of `23,179` logged events matched by independent models with `0` mismatches and `11` of `11` single-branch negative controls): `15` act COF bundle loads across Acts I, III, IV and V, `1,338` COF loads, `1,200` direction remaps, `290` low-direction snaps, `1,200` layer-order lookups, `1,444` composite unit draws, `50` `.pl2` loads across `7` palettes, `218` item colour-shift lookups, `211` monster creations (including `3` random bosses hitting the `>= 30` clamp), `108` overlay creations, `6,542` overlay ticks, `4` mode-8 state rotations, `4,696` overlay draws, `1,300` local unit allocations, `1,953` unit hash inserts, `868` local missile removals, `838` client missile ticks and `87` client missile hits. | Covers only the acts, gear, states, monsters, overlays and `21` skill/missile handlers those sessions reached. Unreached branches stay read from the code. |
-| **Emulated** | The game's own machine instructions run in a p-code emulator on declared inputs and checked bit for bit with `0` mismatches and `0` untraced memory accesses: `1,417` compositing and palette cases (`448` valid direction remaps + `4` fatal asserts, `50` snaps + `2` asserts, `25` COF order pointers, `739` item shift/pack/decode calls, `82` monster shift lookups + `2` asserts, `65` boss tint rolls covering all `30` residues) and `104` client-effect cases (local ID wrap, bit-21 hash partition, skill/missile dispatchers, missile flicker, Cloak of Shadows start gate, Blizzard and Freezing Arrow hits). | Covers the function's input-to-output map up to each run's declared callee boundary, not caller wiring beyond it. |
-| **Read from the code** | Read directly from the binary without live capture or emulation: Act II's bundle slot, special layers `S7`/`S8`, COF header boxes and `b1..b4` flags, equipment and `compcode` token selection, `.pl2` draw modes `0..7` and the RLE pixel blitter, state hue shifts, frozen-player and blank unique/set item shift rules, SuperUnique `Utrans >= 30` clamping, `greenblood.dat` and the `Overlay.LocalBlood` dead-result bug, overlay modes `0`, `1`, `5` and `7`, `1ofN > 1` state rolls, the `OverlayHeight = 0` `+75` pixel fallback, the `0`-D2Game call-graph proof, and the `243` unexercised skill/missile catalogue bodies. | No live session or emulation has cross-checked these paths yet. |
-| **Unknown or out of scope** | Listed under [What is not known yet](#what-is-not-known-yet) ([compositing](../specs/client/compositing.md#open-questions), [overlays](../specs/client/overlays.md#open-questions), [effects](../specs/client/effects.md#open-questions)). | Outside engine-boundary scope or unexercised live. |
+| **Observed in play** | Read-only debugger logging across two fresh single-player capture sets: five Normal sessions for sprites, palettes, overlays and client effects (`23,179` of `23,179` events matched with `0` mismatches and `11` of `11` negative controls: `15` act COF bundle loads across Acts I, III, IV and V, `1,338` COF loads, `1,200` direction remaps, `290` low-direction snaps, `1,200` layer-order lookups, `1,444` composite unit draws, `50` `.pl2` loads across `7` palettes, `218` item colour-shift lookups, `211` monster creations including `3` bosses hitting the `>= 30` clamp, `108` overlay creations, `6,542` overlay ticks, `4` mode-8 rotations, `4,696` overlay draws, `1,300` local unit allocations, `1,953` unit hash inserts, `868` local missile removals, `838` client missile ticks and `87` client missile hits); and seven `-w` GDI `800×600` sessions across `7` levels for world rendering and lighting (`12,051` of `12,051` checks matched with `0` mismatches and `13` of `13` negative controls: `63` render-state frames and 8-pass sequences, `26` panel shifts across modes `0..3` including `6` mode-3 skips, `420` orthographic picks, `3,736` tile bins and `1,630` unit bins, `301` room unit sorts, `10` diagonal blit-order traces, `147` floor material checks including Act V snow, `30` Pop triggers, `111` roof snaps, `929` wall cutaway checks, `164` wall snaps, `49` player light-radius updates, `1,032` act-clock and `171` fixed-level ambient checks, `146` light-grid rebuilds, `14` full `48×48` circle stamps covering `32,256` cells, `1,650` RGB accumulations and `575` light-grid samples). | Covers only the `-w` GDI `800×600` path and the acts, levels, gear, states, monsters, overlays and `21` skill/missile handlers those sessions reached. Unreached branches stay read from the code. |
+| **Emulated** | The game's own machine instructions run in a p-code emulator on declared inputs and checked bit for bit with `0` mismatches and `0` untraced memory accesses: `1,417` compositing and palette cases (`448` valid direction remaps + `4` fatal asserts, `50` snaps + `2` asserts, `25` COF order pointers, `739` item shift/pack/decode calls, `82` monster shift lookups + `2` asserts, `65` boss tint rolls covering all `30` residues), `104` client-effect cases (local ID wrap, bit-21 hash partition, skill/missile dispatchers, missile flicker, Cloak of Shadows start gate, Blizzard and Freezing Arrow hits), and `386` renderer cases (`7` orthographic projection/inverse helpers, `48` screen picks including perspective, `25` Direct3D 30°-pitch perspective projections and the `8,192`-entry reciprocal-Z LUT, `25` room unit sorts, `33` floor material decodes, `24` wall cutaway checks, `40` octagonal distances, `30` RGB accumulations, `8` light circles including low-quality caps and `6` light samples). | Covers the function's input-to-output map up to each run's declared callee boundary, not caller wiring beyond it. |
+| **Read from the code** | Read directly from the binary without live capture or emulation: Act II's COF bundle slot, special layers `S7`/`S8`, COF header boxes and `b1..b4` flags, equipment and `compcode` token selection, `.pl2` draw modes `0..7` and the RLE pixel blitter, state hue shifts, frozen-player and blank unique/set item shift rules, SuperUnique `Utrans >= 30` clamping, `greenblood.dat` and the `Overlay.LocalBlood` dead-result bug, overlay modes `0`, `1`, `5` and `7`, `1ofN > 1` state rolls, the `OverlayHeight = 0` `+75` pixel fallback, the `0`-server call-graph proof, the `243` unexercised skill/missile catalogue bodies, fullscreen Direct3D/Glide backend selection, `640×480` mode, trapezoidal screen shake, room frustum culling and the `3,000`-node pool cap, `DrawGridAdd*` tail-skip insertion, `Levels.DrawEdges`/`FloorFilter`/`LOSDraw`, Pass-0 backgrounds, animated lava stepping, 3D `500 ms` fade ramps, 2D `.pl2` alpha thresholds and uniform-ambient roofs, quest ambient overrides, dynamic/static LOS shadowcasting, and client weather particles (including Level `121` blizzard snow). | No live session or emulation has cross-checked these paths yet. |
+| **Unknown or out of scope** | Listed under [What is not known yet](#what-is-not-known-yet) ([compositing](../specs/client/compositing.md#open-questions), [overlays](../specs/client/overlays.md#open-questions), [effects](../specs/client/effects.md#open-questions), [renderer](../specs/client/renderer.md#open-questions)). | Outside engine-boundary scope or unexercised live. |
 
 ## How a composite sprite is assembled
 
@@ -276,17 +278,143 @@ Several dispatcher and handler oddities matter for exact visual parity ([effects
   live hits and `13` emulated cases), and read from the code, the 64-spoke nova helper toggles the no-light flag
   `0x4000` on every alternate spoke of `diabfire` to halve dynamic light sources.
 
+## Isometric world rendering: projection, camera and the eight draw passes
+
+Every frame, the world renderer turns active rooms of DT1 tiles ([Levels](levels.md)) and positioned units into an
+ordered stream of blits sent across the graphics driver table ([renderer § A](../specs/client/renderer.md#a-backend-selection-and-abstract-blit-submission-boundary),
+[§ B](../specs/client/renderer.md#b-coordinate-projection-viewport-camera-screen-pick-and-3d-perspective),
+[§ C](../specs/client/renderer.md#c-visible-room-frustum-macro-tile-binning-and-8-pass-painters-order)).
+
+### Backend selection, projection and camera
+
+- **Graphics backends:** observed in play under `-w`, the game selects windowed **GDI** (mode `1`) with perspective
+  disabled (`63` of `63` logged frames). Read from the code, `-3dfx` selects **Glide** (mode `4`), default fullscreen
+  forces **Direct3D** (mode `6`), **OpenGL** (mode `5`) has a null driver table, and **DirectDraw** (mode `3`) is
+  unreachable from startup ([renderer § A1](../specs/client/renderer.md#a-backend-selection-and-abstract-blit-submission-boundary)).
+- **Orthographic and 3D perspective projection:** each world subtile projects to a `32 × 16`-pixel diamond
+  (`160 × 80` pixels per `5 × 5` macro-tile), emulated across all seven orthographic helpers and observed in play on
+  player positions, room corners and `420` screen clicks. Converting isometric pixels back to macro-tiles uses
+  truncating division by `160` and subtracts `1` whenever the dividend is negative — an off-by-one at exact negative
+  multiples (`−160 → −2`, emulated and observed in play). On Glide and Direct3D, perspective mode is active whenever
+  both the user toggle is on and `Levels.NoPer` is `0` (read from the code), warping coordinates with a 30°-pitch
+  fixed-point projection and an `8,192`-entry reciprocal-depth table (emulated across `25` Direct3D cases and `48`
+  screen picks) ([renderer §§ B1–B3](../specs/client/renderer.md#b-coordinate-projection-viewport-camera-screen-pick-and-3d-perspective)).
+- **Viewport, panel shift, camera and screen shake:** at `800 × 600` (observed in play; `640 × 480` is read from the
+  code), the world viewport is `800 × 560` (`H − 40` above the HUD bar). Opening the right or left side panel shifts
+  the viewport horizontally by `−200` or `+200` pixels (`±W / 4`); opening both panels skips world drawing altogether
+  (`6` skipped frames observed in play). The camera centers directly on the player every frame with no smoothing lag,
+  though the global camera Y used by mouse picking sits `4` pixels above the view context's camera Y (`63` of `63`
+  frames). Read from the code, trapezoidal screen shake draws two random offsets on the local player's client seed
+  ([renderer § B4](../specs/client/renderer.md#b-coordinate-projection-viewport-camera-screen-pick-and-3d-perspective)).
+
+### Macro-tile binning, eight draw passes and the single-pass sort bug
+
+```mermaid
+flowchart TD
+  Build["Build N x N DrawGrid<br/>(tiles at tx, ty-1; units at tx, ty)"] --> P0["Pass 0: Arcane stars / Arreat clouds"]
+  P0 --> P1["Pass 1: Lower walls (16..19)"]
+  P1 --> P2["Pass 2: Floors (layers 1-2, lava, DrawEdges)"]
+  P2 --> P3["Pass 3: Ground rain splashes & mud ripples"]
+  P3 --> P4["Pass 4: Flat units, DT1 & unit shadows, layer-0 walls"]
+  P4 --> P5["Pass 5: Diagonal scan — upper walls (1..14) before standing units"]
+  P5 --> P6["Pass 6: Roofs (15, shifted up by roof_height)"]
+  P6 --> P7["Pass 7: Falling rain/snow, lightning & fade rect"]
+```
+
+Before drawing, the client builds an `N × N` macro-tile `DrawGrid` (`34 × 34` at `800 × 600`, observed in play;
+`31 × 31` at `640 × 480`, read from the code), culls rooms against the viewport (read from the code), and executes
+eight painter's passes in exact order (`63` frames and `10` full blit traces observed in play)
+([renderer §§ C1–C4](../specs/client/renderer.md#c-visible-room-frustum-macro-tile-binning-and-8-pass-painters-order)):
+
+- **Tile vs unit binning:** wall, roof and lower-wall tiles bin at `(tx, ty − 1)` (`3,736` of `3,736` live tiles) to
+  compensate for their south-west tile origin, whereas standing units bin at `(tx, ty)` (`1,630` of `1,630` live
+  units). In Pass 5's diagonal scan, every cell draws its upper walls strictly before its standing units (`10` of `10`
+  live blit traces), so walls sit behind units standing inside that macro-tile.
+- **Single-pass bubble-sort bug:** each room's unit list is sorted by ascending isometric Y before binning, keeping
+  equal-Y ties in place (`<`), but the loop never resets its cursor back to the head of the list — so every frame runs
+  **at most one adjacent-swap pass** (emulated across `25` cases and observed in play across `301` room sorts, with
+  `44` rooms showing the single-pass divergence and `61` confirming tie stability). Read from the code, large
+  multi-tile bosses (`SizeX = 3`) are binned and sorted solely by their single center anchor with no footprint
+  splitting, cell-list insertion skips comparing against the tail node, and nodes past a `3,000`-node pool cap are
+  dropped.
+- **Floors, animated lava and snow footsteps:** read from the code, `Levels.DrawEdges` draws 3-tile border strips only
+  at `800 × 600` with no side panel open, and animated lava (`act4/lava/floor.dt1`, DT1 bit 8) steps `0.3125` frames
+  per tick (`10` frames in `32` ticks) while bypassing the light grid for full brightness. DT1 bit 10 (`animated = 4`
+  in snow and cliff tiles) is not an animation flag at all: emulated (`33` cases) and observed in play (`147` calls,
+  including Act V Frozen Tundra), it selects **snow footstep material `5`**.
+
+## Roofs and occluding walls: Pop fade and cutaway
+
+Indoor roofs and occluding walls fade out through two separate triggers
+([renderer §§ D1–D3](../specs/client/renderer.md#d-wall-cutaway-and-indoor-roof-pop-fade)):
+
+- **Indoor roofs (Pop fade):** entering or leaving a preset Pop rectangle — not `Levels.IsInside` — schedules the
+  building's orientation-15 roofs and matching walls to fade between fully opaque (`0xFF`) and invisible (`0x00`),
+  observed in play across `30` transitions in Lut Gholein and Harrogath.
+- **Occluding walls (cutaway):** the cutaway predicate always runs in region-ID mode (its mode flag is statically `1`
+  with zero writers in the binary, leaving a legacy 20-subtile orientation switch as dead code). A wall cuts away to
+  half alpha (`0x80`) whenever its logic region differs from the player's region and the player's macro-tile satisfies
+  strict `playerX < regionX` or `playerY < regionY` (`24` emulated cases and `929` live checks).
+- **2D instant snap vs 3D `500 ms` fade:** observed in play under 2D GDI (`111` roof snaps and `164` wall snaps),
+  both roofs and walls snap instantaneously to their target alpha and toggle the tile's `0x400` faded bit, with Pass 4
+  snapping walls before Pass 5 (`161` Pass-4 snaps vs `3` Pass-5 snaps). Read from the code, 3D backends (Glide and
+  Direct3D) interpolate alpha linearly over `500 ms`, while 2D backends bucket alpha into `.pl2` 25%, 50% and 75%
+  tables (skipping anything below `0x40`).
+
+## Subtile lighting, ambient tint and weather
+
+Every client tick, the renderer rebuilds a `48 × 48` subtile light grid centered on the local player
+(`[plrX − 24 .. plrX + 23] × [plrY − 24 .. plrY + 23]`, `146` rebuilds observed in play)
+([renderer §§ E1–E4](../specs/client/renderer.md#e-subtile-light-grid-ambient-tint-hierarchy-and-shading-paths),
+[§ F](../specs/client/renderer.md#f-client-weather-particles-rain-mud-lightning-and-snow)):
+
+- **Ambient light hierarchy:** read from the code, quest overrides (Den of Evil clearing brighten, Chaos Sanctuary
+  seals and Tainted Sun eclipse) win first when non-black. Otherwise, observed in play across `7` levels, any level
+  with non-zero `Levels` RGB uses its fixed `Levels.Intensity` and RGB (`171` checks in Catacombs Level 2 and Act IV
+  Town), while outdoor levels with `(0, 0, 0)` fall back to the act daylight clock (`1,032` checks across Acts I, II
+  and V).
+- **Light sources and weighted RGB accumulation:** player `item_lightradius` clamps `13 + stat` to `1..18` subtiles
+  (`49` live checks, including `+1` from `Lidless Wall`; read from the code, setting a radius `<= 0` is silently
+  ignored, and champion monsters roll `3` client RNG draws for random RGB light). Each circular light uses an octagonal
+  distance approximation and intensity-weighted RGB mixing via an integer `65,536 / I_new` reciprocal table (emulated
+  and observed in play across `14` full `48 × 48` grids = `32,256` cells, `1,650` accumulations and `575` samples) —
+  which rounds white blended with white down from `255` to `254`. Under low lighting quality (`quality = 0`), remote
+  players cap at radius `16`, monsters force radius `8`, and missiles emit no light (emulated).
+- **LOS shadows and 2D vs 3D shading (read from the code):** at high quality, dynamic and cached static lights cast
+  expanding-ring line-of-sight shadows across collision blockers. On 2D backends, floors and walls use the `.pl2`
+  32-level darkness table (ignoring RGB, flattening when `-lq` is set or corner spread `< 10`), and **2D roofs fill
+  uniform act-clock ambient instead of sampling the light grid**. On 3D backends, vertices pack RGB × intensity through
+  a `256 × 256` lookup table.
+- **Weather and the Level `121` blizzard (read from the code):** weather particles check only `Levels.Rain` and
+  `Levels.Mud`, **never `Levels.IsInside`**. Acts I and III run a four-phase rain and lightning cycle (plus Act III
+  `Mud` ground ripples), while Act V switches directly on level ID — explicitly grouping **Temple Entrance (`121`,
+  `IsInside = 1, Rain = 1`)** with Arreat Summit (`120`) for permanent 256-flake blizzard snow. Falling weather
+  particles are skipped entirely when `-lq` is active.
+
 ## What is not known yet
 
 Every open question below is carried from the owning specifications' *Open questions* sections
 ([compositing](../specs/client/compositing.md#open-questions), [overlays](../specs/client/overlays.md#open-questions),
-[effects](../specs/client/effects.md#open-questions)):
+[effects](../specs/client/effects.md#open-questions), [renderer](../specs/client/renderer.md#open-questions)):
 
-- **Hardware 3D blend parity:** Direct3D and Glide hardware blend wrappers stay out of scope; only software
-  DirectDraw/GDI `.pl2` blend modes `0..7` are specified.
+- **Hardware 3D driver and blend internals:** Win32/GDI, DirectDraw, Direct3D and Glide surface/texture/blend wrappers
+  stay out of scope; only software `.pl2` blend modes `0..7` and the world renderer up to its driver vtable boundary
+  are specified.
 - **Character-select `.d2s` preview colour `+1` offset:** where the character-select preview deserializer subtracts `1`
   from the `+1`-encoded colour byte belongs to the upcoming UI specification.
 - **Unexercised live branches:** `1ofN > 1` state overlays, `Overlay.LocalBlood = 1` under `Data\Local\Color.txt == '1'`,
   the remaining state-lifecycle slots in the `31`-entry active and `30`-entry end tables beyond Bone Armor, Cyclone
-  Armor and Maul/Feral Rage, and live harness execution of the `243` unexercised client skill/missile catalogue bodies
-  are read from the code only.
+  Armor and Maul/Feral Rage, live harness execution of the `243` unexercised client skill/missile catalogue bodies,
+  and live fullscreen Direct3D/Glide (`500 ms` fade ramps, live perspective, `6×6` RGB vertex lighting), `640 × 480`,
+  screen shake, animated lava, `DrawEdges`/`FloorFilter`/`LOSDraw`, quest ambient overrides, LOS shadowcasting and
+  weather particle loops are read from the code (or emulated where noted).
+
+## Where to read more
+
+- [Client overview](../specs/client/README.md) — band map and data flow across fonts, compositing, overlays, effects and world rendering
+- [COF compositing and palettes](../specs/client/compositing.md) — dual COF caches, direction rounding, 16-layer walk, `.pl2` blends and item/monster colour shifts
+- [Client overlays](../specs/client/overlays.md) — `OverlayNode` lifecycle modes, `PreDraw`, lights and 50-tick state rotation
+- [Client skill and missile effects](../specs/client/effects.md) — all five `Clt*` dispatch tables, bit-21 local unit hash and RNG isolation
+- [Isometric world renderer and lighting](../specs/client/renderer.md) — projection, 8-pass `WorldDraw`, roof/wall fade, `48×48` light grid and weather
+- [Levels](levels.md) — room generation, DT1 tiles and preset Pop maps
+- [The server frame](server-frame.md) — the server-side act light clock that feeds outdoor ambient lighting
