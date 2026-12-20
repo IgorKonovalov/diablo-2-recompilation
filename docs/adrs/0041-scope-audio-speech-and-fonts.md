@@ -3,7 +3,7 @@
 > **Status:** accepted (owner, 2026-12-20, with the approval of plans 0074–0081)
 > **Date:** 2026-12-20
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md), [ADR-0005](0005-presentation-formats-tools-only.md) and [ADR-0014](0014-scope-game-simulation.md) (each excluded sound, music, speech and fonts)
-> **Related plan(s):** [0077-bitmap-fonts-and-text-layout](../plans/0077-bitmap-fonts-and-text-layout.md), [0081-audio-music-and-npc-speech](../plans/0081-audio-music-and-npc-speech.md)
+> **Related plan(s):** [0077-bitmap-fonts-and-text-layout](../plans/done/0077-bitmap-fonts-and-text-layout.md), [0081-audio-music-and-npc-speech](../plans/0081-audio-music-and-npc-speech.md)
 
 ## Context
 
@@ -18,7 +18,7 @@ Video cutscenes (`d2video.mpq` 16 entries, `d2xvideo.mpq` 4 entries) are self-co
 
 **Bitmap font metrics/text layout** and **audio, music and NPC speech dispatch** enter scope under the **Client** band of the research map, specified to the **engine boundary**:
 
-1. **Bitmap fonts and text layout** ([plan 0077](../plans/0077-bitmap-fonts-and-text-layout.md), format doc `docs/formats/font-tbl.md` and spec row `client/fonts`): byte-exact format documentation and `tools/font_tbl.py` survey over all 16 font `.tbl` files, `default.map` and the 14 font `.dc6` atlases; runtime codepoint-to-glyph mapping, `ÿc` colour-code state machine, per-glyph width/height/kerning calculation, and line-wrapping, centering and clipping rules.
+1. **Bitmap fonts and text layout** ([plan 0077](../plans/done/0077-bitmap-fonts-and-text-layout.md), format doc `docs/formats/font-tbl.md` and spec row `client/fonts`): byte-exact format documentation and `tools/font_tbl.py` survey over all 16 font `.tbl` files, `default.map` and the 14 font `.dc6` atlases; runtime codepoint-to-glyph mapping, `ÿc` colour-code state machine, per-glyph width/height/kerning calculation, and line-wrapping, centering and clipping rules.
 2. **Audio, music and NPC speech** ([plan 0081](../plans/0081-audio-music-and-npc-speech.md), spec row `client/audio`): hashed file-kind and path inventory check over the five audio MPQs (no `.wav` or game data in git); how `Game.exe` loads and indexes sound metadata (`data:g_SoundsTable@0x007BC9A0`, `sounds.bin`, `MonSounds`, `SoundEnviron.txt`); group variant picking (`fn:sub_00482680_SoundGroupPick@0x00482680`, `fn:sub_004E0590_SoundVariantPick@0x004E0590`) on the client sound seed; 2D distance attenuation, stereo pan, channel priority/eviction and cooldown timers; unit animation, skill, missile, combat, UI and S2C `0x2C` (`fn:sub_0045E110_CltPkt2CPlaySound@0x0045E110`) sound triggers; `SoundEnviron` ambient loops and act/zone music transitions; and NPC greeting/quest speech selection paired with scrolling dialogue `.tbl` text.
 
 Out of scope stay **OS audio driver backends** (DirectSound buffer mixing, waveOut, hardware 3D audio APIs), **`.wav` PCM/ADPCM waveform compression internals** (standard RIFF WAVE containers played by any audio library), and **video container codecs** (`d2video.mpq` / `d2xvideo.mpq`, noted only by filename trigger at act transitions if met). Evidence follows [ADR-0001](0001-target-toolchain-evidence-sources.md): `[C]` requires byte-complete format surveys over every shipped file, p-code emulation ([ADR-0015](0015-emulated-reproduction.md)), or `--sound` gdb logging (`run:2026-11-04-sound-pair` method, [ADR-0003](0003-runtime-experiments.md)).

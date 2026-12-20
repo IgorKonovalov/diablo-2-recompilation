@@ -969,6 +969,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/r78p2a review | 0078 P2ab | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 1417/1417 emu, 7/7 controls, deduped 2 palette symbols, 2nd Tier B since r76p2 |
 | 2026-12-20 | lane/s75p4 | 0075 P4b | spec-writer | 0 | 18 | 5 | — | — | — |
 | 2026-12-20 | lane/s75p4 review | 0075 P4b | architect-review | 0 | 3 | 1 | — | accept (Tier A) | 0; verified g_AiSpotterSkills bytes in game.exe |
+| 2026-12-20 | lane/s77p3 | 0077 P3 | spec-writer | 0 | 28 | 14 | — | — | — |
+| 2026-12-20 | lane/s77p3 review | 0077 P3 | architect-review | 0 | 5 | 2 | — | accept with fixes (Tier A) | 1 wording fix in README.md Out of scope; closed Plan 0077 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not

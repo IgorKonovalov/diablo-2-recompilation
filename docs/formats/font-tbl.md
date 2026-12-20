@@ -10,7 +10,7 @@ and five `<font>.txt` metric lists). String tables under `data/local/lng/` use a
 **Sources:** no external lead; byte layouts were derived directly from the files in `workspace/merged/`.
 Loader semantics for `default.map` (`KAMAP`) are taken from
 [data/0003-string-tables.md § Text conversion](../findings/data/0003-string-tables.md#text-conversion);
-runtime use of the `Woo!` fields and companion files is left to [plan 0077](../plans/0077-bitmap-fonts-and-text-layout.md) Phase 2.
+runtime use of the `Woo!` fields and companion files is left to [plan 0077](../plans/done/0077-bitmap-fonts-and-text-layout.md) Phase 2.
 Nothing is registered in [sources.md](../sources.md). Field names are ours.
 
 **Scope of the tags.** `[C]` rows in the layout tables describe the **bytes** across all files in
@@ -148,7 +148,7 @@ All counts `[C]` from `tools/font_tbl.py survey workspace/merged`:
 
 - `[L]` Runtime meaning of `Woo!` header `+0x0B` (`unk_0b`), confirmed widths of `version` (`+0x04`),
   `code` (`+0x00`), and `frame` (`+0x08`), and whether any of `unk_02`, `unk_05`, `unk_06`, `unk_0a` are
-  read by `Game.exe` (Phase 2 of [plan 0077](../plans/0077-bitmap-fonts-and-text-layout.md)).
+  read by `Game.exe` (Phase 2 of [plan 0077](../plans/done/0077-bitmap-fonts-and-text-layout.md)).
 - `[L]` Runtime use of `default.map`'s `pairs` and `indices` arrays beyond `UNICODE_IsWideByte` (Phase 2).
 - `[L]` Whether `default.tbl`, `fonter.tbl`, or any of the six `.txt` files are ever opened by `Game.exe`
   or are unreferenced build artifacts (Phase 2).
