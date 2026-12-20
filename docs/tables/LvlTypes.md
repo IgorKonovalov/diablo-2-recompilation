@@ -139,6 +139,38 @@ padding (0) · `+0x784` `Expansion` s32. Offsets `[C]`; the u8/s32 types `[I]` (
   so `"0"` and empty cells stay as they are. The per-room list does not test the name: a mask bit on a `"0"` slot
   would add the string `"0"` (not seen in any run). ([drlg/0001](../findings/drlg/0001-ds1-dt1-readers.md#where-a-levels-dt1-files-come-from), fn:sub_0061E4A0_TilePathPrefix@0x0061E4A0)
 
+## DT1 slot and sharing survey (plan 0079 Phase 1)
+
+Surveyed across all 36 rows (`Id` `0..35`) of `LvlTypes.txt` and `lvltypes.bin` (`0` mismatches across
+all 1 152 `File 1..32` slots) against the 257 version 7.6 `.dt1` files under
+`workspace/merged/data/global/tiles/`. Every count below is `[C]`.
+
+- `[C]` **Slot totals and per-type counts.** **319** named `File 1..32` slots resolve to **230**
+  distinct `.dt1` paths with **0** missing files (all 230 are version 7.6). Type 0 (`None`) names
+  **0** files; the 35 non-empty types name **1..31** files each (`File 32` is `"0"` in all 36 rows):
+  - Minimum non-zero (**1** file, 6 types): `3` (`Act 1 - Cave`), `19` (`Act 2 - Arcane`), `23`
+    (`Act 3 - Spider`), `24` (`Act 3 - Dungeon`), `32` (`Act 5 - Temple`), `33` (`Act 5 - Ice Caves`).
+  - Maximum (**31** files): `31` (`Act 5 - Barricade`), followed by `16` (`Act 2 - Desert`, 29), `2`
+    (`Act 1 - Wilderness`, 26), and `29` (`Act 5 - Town`, 20).
+  - Non-contiguous slots (`"0"` before a later named file, 3 types): type `1` (`Act 1 - Town`, named
+    after gap at `File 8, 9, 10`), type `8` (`Act 1 - Jail`, `File 6, 7, 9`), and type `15` (`Act 2 -
+    Basement`, `File 7`).
+  - Intra-type duplicate (1): type `21` (`Act 3 - Jungle`) names `act3/docktown/bridge.dt1` twice, at
+    `File 1` and `File 9`.
+- `[C]` **Shared `.dt1` files across types and acts.** **61** distinct `.dt1` files are listed by
+  multiple `LvlTypes` (7 in 4 types, 13 in 3 types, 41 in 2 types including `act3/docktown/bridge.dt1`
+  which occupies 3 slots across types 20 and 21; the other 169 distinct files appear in 1 type each).
+  **11** distinct `.dt1` files are shared across acts, all between Act IV (`Act = 4`) and Act V
+  (`Act = 5`): 10 files shared by types `28` (`Act 4 - Lava`) and `35` (`Act 5 - Lava`)
+  (`act4/diab/{bridge,floor,walls}.dt1`, `act4/lava/{extwalls,floor,floornew,intwalls,rocks,specials,walls}.dt1`),
+  plus `act4/mesa/surf_wall.dt1` shared by types `27`, `28` and `35`.
+- `[C]` **Unreferenced version 7.6 `.dt1` files (27 of 257).** The 27 version 7.6 `.dt1` files not
+  listed by any `LvlTypes` row are the **3** fixed files added by `DRLG_LevelDt1ListBuild`
+  (`act1/outdoors/blank.dt1`, `act1/barracks/inviswal.dt1`, `act1/barracks/warp.dt1`), **12** `guild/`
+  files, and **12** other unreferenced files (including `expansion/siege/temptile.dt1` and
+  `expansion/town/buildings.dt1`, which account for the only negative and zero `roof_height` values on
+  orientation-15 roof tiles in [dt1.md](../formats/dt1.md#render-facing-tile-header-survey-plan-0079-phase-1)).
+
 ## Open questions
 
 - Answered `[I]` by [drlg/0001](../findings/drlg/0001-ds1-dt1-readers.md#where-a-levels-dt1-files-come-from): what

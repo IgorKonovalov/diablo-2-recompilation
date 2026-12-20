@@ -6,7 +6,7 @@ flags (the collision input for `drlg/collision`), and its pixel blocks. DS1 cell
 that key ([ds1.md](ds1.md)). `LvlTypes` lists which DT1 files a level type loads. Pixel data is
 decoded for rendering only ([§ Pixel data](#pixel-data)).
 
-Parser: `tools/dt1.py` (`survey`, `dump`, `ds1keys`, `render`). Lead for the layout: none
+Parser: `tools/dt1.py` (`survey`, `subtiles`, `render-survey`, `dump`, `ds1keys`, `render`, `lvltypes`). Lead for the layout: none
 (the fetched editor manual, `src:siramy-ds1edit` in [sources.md](../sources.md), has no byte layout;
 no lead; derived from data). A layout row is `[C]` when
 the parser reads every version 7.6 file, the pieces tile the file with no gap, overlap or leftover
@@ -76,8 +76,9 @@ flowchart LR
   7→4, 8→1, 9→2, 10→1, 11→2, 12→3, 13→3, 14→3, 15→5, 16→6, 17→7, 18→8, 19→9.
 - `[C]` `roof_height` is non-zero only on orientation 15: 830 of its 856 tiles. The one negative value
   is in `expansion/siege/temptile.dt1`.
-- `[C]` Every orientation-0 tile (9 551) is 160 wide with height −128 and is the only kind with a fixed
-  size. Walls vary.
+- `[C]` Every orientation-0 floor tile (9 551) and every orientation-15 roof tile (856) is 160 wide
+  with height −128; walls and special orientations vary (orientations 4, 9, 11 and 19 have fixed
+  width only).
 - `[L]` Names and meanings (no lead; derived from data): orientation 0 is a floor, 1–11 and 16–19
   walls and corners, 12 and 14 special, 13 a shadow, 15 a roof. `rarity` weighs the choice among
   tiles that share a key. `animated` marks animated floors, whose `rarity` is then a frame number.
@@ -239,8 +240,81 @@ and keep its tag (`[I]` until plan 0017 Phase 2); the counts above stay `[C]`.
   (skip, count) bytes, each followed by `count` pixel bytes, with `(0, 0)` ending a row. Walking the
   pairs consumes exactly `length` bytes in every block. `0x1001` blocks always have 32 rows,
   `0x2005` blocks 15.
-- `[C]` `0x1001` blocks occur only in non-floor tiles and always have grid (0, 0). Floor tiles use
-  `0x0001` and `0x2005`.
+- `[C]` `0x1001` blocks occur only in orientations 1..14 and 16..19 and always have grid `(0, 0)`.
+  Floor (`0`) and roof (`15`) tiles use only `0x0001` and `0x2005` blocks, whose `(grid_x, grid_y)`
+  cover all 25 cells of `0..4 × 0..4`.
+
+### Render-facing tile header survey (plan 0079 Phase 1)
+
+`python3 -I tools/dt1.py render-survey workspace/merged` counts the render-facing header fields and
+block geometry over all 263 `.dt1` files (257 version 7.6 parsed, 6 version 4.1 skipped; 16 456 tiles,
+361 484 blocks). Every count below is `[C]` by that command; code meanings stay `[L]` (or `[I]` where
+already anchored by `drlg/0001`) for plan 0079 Phase 2.
+
+**Orientations (`0..19`, 0 outliers) and block geometry:**
+
+| `orientation` | `direction` | tiles | 0-block | `width` | `height` | `0x0001` | `0x1001` | `0x2005` | block `x` | block `y` | grid cells |
+|---:|---:|---:|---:|---|---|---:|---:|---:|---|---|---:|
+| 0 | 3 | 9 551 | 9 | 160 | −128 | 219 168 | 0 | 12 325 | 0..128 | 0..64 | 25 |
+| 1 | 1 | 1 475 | 0 | 32..160 | −832..−96 | 0 | 28 896 | 0 | 0..128 | −800..−32 | 1 |
+| 2 | 2 | 1 485 | 0 | 64..160 | −800..−96 | 0 | 30 124 | 0 | 0..128 | −768..−32 | 1 |
+| 3 | 3 | 295 | 1 | 0..160 | −736..0 | 0 | 5 446 | 0 | 64..128 | −704..−32 | 1 |
+| 4 | 3 | 294 | 0 | 96 | −736..−128 | 0 | 5 385 | 0 | 0..64 | −704..−32 | 1 |
+| 5 | 1 | 174 | 0 | 32..160 | −544..−128 | 0 | 3 651 | 0 | 0..128 | −512..−32 | 1 |
+| 6 | 2 | 180 | 0 | 128..160 | −480..−128 | 0 | 3 984 | 0 | 0..128 | −448..−32 | 1 |
+| 7 | 4 | 222 | 0 | 96..160 | −864..−96 | 0 | 3 636 | 0 | 0..128 | −832..−32 | 1 |
+| 8 | 1 | 82 | 0 | 64..160 | −480..−96 | 0 | 1 664 | 0 | 0..128 | −448..−32 | 1 |
+| 9 | 2 | 67 | 0 | 160 | −544..−128 | 0 | 1 364 | 0 | 0..128 | −512..−32 | 1 |
+| 10 | 1 | 188 | 0 | 96..160 | −704..−128 | 0 | 3 463 | 0 | 0..128 | −672..−32 | 1 |
+| 11 | 2 | 130 | 0 | 160 | −704..−128 | 0 | 3 014 | 0 | 0..128 | −672..−32 | 1 |
+| 12 | 3 | 412 | 2 | 0..160 | −352..0 | 0 | 5 257 | 0 | 0..128 | −320..−32 | 1 |
+| 13 | 3 | 696 | 16 | 0..160 | −160..0 | 0 | 4 750 | 0 | 0..128 | −128..−32 | 1 |
+| 14 | 3 | 205 | 0 | 32..160 | −512..−128 | 0 | 4 982 | 0 | 0..128 | −480..−32 | 1 |
+| 15 | 5 | 856 | 4 | 160 | −128 | 11 933 | 0 | 3 941 | 0..128 | 0..64 | 25 |
+| 16 | 6 | 63 | 0 | 128..160 | −800..−192 | 0 | 3 652 | 0 | 0..128 | −96..672 | 1 |
+| 17 | 7 | 65 | 0 | 64..160 | −960..−192 | 0 | 3 780 | 0 | 0..128 | −96..864 | 1 |
+| 18 | 8 | 14 | 0 | 128..160 | −864..−160 | 0 | 833 | 0 | 0..128 | −96..736 | 1 |
+| 19 | 9 | 2 | 0 | 160 | −800..−736 | 0 | 236 | 0 | 0..128 | −96..672 | 1 |
+
+- `[C]` **`roof_height` (`+0x04` s16).** Non-zero only on orientation 15: **830** of 856 tiles, taking
+  11 distinct values: `80` (409), `240` (129), `160` (61), `190` (52), `87` (49), `120` (36),
+  `100` (32), `194` (28), `156` (24), `230` (9), and `−9160` (1, in `expansion/siege/temptile.dt1`,
+  tile 15, key `(15, 50, 0)`). The 26 orientation-15 tiles with `roof_height = 0` are all in
+  `expansion/town/buildings.dt1`. Neither file is listed by `LvlTypes`: across all `LvlTypes`-referenced
+  DT1s, all **638** orientation-15 tiles have positive `roof_height` (`80..240`; `0` zero, `0` negative).
+- `[C]` **`sound` (`+0x06` u8).** Non-zero in **3 751** tiles (zero in 12 705), taking 13 distinct
+  values: `1` (2 655), `16` (307), `5` (181), `128` (137), `33` (105), `8` (104), `4` (76), `65` (63),
+  `2` (40), `129` (32), `17` (28), `64` (23). All 8 bits occur across tiles: bit 0 (`3 064`), bit 1
+  (`40`), bit 2 (`257`), bit 3 (`104`), bit 4 (`335`), bit 5 (`105`), bit 6 (`86`), bit 7 (`169`).
+  Non-zero values appear on orientations `0..15` (`0`: 2 241, `1`: 394, `2`: 415, `3`: 71, `4`: 70,
+  `5`: 48, `6`: 48, `7`: 56, `8`: 14, `9`: 3, `10`: 8, `11`: 4, `12`: 187, `13`: 140, `14`: 27,
+  `15`: 25) and never on orientations `16..19`. `[I]` Bits 0 and 2 set runtime tile flags `0x004` and
+  `0x800` ([drlg/0001](../findings/drlg/0001-ds1-dt1-readers.md#tile-choice-by-rarity)); `[L]` the
+  remaining bits and any footstep/sound-index reader are for plan 0079 Phase 2.
+- `[C]` **`animated` (`+0x07` u8) and `rarity` (`+0x20` s32).** `animated` is non-zero only on
+  orientation 0 (floors): `0` in 16 195 tiles (9 290 floor, 6 905 non-floor), `1` in **80** tiles,
+  `4` in **181** tiles.
+  - **`animated = 1` (80 tiles):** all 80 live in `act4/lava/floor.dt1`, forming **8** distinct
+    `(orientation, main_index, sub_index)` keys of **10** tiles each, with `rarity` taking exact
+    contiguous frame indices `0..9` in all 8/8 groups (`[I]` frame order in `sub_0066D440_AnimTilesBuild`,
+    [drlg/0001](../findings/drlg/0001-ds1-dt1-readers.md#tile-choice-by-rarity)).
+  - **`animated = 4` (181 tiles):** all 181 live in two Act V files — `expansion/siege/snow.dt1` (135)
+    and `expansion/siege/cliff.dt1` (46) — across 85 distinct `(file, o, m, s)` keys with `rarity`
+    in `{0: 42, 1: 39, 2: 21, 4: 1, 6: 78}` (`[L]` meaning of bit 2 of `+0x07` / bit 10 of u16 `+0x06`
+    is for plan 0079 Phase 2).
+  - **`animated = 0` (16 195 tiles):** `rarity` is `0` in 13 246 tiles and non-zero (`1..30`, 14
+    distinct values) in 2 949 tiles.
+- `[C]` **Block format split and bounds.** Across all 361 484 blocks:
+  - `0x0001` (256-byte 32×15 isometric diamond): **231 101** blocks, `x = 0..128`, `y = 0..64`,
+    `(grid_x, grid_y)` covers all 25 cells of `0..4 × 0..4`.
+  - `0x2005` (15-row RLE): **16 266** blocks, `x = 0..128`, `y = 0..64`, `(grid_x, grid_y)` covers all
+    25 cells of `0..4 × 0..4`.
+  - `0x1001` (32-row RLE): **114 117** blocks, `x = 0..128`, `y = −832..−32` on orientations `1..14`
+    and `y = −96..864` on lower-wall orientations `16..19` (the only orientations whose blocks extend
+    to positive `y` below the tile origin), `(grid_x, grid_y) = (0, 0)` always.
+  - Per-tile format mixes: `0x0001`-only **7 943**, `0x1001`-only **6 030**, mixed `0x0001 + 0x2005`
+    **2 170**, `0x2005`-only **281**, empty (0 blocks) **32** (`o=0`: 9, `o=3`: 1, `o=12`: 2, `o=13`:
+    16, `o=15`: 4). No tile mixes `0x1001` with `0x0001` or `0x2005`.
 
 ## DS1 cells → DT1 tiles
 

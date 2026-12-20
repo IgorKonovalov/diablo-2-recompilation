@@ -14,6 +14,9 @@ Usage:
                                                  render every 7.6 tile to <out>/tiles/<dt1 path>/
                                                  <orientation>_<main>_<sub>_<n>.png plus a per-file
                                                  _sheet.png (default out: workspace/render)
+  python3 -I tools/dt1.py render-survey <root>   render-facing tile header and block geometry survey
+                                                 (plan 0079 Phase 1): orientation, RoofHeight, Sound,
+                                                 Animated/Rarity frame groups, block formats & bounds
   python3 -I tools/dt1.py lvltypes <root> [ID ...] [--base PREFIX]
                                                  print the File 1..32 DT1 paths of lvltypes.bin record ID
                                                  (= LvlTypes.txt Id) as the game prefixes them, with the
@@ -683,6 +686,190 @@ def lvltypes(root, ids, base=LVLTYPES_BASE):
     return 1 if missing else 0
 
 
+def render_survey(root):
+    """Render-facing DT1 tile header and block geometry survey (plan 0079 Phase 1): orientation
+    counts and width/height bounds, RoofHeight distribution (overall and LvlTypes-referenced),
+    Sound (+0x06) values and bit counts, Animated (+0x07) / Rarity (+0x20) frame-group structure,
+    and block format split with (x, y) and (grid_x, grid_y) bounds across all 7.6 DT1s."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import excel_bin
+    import excel_layouts
+    tiles_dir = os.path.join(root, "data", "global", "tiles")
+    excel = os.path.join(root, "data", "global", "excel")
+    lay = {f["col"]: f for f in excel_layouts.LAYOUTS["lvltypes"]["fields"] if "col" in f}
+    recs, _ = excel_bin.read_bin(excel_bin.find_file(excel, "lvltypes", ".bin"))
+    lt_files = set()
+    for rec in recs:
+        for k in range(1, 33):
+            v = excel_bin.decode_field(rec, lay["File %d" % k])
+            if v not in ("", "0"):
+                lt_files.add(v.replace("\\", "/").lower())
+
+    total_files = v76_files = other_files = ntiles = nblocks = 0
+    orient_cnt = collections.Counter()
+    orient_dir = collections.defaultdict(set)
+    orient_wh = collections.defaultdict(lambda: [10**9, -10**9, 10**9, -10**9])
+    orient_zero_blk = collections.Counter()
+    roof_by_orient = collections.defaultdict(collections.Counter)
+    roof_o15_zero_files = collections.Counter()
+    roof_o15_lt = collections.Counter()  # "pos", "zero", "neg"
+    sound_cnt = collections.Counter()
+    sound_bits = collections.Counter()
+    sound_by_orient = collections.Counter()
+    anim_cnt = collections.Counter()
+    anim_by_orient = collections.defaultdict(collections.Counter)
+    anim1_groups = collections.defaultdict(list)
+    anim1_files = collections.Counter()
+    anim4_groups = collections.defaultdict(list)
+    anim4_files = collections.Counter()
+    rarity_nonanim = collections.Counter()
+    rarity_anim4 = collections.Counter()
+    fmt_cnt = collections.Counter()
+    fmt_by_orient = collections.defaultdict(collections.Counter)
+    tile_fmt_mix = collections.Counter()
+    bxy_fmt = collections.defaultdict(lambda: [10**9, -10**9, 10**9, -10**9])
+    bxy_orient = collections.defaultdict(lambda: [10**9, -10**9, 10**9, -10**9])
+    grid_fmt = collections.defaultdict(set)
+    grid_orient = collections.defaultdict(set)
+
+    for path in dt1_files(tiles_dir):
+        total_files += 1
+        rel = os.path.relpath(path, tiles_dir).replace(os.sep, "/")
+        rel_low = rel.lower()
+        data = open(path, "rb").read()
+        if struct.unpack_from("<ii", data, 0) != (7, 6):
+            other_files += 1
+            continue
+        v76_files += 1
+        h = parse(data)
+        in_lt = rel_low in lt_files
+        for ti, t in enumerate(h["tiles"]):
+            ntiles += 1
+            o = t["orientation"]
+            orient_cnt[o] += 1
+            orient_dir[o].add(t["direction"])
+            wh = orient_wh[o]
+            wh[0] = min(wh[0], t["width"])
+            wh[1] = max(wh[1], t["width"])
+            wh[2] = min(wh[2], t["height"])
+            wh[3] = max(wh[3], t["height"])
+            if not t["blocks"]:
+                orient_zero_blk[o] += 1
+            rh = t["roof_height"]
+            if rh != 0:
+                roof_by_orient[o][rh] += 1
+            elif o == 15:
+                roof_o15_zero_files[rel_low] += 1
+            if o == 15 and in_lt:
+                roof_o15_lt["pos" if rh > 0 else ("neg" if rh < 0 else "zero")] += 1
+            snd = t["sound"]
+            sound_cnt[snd] += 1
+            if snd:
+                sound_by_orient[o] += 1
+                for b in range(8):
+                    if snd >> b & 1:
+                        sound_bits[b] += 1
+            an = t["animated"]
+            anim_cnt[an] += 1
+            anim_by_orient[o][an] += 1
+            key = (rel_low, o, t["main_index"], t["sub_index"])
+            if an == 1:
+                anim1_groups[key].append(t["rarity"])
+                anim1_files[rel_low] += 1
+            elif an == 4:
+                anim4_groups[key].append(t["rarity"])
+                anim4_files[rel_low] += 1
+                rarity_anim4[t["rarity"]] += 1
+            else:
+                rarity_nonanim[t["rarity"]] += 1
+            fmts = set()
+            for bl in t["blocks"]:
+                nblocks += 1
+                f = bl["format"]
+                fmts.add(f)
+                fmt_cnt[f] += 1
+                fmt_by_orient[o][f] += 1
+                for box in (bxy_fmt[f], bxy_orient[o]):
+                    box[0] = min(box[0], bl["x"])
+                    box[1] = max(box[1], bl["x"])
+                    box[2] = min(box[2], bl["y"])
+                    box[3] = max(box[3], bl["y"])
+                grid_fmt[f].add((bl["grid_x"], bl["grid_y"]))
+                grid_orient[o].add((bl["grid_x"], bl["grid_y"]))
+            tile_fmt_mix[tuple(sorted(fmts))] += 1
+
+    print("dt1 render-survey: %d files (%d v7.6, %d other), %d tiles, %d blocks"
+          % (total_files, v76_files, other_files, ntiles, nblocks))
+    print("\n== orientations (0..19 + outliers)")
+    outliers = [o for o in orient_cnt if not 0 <= o <= 19]
+    for o in sorted(orient_cnt):
+        wh = orient_wh[o]
+        oxy = bxy_orient[o]
+        print("  o=%2d dir=%d tiles=%5d zero_blk=%2d w=%3d..%3d h=%4d..%4d "
+              "blk(0x0001=%6d 0x1001=%5d 0x2005=%5d) bx=%2d..%3d by=%4d..%3d grids=%2d"
+              % (o, next(iter(orient_dir[o])), orient_cnt[o], orient_zero_blk[o],
+                 wh[0], wh[1], wh[2], wh[3],
+                 fmt_by_orient[o][0x0001], fmt_by_orient[o][0x1001], fmt_by_orient[o][0x2005],
+                 oxy[0], oxy[1], oxy[2], oxy[3], len(grid_orient[o])))
+    print("  outliers: %d" % len(outliers))
+
+    print("\n== roof_height (+0x04 s16, non-zero by orientation)")
+    for o, cnt in sorted(roof_by_orient.items()):
+        print("  o=%d: %d non-zero (%d distinct): %s"
+              % (o, sum(cnt.values()), len(cnt), ", ".join("%d=%d" % kv for kv in sorted(cnt.items()))))
+    print("  o=15 roof_height==0: %d tiles (%s)"
+          % (sum(roof_o15_zero_files.values()),
+             ", ".join("%s=%d" % kv for kv in sorted(roof_o15_zero_files.items()))))
+    print("  LvlTypes-referenced o=15: pos=%d zero=%d neg=%d"
+          % (roof_o15_lt["pos"], roof_o15_lt["zero"], roof_o15_lt["neg"]))
+
+    print("\n== sound (+0x06 u8)")
+    print("  values (%d distinct): %s"
+          % (len(sound_cnt), ", ".join("%d=%d" % kv for kv in sorted(sound_cnt.items()))))
+    print("  bits 0..7 (tiles): " + " ".join("b%d=%d" % (b, sound_bits[b]) for b in range(8)))
+    print("  non-zero by orientation: "
+          + ", ".join("%d=%d" % kv for kv in sorted(sound_by_orient.items())))
+
+    print("\n== animated (+0x07 u8) and rarity (+0x20 s32)")
+    print("  animated values: " + ", ".join("%d=%d" % kv for kv in sorted(anim_cnt.items())))
+    anim1_contig = sum(1 for rars in anim1_groups.values() if sorted(rars) == list(range(len(rars))))
+    anim1_sizes = collections.Counter(len(rars) for rars in anim1_groups.values())
+    print("  animated==1: %d tiles in %d files (%s), %d keys, sizes=%s, contiguous_0..N-1=%d/%d"
+          % (sum(anim1_files.values()), len(anim1_files),
+             ", ".join("%s=%d" % kv for kv in sorted(anim1_files.items())),
+             len(anim1_groups), dict(sorted(anim1_sizes.items())), anim1_contig, len(anim1_groups)))
+    print("  animated==4: %d tiles in %d files (%s), %d keys, rarity=%s"
+          % (sum(anim4_files.values()), len(anim4_files),
+             ", ".join("%s=%d" % kv for kv in sorted(anim4_files.items())),
+             len(anim4_groups), dict(sorted(rarity_anim4.items()))))
+    print("  animated==0: rarity==0 in %d, non-zero in %d (range %d..%d, %d distinct)"
+          % (rarity_nonanim[0], sum(v for k, v in rarity_nonanim.items() if k != 0),
+             min(rarity_nonanim), max(rarity_nonanim), len(rarity_nonanim)))
+
+    print("\n== block formats, mixes and (x, y) / (grid_x, grid_y) bounds")
+    for f in sorted(fmt_cnt):
+        bxy = bxy_fmt[f]
+        gxs = sorted({gx for gx, _ in grid_fmt[f]})
+        gys = sorted({gy for _, gy in grid_fmt[f]})
+        print("  0x%04X: %6d blocks  x=%d..%d  y=%d..%d  grid_x=%s  grid_y=%s (%d cells)"
+              % (f, fmt_cnt[f], bxy[0], bxy[1], bxy[2], bxy[3], gxs, gys, len(grid_fmt[f])))
+    print("  tile format mixes: "
+          + ", ".join("(%s)=%d" % ("+".join("0x%04X" % x for x in k) or "empty", v)
+                      for k, v in sorted(tile_fmt_mix.items(), key=lambda kv: -kv[1])))
+
+    print("SURVEY dt1_render files=%d v76=%d tiles=%d blocks=%d orient_outliers=%d "
+          "roof_nz=%d roof_o15_zero=%d sound_nz=%d anim1_tiles=%d anim1_groups=%d "
+          "anim4_tiles=%d blk_iso=%d blk_rle32=%d blk_rle15=%d"
+          % (total_files, v76_files, ntiles, nblocks, len(outliers),
+             sum(sum(c.values()) for c in roof_by_orient.values()),
+             sum(roof_o15_zero_files.values()), sum(sound_by_orient.values()),
+             sum(anim1_files.values()), len(anim1_groups), sum(anim4_files.values()),
+             fmt_cnt[0x0001], fmt_cnt[0x1001], fmt_cnt[0x2005]))
+    return 0
+
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "lvltypes":
         base = argv[argv.index("--base") + 1] if "--base" in argv else LVLTYPES_BASE
@@ -691,6 +878,8 @@ def main(argv):
         return lvltypes(argv[1], ids, base)
     if len(argv) >= 2 and argv[0] == "subtiles":
         return subtiles(argv[1])
+    if len(argv) >= 2 and argv[0] == "render-survey":
+        return render_survey(argv[1])
     if len(argv) >= 2 and argv[0] == "survey":
         return survey(argv[1])
     if len(argv) >= 2 and argv[0] == "dump":
