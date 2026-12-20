@@ -137,3 +137,57 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
     miss_hit14: 1 LCG step instead of 2                     fails=12  [OK]
   ```
 - **Conclusion:** Upgrades the I/O maps (up to their declared observed boundaries, or to `ret` for `0x00463A50` and `0x004F23E0`) of `fn:sub_00466730_ClientUnitCreateLocal@0x00466730`, `fn:sub_00463A50_ClientUnitHashInsert@0x00463A50`, `fn:sub_004C6680_CltSkillDo@0x004C6680`, `fn:sub_004D2C70_CltMissileDo@0x004D2C70`, `fn:sub_004D2D70_CltMissileHit@0x004D2D70`, `fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0`, `fn:sub_004F23E0_CltSkillSt07Cloak@0x004F23E0`, `fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80`, and `fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640` to `[C]` (`run:2026-12-20-clt-effects-emu`, ADR-0015 / ADR-0021) in [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md) and [0006-clt-missile-do-and-hit.md](0006-clt-missile-do-and-hit.md). Caller wiring, post-boundary effects, and live runtime behaviour stay `[I]`. Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence above `I`.
+
+## run:2026-12-20-renderer-emu
+
+- **Question:** (plan 0079 Phase 2) Do `Game.exe`'s own unmodified isometric projection and inverse screen-to-world pick helpers (`0x00643260`, `0x00643290`, `0x00643310`, `0x00643340`, `0x006433C0`, `0x00643470`, `0x00643510`, `0x0045AFF0`), Direct3D perspective table builder and fixed-point warp (`0x006B97D0`, `0x006B9860`), per-room unit draw-list sorter (`0x0064C0C0`), floor tile material classifier (`0x004CAD60`), wall cutaway predicate (`0x004DD060`), and subtile light-grid octagonal distance, accumulation, circle stamp and sampler (`0x00474080`, `0x004747C0`, `0x004748D0`, `0x00475AA0`) match the independent Python models in `tools/renderer_model.py` bit for bit under Ghidra's p-code emulator ([ADR-0015](../../adrs/0015-emulated-reproduction.md))?
+- **Setup:**
+  - Pinned `workspace/install/app/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`).
+  - Ghidra headless p-code emulator (`tools/ghidra.sh emuboundary`, `EmuBoundary.java`, `GHIDRA_HEADLESS_MAXMEM=3G`, project copy `workspace/ghidra-r79p2`). No code is patched or stubbed; fatal asserts `0x00408090` and `0x00681E09` are guarded.
+  - Harness & independent models: `tools/renderer_model.py` (`sha256: 5c589d480b5f33e3bbfc1949e9236724d3a27417b894e89115559204e4ecf6b6`, seed `7920`).
+  - Declared memory spec: `workspace/logs/r79p2/mem.spec` (`2c52b6e6…46c64`):
+    - Static `.data` globals verified `0`-writer in the binary (`g_UseRgbLight@0x00712B8C = 1`, `g_WallCutawayRegionMode@0x0072A968 = 1`).
+    - Pre-computed `256`-entry `65536 // k` reciprocal table `g_LightRecip@0x007B0A68` (`workspace/logs/r79p2/light_recip.bin`, `8d216a17…36a150`, identical to `sub_00475B40_LightSystemInit@0x00475B40`).
+    - Explicit per-case input globals (`g_ScreenWidth@0x0071146C`, `0x007C9138..0x007C913C`, `g_PerspectiveUser@0x0072DA48`, `g_PerspectiveLevel@0x0072DA4C`, `g_CamY@0x007A5208`, `g_CamX@0x007A520C`, `g_PanelShiftX@0x007A5214`, `g_ClientPlayer@0x007A6A70`, `g_PlayerTileX..g_PlayerTileY@0x007C8A08..0x007C8A10`, `g_LightMinX@0x007B0A54` and `0x007B0A58..0x007B0A60`, `g_LightGrid@0x007B0E68`, `g_D3dPerspRecipZ@0x00981748` and `0x00981740..0x00981744`, `0x00989748`).
+  - Kept outputs and hashes: `workspace/logs/r79p2/{cases.txt,check.txt,emu.out,light_recip.bin,mem.spec,meta.json}`, verified with `(cd workspace/logs/r79p2 && sha256sum -c manifest.sha256)` (`6/6 OK`). The initial development run (which discovered the single-pass sort bug in `sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0` and fixed decimal byte lengths in `EmuBoundary.java` dump commands) is archived untouched under `workspace/logs/r79p2/dev/`.
+- **Procedure:**
+  1. `python3 -I tools/renderer_model.py generate --out-dir workspace/logs/r79p2`
+  2. `GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=/home/igor/Work/recompilcation-project/workspace/ghidra-r79p2 tools/ghidra.sh emuboundary workspace/logs/r79p2/cases.txt workspace/logs/r79p2/mem.spec > workspace/logs/r79p2/emu.out`
+  3. `python3 -I tools/renderer_model.py check --out-dir workspace/logs/r79p2 | tee workspace/logs/r79p2/check.txt`
+  4. `(cd workspace/logs/r79p2 && sha256sum -c manifest.sha256)`
+- **Observed** (copied from `workspace/logs/r79p2/check.txt`, `27c49e97…97f3`):
+  ```text
+  total_cases=386 checked=386 mismatches=0
+  untraced_reads=0 untraced_writes=0
+    family=d3d_persp_init         cases=  1 mismatches=0
+    family=d3d_persp_project      cases= 25 mismatches=0
+    family=floor_tile_material    cases= 33 mismatches=0
+    family=iso_px_to_macro        cases= 40 mismatches=0
+    family=iso_px_to_subtile      cases= 24 mismatches=0
+    family=light_apply_circle     cases=  8 mismatches=0
+    family=light_grid_accum       cases= 30 mismatches=0
+    family=light_grid_sample      cases=  6 mismatches=0
+    family=light_oct_dist         cases= 40 mismatches=0
+    family=macro_to_iso_px        cases= 20 mismatches=0
+    family=room_corner_to_iso     cases=  6 mismatches=0
+    family=room_units_sort        cases= 25 mismatches=0
+    family=screen_to_world_pick   cases= 48 mismatches=0
+    family=subtile_to_iso         cases= 25 mismatches=0
+    family=subtile_to_iso_off     cases=  6 mismatches=0
+    family=subtile_to_iso_px      cases= 25 mismatches=0
+    family=wall_cutaway           cases= 24 mismatches=0
+  negative_controls:
+    mutation=iso_macro_floor_div      mismatches=  6 (PASS)
+    mutation=pick_skip_persp          mismatches= 15 (PASS)
+    mutation=d3d_wrong_cos            mismatches= 16 (PASS)
+    mutation=sort_multi_pass          mismatches= 12 (PASS)
+    mutation=sort_unstable_tie        mismatches=  6 (PASS)
+    mutation=cutaway_le_instead_lt    mismatches=  1 (PASS)
+    mutation=material_drop_snow_400   mismatches=  3 (PASS)
+    mutation=light_manhattan_dist     mismatches= 39 (PASS)
+    mutation=light_unweighted_rgb     mismatches= 29 (PASS)
+    mutation=light_no_clamp_i         mismatches= 16 (PASS)
+    mutation=light_no_q0_cap          mismatches=  3 (PASS)
+  ```
+- **Branches not reached by emulation (stay `[I]`):** driver selection and Glide/DirectDraw/Direct3D/GDI vtable blit submission bodies past `data:g_pGfxVtable@0x007C8CC0`, camera lerp/screen-shake/automap integration, multi-room draw-pass orchestration (`sub_00476BC0_WorldDraw`), animated lava frame stepping (`sub_0066D3B0_AnimTileStepRoom`), roof/wall fade `GetTickCount()` timer ramps, `ActClockTables` day/night RGB interpolation, and weather particle simulation (`sub_00473910_WeatherTick`).
+- **Conclusion:** Upgrades the I/O maps of `fn:sub_00643260_SubtileToScreen@0x00643260`, `fn:sub_00643290_SubtileToIso@0x00643290`, `fn:sub_00643310_MacroTileToIsoPx@0x00643310`, `fn:sub_00643340_IsoPxToMacroTile@0x00643340`, `fn:sub_006433C0_RoomCornerToIsoPx@0x006433C0`, `fn:sub_00643470_SubtileToIsoOffset@0x00643470`, `fn:sub_00643510_IsoPxToSubtile@0x00643510`, `fn:sub_0045AFF0_ScreenToWorldPick@0x0045AFF0`, `fn:sub_006B97D0_D3dPerspInit@0x006B97D0`, `fn:sub_006B9860_D3dPerspProject@0x006B9860`, `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, `fn:sub_004CAD60_FloorTileMaterial@0x004CAD60`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `fn:sub_00474080_LightOctDist@0x00474080`, `fn:sub_004747C0_LightGridAccum@0x004747C0`, `fn:sub_004748D0_LightApplyCircle@0x004748D0`, and `fn:sub_00475AA0_LightGridSample@0x00475AA0` to `[C]` (`run:2026-12-20-renderer-emu`, ADR-0015 over declared inputs/memory; live caller wiring and per-frame runtime state remain `[I]` until Plan 0079 Phase 3) in [0007-isometric-projection-and-draw-order.md](0007-isometric-projection-and-draw-order.md) and [0008-wall-fade-and-lighting.md](0008-wall-fade-and-lighting.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
