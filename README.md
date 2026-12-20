@@ -157,8 +157,7 @@ each row.
 
 ### Plans
 
-All approved plans are complete (`0` open plans); closed plans live in `docs/plans/done/` and are indexed in the
-[plans index](docs/plans/README.md).
+All 49 rows in the tables above are `reviewed`; proposed extensions and draft plans for static polish, Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

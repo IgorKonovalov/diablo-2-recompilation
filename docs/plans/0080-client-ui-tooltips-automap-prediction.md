@@ -1,0 +1,66 @@
+# 0080 — Client UI panels, item and `SkillDesc` tooltips, automap, input routing and client prediction
+
+> **Status:** draft
+> **Created:** 2026-12-20
+> **Owner skill(s):** human (Phase 0, covered by ADR-0040), archivist (Phase 1), reverser (Phases 2 and 3), spec-writer (Phase 4)
+> **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0003-runtime-experiments](../adrs/0003-runtime-experiments.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0025-scope-item-use-inventory](../adrs/0025-scope-item-use-inventory.md), [0026-scope-in-game-message-layer](../adrs/0026-scope-in-game-message-layer.md), [0033-scope-player-trade](../adrs/0033-scope-player-trade.md), [0040-scope-client-presentation-rendering-ui](../adrs/0040-scope-client-presentation-rendering-ui.md)
+
+## TL;DR
+
+How does the client build item property and `SkillDesc` tooltips, match map tiles to `AutoMap.txt` cels and persist `.ma0`–`.ma3` explored-map files, run its HUD and panel state machines (inventory, stash, cube, vendor, gamble, trade, character, skill tree, quest log, hireling, party), map `default.key` and mouse clicks into C2S messages, and predict local player/missile motion between server frames? Under [ADR-0040](../adrs/0040-scope-client-presentation-rendering-ui.md) (and building on [plan 0077](0077-bitmap-fonts-and-text-layout.md)'s `client/fonts` and [`net/messages`](../specs/net/messages.md)), this plan documents the `.ma0`–`.ma3` format and client display columns, reads and emulates tooltip assembly, automap matching, UI state machines and client movement prediction, verifies them via client gdb runs, and writes `docs/specs/client/{ui,tooltips,automap,prediction}.md` plus `docs/wiki/interface.md`.
+
+## Context
+
+- **What already exists:**
+  - Server and message specs (`reviewed`): [`net/messages`](../specs/net/messages.md), [`items/inventory`](../specs/items/inventory.md), [`items/use`](../specs/items/use.md), [`items/trade`](../specs/items/trade.md), [`items/vendors`](../specs/items/vendors.md), [`items/cube`](../specs/items/cube.md), [`items/economy`](../specs/items/economy.md), [`data/calc`](../specs/data/calc.md) (`skilldesccode.bin` bytecode VM already specified!), [`data/strings`](../specs/data/strings.md), [`anim/timing`](../specs/anim/timing.md) and [`anim/movement`](../specs/anim/movement.md).
+  - Table docs needing client-reader completion: [`ItemStatCost.md`](../tables/ItemStatCost.md) (`descpriority`, `descfunc`, `descval`, `descstrposit`, `descstrneg`, `descstr2`, `dgrp`, `dgrpfunc`, `dgrpval`, `dgrpstr*`), [`SkillDesc.md`](../tables/SkillDesc.md) (`descline`, `desctexta/b`, `desccalca/b`, `dsc2*`, `dsc3*`), [`AutoMap.md`](../tables/AutoMap.md) (`3 286` rows), and [`Inventory.md`](../tables/Inventory.md) (panel and grid pixel boxes for `640×480` and `800×600`).
+  - Findings: [`data/0006`](../findings/data/0006-loaded-tables-and-bundles.md) (`default.key` readers `0x00469650`, `0x00469780`, `0x004698D0` and `SkillDesc` / `AutoMap` loaders).
+- **Prerequisite:** [plan 0077](0077-bitmap-fonts-and-text-layout.md) (`client/fonts`) for tooltip/panel text width and wrapping; [plan 0074](0074-static-gaps-and-ai-instruction-audit.md) Phase 1 for the mixed-archive `Inventory` diff.
+- **Research-map rows & wiki owner:** adds four rows under the Client band in [`docs/specs/README.md`](../specs/README.md) — `client/ui`, `client/tooltips`, `client/automap` and `client/prediction` — with wiki owner `docs/wiki/interface.md`.
+- **Resources & budget:** `0` slots in Phases 1–2 (`≤2` headless Ghidra `-Xmx3G` in Phase 2); `1` harness slot (`slot 1`) in Phase 3.
+
+## Phases
+
+### Phase 1 — Saved automap `.ma0`–`.ma3` format, `default.key` format and tooltip/automap table surveys
+- **Owner skill:** archivist (no Ghidra, no slot)
+- **What:** reverse-engineer and document `.ma0`–`.ma3` single-player automap save files (`docs/formats/automap-ma.md`, `tools/automap_ma.py` over existing slot saves) and `default.key` (`1 126 B`, `docs/formats/keymap.md`, `tools/keymap.py` + gate survey), and survey all `descfunc` / `dgrpfunc` values in [`ItemStatCost.md`](../tables/ItemStatCost.md), `descline` formatter IDs in [`SkillDesc.md`](../tables/SkillDesc.md), `AutoMap.txt` cel/rule distributions in [`AutoMap.md`](../tables/AutoMap.md), and `640×480` vs `800×600` panel rectangle rows in [`Inventory.md`](../tables/Inventory.md).
+- **Outputs:** `docs/formats/automap-ma.md`, `docs/formats/keymap.md`, `docs/formats/README.md`, `docs/tables/{ItemStatCost,SkillDesc,AutoMap,Inventory}.md`, `tools/automap_ma.py`, `tools/keymap.py`, `tools/gate.py` + `tools/gate/baselines/`.
+- **Done when:**
+  - `tools/keymap.py` parses `100 %` of `default.key` and `defaultdebug.key` (`[C]` byte layout), updating `.key` in `docs/formats/README.md`;
+  - `tools/automap_ma.py` parses every `.ma*` file produced by the harness saves (`[C]` byte layout);
+  - all stock `descfunc` (`ItemStatCost`) and `descline` (`SkillDesc`) IDs are inventoried with row counts (`[C]`), and `python3 -I tools/gate.py` is green.
+
+### Phase 2 — Static readings and emulation (three batches: P2a tooltips, P2b automap, P2c UI panels & client prediction)
+- **Owner skill:** reverser (static + p-code emulation under [ADR-0015](../adrs/0015-emulated-reproduction.md); `≤2` headless Ghidra `-Xmx3G`, no slot)
+- **What:**
+  - **Batch P2a (item & `SkillDesc` tooltips):** decompile and emulate every stock `ItemStatCost` `descfunc` / `dgrp` formatter, `descpriority` sort order, item name/set/runeword/socket/price header lines, and every stock `SkillDesc` `descline` formatter (`dsc2line`, `dsc3line`, `descline` 1..75+) evaluating `skilldesccode.bin` via `CALC_Eval`.
+  - **Batch P2b (automap):** trace `AutoMap.txt` sequence/type/cel matching against room DT1 tiles, exploration reveal radius, `.ma0`–`.ma3` read/write triggers, and dynamic minimap markers (player, party, mercenaries, summons, portals, waypoints, quest icons, corpses, shrine labels).
+  - **Batch P2c (UI panels, input & client prediction):** trace the panel open/close mask (`left` / `right` / full-screen exclusivity), HUD controls (life/mana orbs, stamina/XP bars, belt slots, skill speed-bar, mini-panel), cursor item & panel click handlers into C2S packets (`0x01`–`0x66`), `default.key` action dispatch, and client local movement/animation frame stepping plus reconciliation on S2C `0x15` (reassign), `0x95` (life/mana/stamina) and `0x96` (walk verify).
+- **Outputs:** `docs/findings/client/0007-item-and-skill-tooltips.md`, `docs/findings/client/0008-automap.md`, `docs/findings/client/0009-ui-panels-and-input.md`, `docs/findings/client/0010-client-prediction.md`, `docs/findings/client/experiments.md`, `re/symbols.csv`.
+- **Done when:**
+  - `ItemStatCost` `descfunc` and `SkillDesc` `descline` formatters are corroborated `[C]` under p-code emulation or against a Python tooltip model (`tools/tooltips_model.py`);
+  - `AutoMap` tile matching, `.ma*` serialization, panel state machine transitions and client walk/run prediction + `0x15`/`0x96` snap thresholds are anchored in `re/symbols.csv`;
+  - `python3 -I tools/gate.py` is green after each batch's Tier B check.
+
+### Phase 3 — Client harness corroboration (tooltips, automap and prediction)
+- **Owner skill:** reverser (harness, slot 1)
+- **What:** run scripted client gdb captures on slot 1 logging (a) rendered tooltip text buffers across magic/rare/unique/set/runeword items and multi-synergy skills; (b) `AutoMap` cell reveals and `.ma*` file writes across dungeon/outdoor walks; and (c) client predicted subtile positions frame-by-frame alongside S2C `0x96`/`0x15` packets, comparing all three against Python models.
+- **Outputs:** raises in `docs/findings/client/0007`–`0010`, `docs/findings/client/experiments.md` (`run:...`), `tools/tooltips_model.py`, `tools/automap_ma.py` check mode.
+- **Done when:** logged tooltip strings, automap cell records and client predicted steps match the models with `0` mismatches (`[C]`), and slot 1 is stopped and saves restored.
+
+### Phase 4 — Specs (`client/ui`, `client/tooltips`, `client/automap`, `client/prediction`), quirks and wiki page
+- **Owner skill:** spec-writer (no Ghidra, no slot)
+- **What:** write `docs/specs/client/{ui,tooltips,automap,prediction}.md`, update `docs/specs/client/README.md`, `docs/specs/quirks/README.md`, `docs/specs/README.md` and `README.md`, and write `docs/wiki/interface.md` (linked in `docs/wiki/README.md`).
+- **Outputs:** `docs/specs/client/{ui,tooltips,automap,prediction,README}.md`, `docs/specs/quirks/README.md`, `docs/specs/README.md`, `docs/wiki/interface.md`, `docs/wiki/README.md`, `README.md`.
+- **Done when:**
+  - every stock item `descfunc`, `SkillDesc` `descline`, `AutoMap` rule, panel transition/C2S action and client prediction/reconciliation rule is reimplementably specified;
+  - `tools/quirks.py check` and `tools/gate.py` are green (`0` errors, `W4` `0` warnings), and a **Tier A review** accepts the specs and wiki page.
+
+## Open questions
+
+- Which `ItemStatCost` `descfunc` IDs or `SkillDesc` `descline` IDs have branches in `Game.exe` that no stock 1.14d row uses (catalogued `[I]` alongside stock-exercised `[C]` rows in Phase 2a).
+- Exact subtile distance threshold at which S2C `0x96` (`WalkVerify`) or `0x15` (`ReassignPlayer`) smoothly adjusts vs hard-teleports the client's predicted player position (settled in Phase 2c/3).
+
+## Implementation log
+
+_(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_

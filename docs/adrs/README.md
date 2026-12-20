@@ -1,6 +1,6 @@
 # ADR index
 
-Next free number: **0040**
+Next free number: **0043**
 
 | # | Title | Status |
 |---|---|---|
@@ -43,3 +43,6 @@ Next free number: **0040**
 | [0037](0037-scripted-widgets-in-the-export.md) | Scripted widgets in the public export: small scripts of our own, from the specs' rules and hand-written illustrative rows, checked like page text (amends 0035, 0036) | accepted (owner, 2026-11-17) |
 | [0038](0038-one-command-publish-of-the-export.md) | One-command publish of the export: a script copies each cut, the owner's run pushes it (amends 0035) | accepted (owner, 2026-11-17) |
 | [0039](0039-harness-private-method-public.md) | The agent harness is private in LLM_Skills; the method documents the public tree relies on (evidence rules, pseudocode conventions, templates, runtime harness and play rules) are public in `docs/method/` and `re/method/` | accepted (owner, 2026-12-06) |
+| [0040](0040-scope-client-presentation-rendering-ui.md) | Scope: client gameplay visuals, isometric world rendering, UI panels, tooltips, automap and client prediction enter scope at the engine boundary (amends 0002, 0005, 0014, 0025, 0033) | proposed (with plans 0078, 0079, 0080) |
+| [0041](0041-scope-audio-speech-and-fonts.md) | Scope: audio dispatch, music, NPC speech and bitmap font metrics/text layout enter scope at the engine boundary (amends 0002, 0005, 0014) | proposed (with plans 0077, 0081) |
+| [0042](0042-scope-lan-wire-framing-and-handshake.md) | Scope: offline LAN TCP/IP wire framing, Huffman stream compression and port-4000 pre-game handshake enter scope; Battle.net, realms and auth stay strictly out (amends 0002, 0014, 0026) | proposed (with plan 0076) |
