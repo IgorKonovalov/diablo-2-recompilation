@@ -1,6 +1,6 @@
 # ADR-0040 — Client gameplay visuals, isometric world rendering, UI panels, tooltips, automap and client prediction enter scope
 
-> **Status:** proposed
+> **Status:** accepted (owner, 2026-12-20, with the approval of plans 0074–0081)
 > **Date:** 2026-12-20
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md), [ADR-0005](0005-presentation-formats-tools-only.md), [ADR-0014](0014-scope-game-simulation.md), [ADR-0025](0025-scope-item-use-inventory.md) and [ADR-0033](0033-scope-player-trade.md) (each excluded client rendering, UI, input handling and client-side prediction)
 > **Related plan(s):** [0078-client-visuals-cof-overlays-palettes](../plans/0078-client-visuals-cof-overlays-palettes.md), [0079-isometric-world-renderer-and-lighting](../plans/0079-isometric-world-renderer-and-lighting.md), [0080-client-ui-tooltips-automap-prediction](../plans/0080-client-ui-tooltips-automap-prediction.md)

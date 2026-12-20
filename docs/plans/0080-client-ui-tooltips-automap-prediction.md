@@ -1,6 +1,6 @@
 # 0080 — Client UI panels, item and `SkillDesc` tooltips, automap, input routing and client prediction
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20; Phase 0 ADR-0040 accepted)
 > **Created:** 2026-12-20
 > **Owner skill(s):** human (Phase 0, covered by ADR-0040), archivist (Phase 1), reverser (Phases 2 and 3), spec-writer (Phase 4)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0003-runtime-experiments](../adrs/0003-runtime-experiments.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0025-scope-item-use-inventory](../adrs/0025-scope-item-use-inventory.md), [0026-scope-in-game-message-layer](../adrs/0026-scope-in-game-message-layer.md), [0033-scope-player-trade](../adrs/0033-scope-player-trade.md), [0040-scope-client-presentation-rendering-ui](../adrs/0040-scope-client-presentation-rendering-ui.md)

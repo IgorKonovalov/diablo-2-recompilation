@@ -1,6 +1,6 @@
 # ADR-0042 — LAN TCP/IP wire framing, stream compression and port-4000 pre-game handshake enter scope; Battle.net and auth stay strictly out
 
-> **Status:** proposed
+> **Status:** accepted (owner, 2026-12-20, with the approval of plans 0074–0081)
 > **Date:** 2026-12-20
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md), [ADR-0014](0014-scope-game-simulation.md) and [ADR-0026](0026-scope-in-game-message-layer.md) (which stopped at the uncompressed in-game message payload layer)
 > **Related plan(s):** [0076-lan-wire-framing-and-handshake](../plans/0076-lan-wire-framing-and-handshake.md)

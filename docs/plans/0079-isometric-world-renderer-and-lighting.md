@@ -1,6 +1,6 @@
 # 0079 — Isometric world renderer, camera projection, painter's draw order, wall fade and subtile lighting
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20; Phase 0 ADR-0040 accepted)
 > **Created:** 2026-12-20
 > **Owner skill(s):** human (Phase 0, covered by ADR-0040), archivist (Phase 1), reverser (Phases 2 and 3), spec-writer (Phase 4)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0003-runtime-experiments](../adrs/0003-runtime-experiments.md), [0005-presentation-formats-tools-only](../adrs/0005-presentation-formats-tools-only.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0040-scope-client-presentation-rendering-ui](../adrs/0040-scope-client-presentation-rendering-ui.md)

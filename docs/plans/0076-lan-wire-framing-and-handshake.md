@@ -1,6 +1,6 @@
 # 0076 — LAN TCP/IP wire framing, Huffman stream compression and port-4000 pre-game handshake
 
-> **Status:** draft
+> **Status:** in-progress (approved by owner, 2026-12-20; Phase 0 ADR-0042 accepted)
 > **Created:** 2026-12-20
 > **Owner skill(s):** human (Phase 0), archivist (Phase 1), reverser (Phases 2 and 3), spec-writer (Phase 4)
 > **Related ADRs:** [0001-target-toolchain-evidence-sources](../adrs/0001-target-toolchain-evidence-sources.md), [0003-runtime-experiments](../adrs/0003-runtime-experiments.md), [0008-two-client-harness](../adrs/0008-two-client-harness.md), [0015-emulated-reproduction](../adrs/0015-emulated-reproduction.md), [0026-scope-in-game-message-layer](../adrs/0026-scope-in-game-message-layer.md), [0031-constants-of-the-code-image](../adrs/0031-constants-of-the-code-image.md), [0042-scope-lan-wire-framing-and-handshake](../adrs/0042-scope-lan-wire-framing-and-handshake.md)
