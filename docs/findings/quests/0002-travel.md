@@ -142,7 +142,7 @@ fetched and compared afterwards.
 | `0x0064E7E0` | `sub_0064E7E0_FreeNearStep` | `COLL_FindFreeNear(room, pos, 0, size, mask, mask, 0, 50, step)` | I |
 | `0x0064E810` | `sub_0064E810_FreeNearPair` | `COLL_FindFreeNear(room, pos, other, size, mask, mask2, fallback, 50, 1)` | I |
 | `0x00554EA0` | `sub_00554EA0_UnitTeleport` | `(room, x, y, noSearch, flag)`: free search unless `noSearch`, move, path flags; player: history and tick | I |
-| `0x0054C5D0` | `sub_0054C5D0_Pkt49WaypointTravel` | packet 0x49: 10 000 ms gate, check, `WaypointTravel` | I |
+| `0x0054C5D0` | `sub_0054C5D0_Pkt49WaypointTravel` | packet 0x49: 10 000 ms gate, check, `WaypointTravel` | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
 | `0x00549570` | `sub_00549570_WaypointTravelCheck` | object exists, same act, near, target bit set → 0 | I |
 | `0x00547210` | `OBJINIT_Waypoint` | `InitFn` 17: arrival list → mode 1, town → mode 2 | I |
 | `0x00547170` | `sub_00547170_WaypointArrivalAdd` | pushes `{room, x, y}` on objrgn `+0x1110` | I |

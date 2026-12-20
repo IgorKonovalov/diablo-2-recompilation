@@ -93,19 +93,19 @@ Static reading of the pinned `Game.exe` in Ghidra (project copy `workspace/ghidr
 | `0x0052D7B0` | `sub_0052D7B0_ActsClockPass` | per act: clock tick; on a change, every client's player refreshed and packet 0x53 sent to the act's clients | I |
 | `0x0052DA90` | `sub_0052DA90_GameUnlock` | leave `Game+0x18` | I |
 | `0x0052DF80` | `sub_0052DF80_SetServerFps` | `g_ServerFps = n`, interval `1000 / n`; no caller | I |
-| `0x0052E320` | `sub_0052E320_ClientFlushPackets` | send a client's queued packets | I |
+| `0x0052E320` | `sub_0052E320_ClientFlushPackets` | send a client's queued packets | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x0052E650` | `sub_0052E650_HashFind` | id lookup in a hash table (games by id) | I |
 | `0x0052E770` | `sub_0052E770_GameClose` | close a game (host callback with `frame / 25`) | I |
 | `0x0052E860` | `sub_0052E860_GameLockById` | find a game by id and enter its lock | I |
 | `0x0052FD90` | `sub_0052FD90_ServerGamesFlush` | per game: flush every client; close an empty game (§ 1) | I |
 | `0x0052FEE0` | `sub_0052FEE0_ClientGameLock` | the locked game of a client in a game | I |
 | `0x00537860` | `sub_00537860_ClientGetPlayer` | a client's player unit (`+0x170` guid, `+0x174`) | I |
-| `0x0053A770` | `sub_0053A770_ClientSendRoomRemovals` | from `ClientRoomSync`: packet 0x0A per removal note of the near rooms | I |
+| `0x0053A770` | `sub_0053A770_ClientSendRoomRemovals` | from `ClientRoomSync`: packet 0x0A per removal note of the near rooms | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x0053A820` | `sub_0053A820_ActsRoomRemovalsClear` | per flagged act (`+0x58`): free every room's removal notes | I |
-| `0x0053B280` | `sub_0053B280_ClientQueuePacket` | append bytes to a client's packet buffer | I |
-| `0x0053BDA0` | `sub_0053BDA0_ClientSendUnitPacket6` | 6-byte packet (opcode in `DL`, type, guid); type 3 skipped | I |
-| `0x0053C900` | `sub_0053C900_ClientSendActClock` | packet 0x53 (10 bytes) to one client | I |
-| `0x0053F3D0` | `sub_0053F3D0_SrvProcessClientMessage` | queue 1's handler: lock, player check, `SrvPacketDispatch` | I |
+| `0x0053B280` | `sub_0053B280_ClientQueuePacket` | append bytes to a client's packet buffer | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
+| `0x0053BDA0` | `sub_0053BDA0_ClientSendUnitPacket6` | 6-byte packet (opcode in `DL`, type, guid); type 3 skipped | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
+| `0x0053C900` | `sub_0053C900_ClientSendActClock` | packet 0x53 (10 bytes) to one client | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
+| `0x0053F3D0` | `sub_0053F3D0_SrvProcessClientMessage` | queue 1's handler: lock, player check, `SrvPacketDispatch` | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
 | `0x0055FDE0` | `sub_0055FDE0_PlayerEquipRefresh` | `EquipReqRefresh(0)`, then `0x00621000(unit, 1)` when its argument is set | I |
 | `0x00564C70` | `sub_00564C70_GameTickAltStub` | the only caller of `GameTickAlt`; no reference to it | I |
 | `0x00619F90` | `sub_00619F90_RoomUpdatedList` | `&room+0x1C`; with `EDX` ≠ 0 sets the act's dirty word to 1 | I |

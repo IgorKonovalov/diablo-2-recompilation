@@ -141,7 +141,7 @@ handlers test. A row is `[C]` only for what a game-written save shows; the bit m
 | `0x00660EC0` | `WAYPOINT_Set` | sets waypoint *n* | I |
 | `0x00547F50` | `sub_00547F50_PlayerWaypointRecord` | player data `+0x1C + 4·game[+0x6D]` | I |
 | `0x00546270` | `sub_00546270_QuestsPlayerJoin` | join: quest objects, game record bit 15, sends the player record | I |
-| `0x0053D670` | `sub_0053D670_SendQuestRecord` | 103-byte message with the 96 record bytes | I |
+| `0x0053D670` | `sub_0053D670_SendQuestRecord` | 103-byte message with the 96 record bytes | C ([net/0002](../net/0002-server-messages.md), run:2026-12-20-netmsg) |
 | `0x005467E0` | `sub_005467E0_NpcActTravel` | NPC 155 (Warriv) sets word 7, 210 (Meshif) words 15 and 10, 367 (Tyrael, expansion) word 28 | I |
 | `0x00546AC0` | `sub_00546AC0_DuranceActTravel` | from level 102: sets word 23 (and word 18, removing its quest items) | I |
 | `0x00584750` | `sub_00584750_DurancePortalOperate` | portal operate: needs word 22 bit 13 or bit 0, then `sub_00546AC0`; marks waypoint of level 103 | I |

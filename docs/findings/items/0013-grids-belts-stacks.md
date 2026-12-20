@@ -43,13 +43,15 @@ No community source was compared; every claim is from the code. **2026-11-04 (`l
 
 ## Functions
 
-70 rows at `I` in `re/symbols.csv`, evidence here; the map of the `search`, `belt`, `rowfor`, `invrec`, `beltrec` and `stackok` functions and of `place`, `put`, `beltplace`, `merge` up to their boundary is `[C]` under the convention above. (fn:sub_0063B850_InvSpotFindBySize@0x0063B850, run:2026-11-04-inventory-emu)
+58 rows at `I` (and 1 at `C`) in `re/symbols.csv`, evidence here (11 packet-handler rows raised to `C` in [net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg); the map of the `search`, `belt`, `rowfor`, `invrec`, `beltrec` and `stackok` functions and of `place`, `put`, `beltplace`, `merge` up to their boundary is `[C]` under the convention above. (fn:sub_0063B850_InvSpotFindBySize@0x0063B850, run:2026-11-04-inventory-emu)
 
 | Address | Name | Role | Tag |
 |---|---|---|---|
-| `0x0054AAD0`, `0x0054AB40`, `0x0054ABB0`, `0x0054ACD0` | `sub_0054AAD0_Pkt16UnitAction`, `sub_0054AB40_Pkt17CursorDrop`, `sub_0054ABB0_Pkt18CursorToPage`, `sub_0054ACD0_Pkt19PageToCursor` | packets `0x16`..`0x19` | I |
-| `0x0054AD90`..`0x0054B0F0` | `sub_0054AD90_Pkt1AEquip`, `sub_0054AE30_Pkt1BEquipSlotCursor`, `sub_0054AEC0_Pkt1CBodyToCursor`, `sub_0054AF50_Pkt1DBodySwap`, `sub_0054B030_Pkt1EBodySwap2`, `sub_0054B0F0_Pkt1FPageSwap` | packets `0x1A`..`0x1F` | I |
-| `0x0054B300`..`0x0054B4E0` | `sub_0054B300_Pkt21Stack`, `sub_0054B380_Pkt22Unstack`, `sub_0054B3E0_Pkt23CursorToBelt`, `sub_0054B450_Pkt24BeltToCursor`, `sub_0054B4E0_Pkt25BeltSwap` | packets `0x21`..`0x25` | I |
+| `0x0054AAD0`, `0x0054AB40`, `0x0054ABB0`, `0x0054ACD0` | `sub_0054AAD0_Pkt16UnitAction`, `sub_0054AB40_Pkt17CursorDrop`, `sub_0054ABB0_Pkt18CursorToPage`, `sub_0054ACD0_Pkt19PageToCursor` | packets `0x16`..`0x19` | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
+| `0x0054AD90`, `0x0054AEC0`, `0x0054AF50`, `0x0054B0F0` | `sub_0054AD90_Pkt1AEquip`, `sub_0054AEC0_Pkt1CBodyToCursor`, `sub_0054AF50_Pkt1DBodySwap`, `sub_0054B0F0_Pkt1FPageSwap` | packets `0x1A`, `0x1C`, `0x1D`, `0x1F` | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
+| `0x0054AE30`, `0x0054B030` | `sub_0054AE30_Pkt1BEquipSlotCursor`, `sub_0054B030_Pkt1EBodySwap2` | packets `0x1B`, `0x1E` | I |
+| `0x0054B300`, `0x0054B450`, `0x0054B4E0` | `sub_0054B300_Pkt21Stack`, `sub_0054B450_Pkt24BeltToCursor`, `sub_0054B4E0_Pkt25BeltSwap` | packets `0x21`, `0x24`, `0x25` | C ([net/0001](../net/0001-client-messages.md), run:2026-12-20-netmsg) |
+| `0x0054B380`, `0x0054B3E0` | `sub_0054B380_Pkt22Unstack`, `sub_0054B3E0_Pkt23CursorToBelt` | packets `0x22`, `0x23` | I |
 | `0x0055CF50`, `0x00563560` | `sub_0055CF50_PickupToCursor`, `sub_00563560_PickupToInv` | the two pickups | I |
 | `0x00560020`, `0x0055FFA0`, `0x0055D370`, `0x0055D0D0` | `sub_00560020_PickupAutoStack`, `sub_0055FFA0_PickupScrollToTome`, `sub_0055D370_PickupTomeMerge`, `sub_0055D0D0_PickupStackMerge` | the pickup's merges | I |
 | `0x0055EF20` | `sub_0055EF20_ScrollIntoTome` | a scroll into a tome | I |
