@@ -34,8 +34,10 @@ screen pixels, which the client reads (ADR-0025: the UI is out of scope). Resear
   **The server reads the first set, on this reading**: the record reader
   `sub_0065C1F0_InvRecordGrid(row, set, out)` copies 24 bytes (`gridX` to `gridBoxHeight`) from
   `base + (16 * set + row) * 0xF0 + 0x10` (`[C]` (ADR-0015)); all 10 of its calls at `0x0063xxxx` pass a literal set of 0,
-  and the other 11, all in `0x4xxxxx`, take it from a register or a global (`0x007A5218` at `0x00483610`), the writers
-  unfollowed (a survey of direct calls). An index above the count (`0x0096D4F0`) reaches `0x00408090`; the count itself
+  and the other 11, all in `0x4xxxxx`, take it from a register or `data:g_InvResSet@0x007A5218` (at `0x00483610`;
+  subsequently settled in [client/ui § B](../specs/client/ui.md#b-hud-orbs-stamina-bar-xp-bar-belt-and-skill-speed-bar)
+  as written by `fn:sub_0044BA20_ClientSetResolution@0x0044BA20`: `0` for `640×480` `[I]`, `1` for `800×600` `[C]`
+  `run:2026-12-20-client-ui-live`). An index above the count (`0x0096D4F0`) reaches `0x00408090`; the count itself
   (32) is accepted and reads past the table `[C]` (ADR-0015). (fn:sub_0065C1F0_InvRecordGrid@0x0065C1F0,
   [items/0013 §§ Answer, 4](../findings/items/0013-grids-belts-stacks.md#answer-summary), run:2026-11-04-inventory-emu)
 
@@ -126,9 +128,9 @@ of rows 2..3 ([player/0001](../findings/player/0001-creation.md)).
 
 ## Client UI resolution sets (plan 0080 Phase 1)
 
-Surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; client runtime reader of set `0` vs `1` is `[L]` pending [plan 0080](../plans/done/0080-client-ui-tooltips-automap-prediction.md) Phase 2c).
+Surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data). In the client ([client/ui § B](../specs/client/ui.md#b-hud-orbs-stamina-bar-xp-bar-belt-and-skill-speed-bar)), `fn:sub_0044BA20_ClientSetResolution@0x0044BA20` writes `data:g_InvResSet@0x007A5218` (`0` for `640×480` `[I]`, `1` for `800×600` `[C]` `run:2026-12-20-client-ui-live`), indexing `Inventory.bin` as `16 × g_InvResSet + pageId`.
 
-- `[C]` **Two resolution sets (`0..15` vs `16..31`):** every non-`-1` rectangle (`inv*`, `grid*`, and all 10 body slots) in set `1` (`16..31`, `800×600` `[L]`) equals the paired row in set `0` (`0..15`, `640×480` `[L]`) shifted by exactly **`(+80, +60)`** pixels (`inv_shift_80_60_mismatches=0` across all `16 × 12 = 192` rectangle pairs). (tbl:Inventory.txt:invLeft, tbl:Inventory.txt:gridLeft)
+- `[C]` **Two resolution sets (`0..15` vs `16..31`):** every non-`-1` rectangle (`inv*`, `grid*`, and all 10 body slots) in set `1` (`16..31`, `800×600` `[C]` `data:g_InvResSet@0x007A5218`, `run:2026-12-20-client-ui-live`) equals the paired row in set `0` (`0..15`, `640×480` `[I]` `fn:sub_0044BA20_ClientSetResolution@0x0044BA20`) shifted by exactly **`(+80, +60)`** pixels (`inv_shift_80_60_mismatches=0` across all `16 × 12 = 192` rectangle pairs). (tbl:Inventory.txt:invLeft, tbl:Inventory.txt:gridLeft)
 - `[C]` **Class rows identical:** all 7 player-class rows (`0..4, 14, 15` in set `0`; `16..20, 30, 31` in set `1`) have identical coordinates and slot sizes in every compiled column (`inv_class_rows_equal=1`): `inv = (320, 0, 640, 441)` and `grid = (339, 255, 626, 368)` (`10×4`, `29×29` px cells) in set `0`, shifted `(+80, +60)` in set `1`.
 - `[C]` **Panel and grid rectangles (set `0`, `Left, Top, Right, Bottom`; add `(+80, +60)` for set `1`):**
   - Player classes (`0..4, 14, 15`): `inv (320, 0, 640, 441)`, `grid (339, 255, 626, 368)` (`10×4`).
@@ -160,4 +162,7 @@ Surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/e
 - Answered by [items/0013 § 4](../findings/items/0013-grids-belts-stacks.md#4-the-rows-the-tables-open-questions): the row function
   is `sub_00621050_InvRowForUnit` (above, `[C]`); the second set (rows 16..31) is not indexed by any server call read, `[I]` over
   direct calls; `gridX`/`gridY` are read as bytes (`[C]`).
-- `[L]` Who writes `0x007A5218`, the client's set: UI, out of scope (ADR-0025).
+- Answered by [client/0011 § 2.3](../findings/client/0011-ui-panels-and-input.md#23-belt-indexing-beltsbin-resolution-selector-and-keys-14)
+  and [client/ui § B](../specs/client/ui.md#b-hud-orbs-stamina-bar-xp-bar-belt-and-skill-speed-bar):
+  `data:g_InvResSet@0x007A5218` is written by `fn:sub_0044BA20_ClientSetResolution@0x0044BA20` (`0` for `640×480` `[I]`,
+  `1` for `800×600` `[C]` `run:2026-12-20-client-ui-live`), indexing `Inventory.bin` as `16 × g_InvResSet + pageId`.
