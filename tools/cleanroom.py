@@ -8,12 +8,15 @@
     python3 -I tools/cleanroom.py slices
 
 Slices (plan 0064): S1 seeds (chain.A, chain.B), S2 drops (chain.G1), S3 pools (monsters.pool), S4 DRLG (drlg.maze,
-drlg.outdoor). Built sandboxes live under workspace/cleanroom/<slice>/ (gitignored) and are never committed.
+drlg.outdoor) on Set v1 (workspace/golden-v1-full.jsonl).
+Slices (plan 0075): S5 combat (combat.), S6 ai (ai.), S7 frame (frame.) on Set v2 (workspace/golden-v2-full.jsonl).
+Built sandboxes live under workspace/cleanroom/<slice>/ (gitignored) and are never committed.
 
 make: a plain directory (with an empty git repository of its own: without one git finds the project's history above the
   sandbox) holding the tracked files of docs/specs, docs/tables,
   docs/formats (without docs/formats/golden/, which holds expected values) and docs/glossary.md, as of the working
-  tree; data/ with the extracted excel tables (S4 adds the DS1 and DT1 files, hard links else copies; excel files are copied);
+  tree; data/ with the extracted excel tables (S4 adds the DS1 and DT1 files, hard links else copies; S7 adds
+  animdata.d2 and eanimdata.d2 into data/global/; excel and animdata files are copied);
   cases.jsonl, the slice's cases with inputs only; score.sh (carrying `--out DIR` whenever `--out` differs from the
   default `workspace/cleanroom/<slice>`); MANIFEST.json. It checks that docs/findings, re, tools,
   .claude and any Game.exe are absent. A re-run uses a fresh `--out DIR`; an existing tree is rebuilt only with
@@ -55,19 +58,24 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DEFAULT_SET = os.path.join(ROOT, "workspace", "golden-v1-full.jsonl")
+DEFAULT_SET_V2 = os.path.join(ROOT, "workspace", "golden-v2-full.jsonl")
 DEFAULT_DATA = os.path.join(ROOT, "workspace", "merged", "data")
+ANIMDATA_FILES = ("animdata.d2", "eanimdata.d2")
 
 ALLOWED_DOCS = ("docs/specs", "docs/tables", "docs/formats", "docs/glossary.md")
 EXCLUDED_DOCS = ("docs/formats/golden/",)       # the committed sample holds expected values
 FORBIDDEN = ("docs/findings", "re", "tools", ".claude", ".agents", "game.exe")     # names that must be absent from a sandbox
 PROJECT_DIRS = {"docs", "re", "tools", ".claude", ".agents", "workspace", "findings", "game.exe", "specs", "tables", "formats"}
 
-# slice -> (case types, field prefixes, ds1/dt1 wanted, what it is)
+# slice -> (case types, field prefixes, extra data tuple, default set filename, what it is)
 SLICES = collections.OrderedDict([
-    ("S1", (("world",), ("chain.A", "chain.B"), False, "seeds")),
-    ("S2", (("drop",), ("chain.G1",), False, "drops")),
-    ("S3", (("world",), ("monsters.pool",), False, "pools")),
-    ("S4", (("drlg",), ("drlg.maze", "drlg.outdoor"), True, "DRLG")),
+    ("S1", (("world",), ("chain.A", "chain.B"), (), "golden-v1-full.jsonl", "seeds")),
+    ("S2", (("drop",), ("chain.G1",), (), "golden-v1-full.jsonl", "drops")),
+    ("S3", (("world",), ("monsters.pool",), (), "golden-v1-full.jsonl", "pools")),
+    ("S4", (("drlg",), ("drlg.maze", "drlg.outdoor"), ("tiles",), "golden-v1-full.jsonl", "DRLG")),
+    ("S5", (("combat",), ("combat.",), (), "golden-v2-full.jsonl", "combat")),
+    ("S6", (("ai",), ("ai.",), (), "golden-v2-full.jsonl", "ai")),
+    ("S7", (("frame",), ("frame.",), ("animdata",), "golden-v2-full.jsonl", "frame")),
 ])
 INPUT_KEYS = ("id", "kind", "type", "inputs")   # what cases.jsonl keeps of a case
 SANDBOX_TOP = frozenset({"docs", "data", "cases.jsonl", "score.sh", "MANIFEST.json", ".git"})
@@ -109,6 +117,21 @@ def sandbox_dir(s, out=None):
     return os.path.abspath(out) if out else os.path.join(ROOT, "workspace", "cleanroom", s)
 
 
+def default_set_for(s):
+    return os.path.join(ROOT, "workspace", SLICES[s][3])
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
 # --- make -----------------------------------------------------------------------------------------------------------
 def tracked_docs(root):
     r = subprocess.run(["git", "-C", root, "ls-files", "-z", "--"] + list(ALLOWED_DOCS), capture_output=True)
@@ -140,7 +163,7 @@ def read_cases(setpath):
 
 def slice_cases(cases, s):
     """The set cut to the slice: its case types, expected restricted to its prefixes, cases left empty dropped."""
-    types, prefixes, _ds, _w = SLICES[s]
+    types, prefixes = SLICES[s][0], SLICES[s][1]
     out = []
     for c in cases:
         if c.get("type") not in types:
@@ -149,6 +172,38 @@ def slice_cases(cases, s):
         if exp:
             out.append((c, exp))
     return out
+
+
+def iter_slice_cases(setpath, s):
+    """Stream (header, iterator of (case, filtered_expected)) for slice s without holding the whole set in memory."""
+    if not os.path.isfile(setpath):
+        die("golden set not found: %s (regenerate it with tools/golden.py emit, docs/formats/golden-trace.md)" % setpath)
+    types, prefixes = SLICES[s][0], SLICES[s][1]
+    fh = open(setpath)
+    header = None
+    for x in fh:
+        if x.strip():
+            header = json.loads(x)
+            break
+    if not header or header.get("golden") != "trace":
+        fh.close()
+        die("%s: no golden-trace header on line 1" % setpath)
+
+    def gen():
+        try:
+            for x in fh:
+                if not x.strip():
+                    continue
+                c = json.loads(x)
+                if c.get("type") not in types:
+                    continue
+                exp = {k: v for k, v in c.get("expected", {}).items() if k.startswith(prefixes)}
+                if exp:
+                    yield c, exp
+        finally:
+            fh.close()
+
+    return header, gen()
 
 
 def check_clean(sb):
@@ -225,7 +280,8 @@ def cmd_make(ns):
             shutil.copy2(p, dst)
             n_excel += 1
     n_tiles = 0
-    if SLICES[s][2]:
+    extras = SLICES[s][2]
+    if "tiles" in extras:
         tiles = os.path.join(gdata, "global", "tiles")
         for dp, _dn, fn in os.walk(tiles):
             for n in sorted(fn):
@@ -233,12 +289,23 @@ def cmd_make(ns):
                     rel = os.path.relpath(os.path.join(dp, n), gdata)
                     link_or_copy(os.path.join(dp, n), os.path.join(sb, "data", rel))
                     n_tiles += 1
-    # cases, inputs only
-    header, cases = read_cases(ns.set or DEFAULT_SET)
-    cut = slice_cases(cases, s)
+    n_animdata = 0
+    if "animdata" in extras:
+        for n in ANIMDATA_FILES:
+            p = os.path.join(gdata, "global", n)
+            if not os.path.isfile(p):
+                die("missing %s at %s (use --game DATA_DIR)" % (n, p))
+            dst = os.path.join(sb, "data", "global", n)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(p, dst)
+            n_animdata += 1
+    # cases, inputs only (streamed so large sets like golden-v2-full.jsonl stay low-memory)
+    header, cut = iter_slice_cases(ns.set or default_set_for(s), s)
+    n_cases = 0
     with open(os.path.join(sb, "cases.jsonl"), "w") as fh:
         for c, _e in cut:
             fh.write(json.dumps({k: c[k] for k in INPUT_KEYS if k in c}, sort_keys=True, separators=(",", ":")) + "\n")
+            n_cases += 1
     tool = stable_tool_path()
     default_sb = sandbox_dir(s)
     out_arg = "" if os.path.normpath(sb) == os.path.normpath(default_sb) else " --out %s" % shlex.quote(sb)
@@ -247,17 +314,18 @@ def cmd_make(ns):
         fh.write("#!/bin/sh\n# Score a candidate (JSON Lines, docs/formats/golden-trace.md § Checking) for slice %s.\n"
                  "exec python3 -I %s score %s%s \"$@\"\n" % (s, shlex.quote(tool), s, out_arg))
     os.chmod(score_sh, 0o755)
-    man = {"slice": s, "what": SLICES[s][3], "case_types": list(SLICES[s][0]), "field_prefixes": list(SLICES[s][1]),
-           "cases": len(cut), "excel_files": n_excel, "tile_files": n_tiles, "doc_files": len(files),
-           "set_tables_digest": header.get("tables_digest"), "tool": tool}
+    man = {"slice": s, "what": SLICES[s][4], "case_types": list(SLICES[s][0]), "field_prefixes": list(SLICES[s][1]),
+           "cases": n_cases, "excel_files": n_excel, "tile_files": n_tiles, "animdata_files": n_animdata,
+           "doc_files": len(files), "set_tables_digest": header.get("tables_digest"), "tool": tool}
     with open(os.path.join(sb, "MANIFEST.json"), "w") as fh:
         json.dump(man, fh, indent=1, sort_keys=True)
         fh.write("\n")
     if not os.path.isdir(os.path.join(sb, ".git")):
         subprocess.run(["git", "init", "-q", "--template=", sb], check=True, capture_output=True)
     check_clean(sb)
-    print("built %s: %d doc files, %d excel files, %d tile files, %d cases (inputs only)" % (
-        sb, len(files), n_excel, n_tiles, len(cut)))
+    extra_msg = (", %d animdata files" % n_animdata) if n_animdata else ""
+    print("built %s: %d doc files, %d excel files, %d tile files%s, %d cases (inputs only)" % (
+        sb, len(files), n_excel, n_tiles, extra_msg, n_cases))
     return 0
 
 
@@ -277,19 +345,21 @@ def cmd_score(ns):
                 die("%s line %d: not JSON (%s); a line is {\"id\": ..., \"outputs\": {field: value}}" % (ns.candidate, ln, e))
             if not isinstance(o, dict) or ("id" not in o and o.get("golden") != "trace"):
                 die("%s line %d: no \"id\"; a line is {\"id\": ..., \"outputs\": {field: value}}" % (ns.candidate, ln))
-    header, cases = read_cases(ns.set or DEFAULT_SET)
-    cut = slice_cases(cases, s)
-    if not cut:
-        die("the set has no %s cases (fields %s)" % (s, ", ".join(SLICES[s][1])))
+    header, cut = iter_slice_cases(ns.set or default_set_for(s), s)
     tdir = tempfile.mkdtemp(prefix="cleanroom-score-")      # the cut set holds expected values: never inside the sandbox
     tmp = os.path.join(tdir, "set.jsonl")
+    n_cases = 0
     try:
         with open(tmp, "w") as fh:
             fh.write(json.dumps(header, sort_keys=True, separators=(",", ":")) + "\n")
             for c, exp in cut:
-                c2 = dict(c)
-                c2["expected"] = exp
+                # golden.py check reads only id, kind, type, quirks and expected when checking a candidate file
+                c2 = {"id": c["id"], "kind": c.get("kind"), "type": c.get("type"),
+                      "quirks": c.get("quirks", []), "expected": exp}
                 fh.write(json.dumps(c2, sort_keys=True, separators=(",", ":")) + "\n")
+                n_cases += 1
+        if not n_cases:
+            die("the set has no %s cases (fields %s)" % (s, ", ".join(SLICES[s][1])))
         r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "golden.py"), "check", tmp, ns.candidate,
                             "--limit", str(ns.limit)], capture_output=True, text=True)
     finally:
@@ -301,7 +371,7 @@ def cmd_score(ns):
     mm = re.search(r"MISSING (\d+) cases", r.stdout)
     missing = int(mm.group(1)) if mm else 0
     entry = {"time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-             "candidate_sha256": hashlib.sha256(open(ns.candidate, "rb").read()).hexdigest()[:16],
+             "candidate_sha256": sha256_file(ns.candidate)[:16],
              "fields_compared": compared, "fields_different": different, "cases_missing": missing, "exit": r.returncode}
     if os.path.isdir(sb):
         logp = os.path.join(sb, "score-log.jsonl")
@@ -326,10 +396,10 @@ def cmd_reference(ns):
         sys.path.insert(0, HERE)
     import golden
     excel = ns.excel or golden.DEFAULT_EXCEL
-    _h, cases = read_cases(ns.set or DEFAULT_SET)
+    _h, cut = iter_slice_cases(ns.set or default_set_for(s), s)
     n = 0
     with open(ns.out, "w") as fh:
-        for c, _e in slice_cases(cases, s):
+        for c, _e in cut:
             i = c["inputs"]
             diff = i.get("difficulty")
             exp = i.get("expansion")
@@ -657,9 +727,14 @@ def cmd_audit(ns):
 
 
 def cmd_slices(_ns):
-    for s, (types, prefixes, ds, what) in SLICES.items():
-        print("%s  %-6s types %-6s fields %s%s" % (s, what, ",".join(types), ",".join(prefixes),
-                                                  "  (+ ds1/dt1 files)" if ds else ""))
+    for s, (types, prefixes, extras, set_name, what) in SLICES.items():
+        extra_note = ""
+        if "tiles" in extras:
+            extra_note += "  (+ ds1/dt1 files)"
+        if "animdata" in extras:
+            extra_note += "  (+ animdata.d2, eanimdata.d2)"
+        print("%s  %-6s types %-6s fields %-25s set %s%s" % (
+            s, what, ",".join(types), ",".join(prefixes), set_name, extra_note))
     return 0
 
 

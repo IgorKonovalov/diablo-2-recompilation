@@ -1,16 +1,18 @@
-"""No-game tests for tools/cleanroom.py (plan 0064 Phase 1): python3 -I tools/test_cleanroom.py
+"""No-game tests for tools/cleanroom.py (plans 0064 and 0075 Phase 1): python3 -I tools/test_cleanroom.py
 
 A synthetic git repo stands in for the project, a synthetic set and excel folder for the game's data. Checks:
   - make: the tree holds docs/specs, tables, formats, glossary and no findings, re, tools, .claude, Game.exe,
     its own empty .git, no docs/formats/golden; cases.jsonl has no `expected`, `source` or `quirks`; S4 adds the DS1/DT1
-    files; `--force` succeeds on a pristine sandbox, refuses dirty non-sandbox files (code, candidates, score logs, git
+    files; S5/S6/S7 select golden-v2-full.jsonl by default and S7 adds animdata.d2 and eanimdata.d2 into data/global/;
+    `--force` succeeds on a pristine sandbox, refuses dirty non-sandbox files (code, candidates, score logs, git
     state) unless `--keep-code` is given; `--out DIR` writes `--out DIR` into `score.sh`;
   - score: a correct candidate passes, a changed field fails, a missing case fails, only the slice's fields count,
-    a malformed candidate is refused and not logged, the first run is logged as the first pass;
+    a malformed candidate is refused and not logged, the first run is logged as the first pass; S5/S6/S7 score 0
+    different against sample-v2.jsonl (and against `golden.py model` output on sample-v2.jsonl);
   - audit: a planted Read of docs/findings, a Bash cat of re/, a Grep with no path from a project cwd, a Glob under
-    tools, a relative `docs/findings` word are flagged; sandbox reads, system paths and `python3 -I .../golden.py check`
-    are not; `tool_use` (nested and bare) and `tool_calls` (plain and JSON-quoted compact args) transcript shapes are
-    read; no tool calls is exit 2.
+    tools, a relative `docs/findings` word are flagged; sandbox reads (including LEDGER.md inside S5/S6/S7), system
+    paths and `python3 -I .../golden.py check` are not; `tool_use` (nested and bare) and `tool_calls` (plain and
+    JSON-quoted compact args) transcript shapes are read; no tool calls is exit 2.
 """
 import json
 import os
@@ -25,6 +27,8 @@ if HERE not in sys.path:
 
 import cleanroom  # noqa: E402
 import golden  # noqa: E402
+
+SAMPLE_V2 = os.path.join(os.path.dirname(HERE), "docs", "formats", "golden", "sample-v2.jsonl")
 
 
 class NS:
@@ -61,6 +65,10 @@ class Base(unittest.TestCase):
         os.makedirs(os.path.join(self.data, "global", "excel"))
         os.makedirs(os.path.join(self.data, "global", "tiles", "act1"))
         open(os.path.join(self.data, "global", "excel", "levels.txt"), "w").write("a\n")
+        open(os.path.join(self.data, "global", "excel", "skillscode.bin"), "w").write("b\n")
+        open(os.path.join(self.data, "global", "excel", "leveldefs.bin"), "w").write("c\n")
+        open(os.path.join(self.data, "global", "animdata.d2"), "w").write("ad\n")
+        open(os.path.join(self.data, "global", "eanimdata.d2"), "w").write("ead\n")
         open(os.path.join(self.data, "global", "tiles", "act1", "a.ds1"), "w").write("d\n")
         open(os.path.join(self.data, "global", "tiles", "act1", "a.dt1"), "w").write("d\n")
         open(os.path.join(self.data, "global", "tiles", "act1", "a.dat"), "w").write("d\n")
@@ -494,6 +502,156 @@ class Audit(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout)
             self.assertIn("1 unparsable", r.stdout)
+
+
+class SetV2Slices(Base):
+    def setUp(self):
+        super().setUp()
+        self.v2_header = {"golden": "trace", "version": 1, "set": "v2t", "scope": "combat,ai,frame",
+                          "game_exe_sha256": None, "tables_digest": "def", "case_kinds": ["observed", "predicted"]}
+        self.v2_cases = [
+            {"id": "cb1", "kind": "observed", "type": "combat", "source": {"log": "c.log"}, "quirks": [],
+             "inputs": {"event": "mas", "class_id": 1, "difficulty": 0},
+             "expected": {"combat.mas.el_applied": 1, "combat.mas.end_seed": "00000001:0000029a"}},
+            {"id": "ai1", "kind": "observed", "type": "ai", "source": {"log": "a.log"}, "quirks": [],
+             "inputs": {"mode": "first", "ai": 6, "state": 0, "difficulty": 0},
+             "expected": {"ai.first.action": 0, "ai.first.seed": "00000002:0000029a"}},
+            {"id": "fr1", "kind": "observed", "type": "frame", "source": {"log": "f.log"}, "quirks": [],
+             "inputs": {"scene": "town", "frame_count": 2},
+             "expected": {"frame.order.ue_count": 3, "frame.timers.due": [0, 0, 0, 0]}},
+        ]
+        self.v2_set = os.path.join(self.t, "set-v2.jsonl")
+        golden.write_set(self.v2_set, self.v2_header, self.v2_cases)
+
+    def make_v2(self, s, set_path=None, out=None, force=False):
+        cleanroom.cmd_make(NS(slice=s, out=self.sb if out is None else out,
+                              set=set_path or self.v2_set, game=self.data, force=force, keep_code=False))
+
+    def score_v2(self, s, cand, set_path=None, out=None):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cleanroom.cmd_score(NS(slice=s, candidate=cand, out=self.sb if out is None else out,
+                                        set=set_path or self.v2_set, limit=5))
+        return rc, buf.getvalue()
+
+    def test_default_sets_and_make_isolation(self):
+        for s in ("S1", "S2", "S3", "S4"):
+            self.assertTrue(cleanroom.default_set_for(s).endswith("golden-v1-full.jsonl"), s)
+        for s in ("S5", "S6", "S7"):
+            self.assertTrue(cleanroom.default_set_for(s).endswith("golden-v2-full.jsonl"), s)
+        for s, want_id, want_anim in (("S5", "cb1", False), ("S6", "ai1", False), ("S7", "fr1", True)):
+            sb = os.path.join(self.t, "sb-" + s)
+            self.make_v2(s, out=sb)
+            # zero forbidden leaks and no golden/ sample directory
+            top = set(os.listdir(sb))
+            self.assertFalse({"re", "tools", ".claude", ".agents"} & top)
+            self.assertFalse(os.path.exists(os.path.join(sb, "docs", "formats", "golden")))
+            names = [n.lower() for _dp, dn, fn in os.walk(sb) for n in dn + fn]
+            self.assertNotIn("game.exe", names)
+            self.assertNotIn("findings", names)
+            # excel includes *code.bin and leveldefs.bin
+            excel = os.path.join(sb, "data", "global", "excel")
+            self.assertTrue(os.path.isfile(os.path.join(excel, "skillscode.bin")))
+            self.assertTrue(os.path.isfile(os.path.join(excel, "leveldefs.bin")))
+            # animdata.d2 + eanimdata.d2 present in S7 only
+            for ad in ("animdata.d2", "eanimdata.d2"):
+                self.assertEqual(os.path.isfile(os.path.join(sb, "data", "global", ad)), want_anim, (s, ad))
+            # expected, source and quirks stripped from cases.jsonl
+            with open(os.path.join(sb, "cases.jsonl")) as fh:
+                raw = fh.read()
+            rows = [json.loads(x) for x in raw.splitlines() if x.strip()]
+            self.assertEqual([r["id"] for r in rows], [want_id])
+            self.assertEqual(set(rows[0]), {"id", "kind", "type", "inputs"})
+            self.assertNotIn("expected", raw)
+            # MANIFEST records animdata_files count
+            with open(os.path.join(sb, "MANIFEST.json")) as fh:
+                man = json.load(fh)
+            self.assertEqual(man["animdata_files"], 2 if want_anim else 0)
+            self.assertEqual(man["cases"], 1)
+
+    def test_s7_requires_animdata(self):
+        os.remove(os.path.join(self.data, "global", "animdata.d2"))
+        with self.assertRaises(SystemExit):
+            self.make_v2("S7", out=os.path.join(self.t, "sb-S7-missing"))
+
+    def test_synthetic_v2_score_pass_and_fail(self):
+        for s, good_row, bad_row in (
+            ("S5", {"id": "cb1", "outputs": {"combat.mas.el_applied": 1, "combat.mas.end_seed": "00000001:0000029a"}},
+             {"id": "cb1", "outputs": {"combat.mas.el_applied": 2, "combat.mas.end_seed": "00000001:0000029a"}}),
+            ("S6", {"id": "ai1", "outputs": {"ai.first.action": 0, "ai.first.seed": "00000002:0000029a"}},
+             {"id": "ai1", "outputs": {"ai.first.action": 1, "ai.first.seed": "00000002:0000029a"}}),
+            ("S7", {"id": "fr1", "outputs": {"frame.order.ue_count": 3, "frame.timers.due": [0, 0, 0, 0]}},
+             {"id": "fr1", "outputs": {"frame.order.ue_count": 4, "frame.timers.due": [0, 0, 0, 0]}}),
+        ):
+            sb = os.path.join(self.t, "score-" + s)
+            self.make_v2(s, out=sb)
+            p_good = os.path.join(self.t, s + "-good.jsonl")
+            p_bad = os.path.join(self.t, s + "-bad.jsonl")
+            jl(p_good, [good_row])
+            jl(p_bad, [bad_row])
+            rc, out = self.score_v2(s, p_good, out=sb)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("0 different, 0 cases missing", out)
+            rc, out = self.score_v2(s, p_bad, out=sb)
+            self.assertEqual(rc, 1, out)
+            self.assertIn("1 different, 0 cases missing", out)
+
+    def test_sample_v2_make_score_and_frame_model_no_game(self):
+        # sample-v2.jsonl is committed and has 10 combat, 8 ai, 6 frame cases; model_frame needs zero game files
+        for s, want_n, want_fields in (("S5", 10, 99), ("S6", 8, 40), ("S7", 6, 72)):
+            sb = os.path.join(self.t, "sample-" + s)
+            self.make_v2(s, set_path=SAMPLE_V2, out=sb)
+            with open(os.path.join(sb, "cases.jsonl")) as fh:
+                raw = fh.read()
+            rows = [json.loads(x) for x in raw.splitlines() if x.strip()]
+            self.assertEqual(len(rows), want_n)
+            self.assertNotIn("expected", raw)
+            rc, out = self.score_v2(s, SAMPLE_V2, set_path=SAMPLE_V2, out=sb)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("%d fields compared, 0 different, 0 cases missing" % want_fields, out)
+        # S7 via golden.model_frame directly (zero game files)
+        _h, cases = golden.read_set(SAMPLE_V2)
+        cand_s7 = os.path.join(self.t, "s7-model.jsonl")
+        jl(cand_s7, [{"id": c["id"], "outputs": golden.model_frame(c["inputs"])}
+                     for c in cases if c["type"] == "frame"])
+        rc, out = self.score_v2("S7", cand_s7, set_path=SAMPLE_V2, out=os.path.join(self.t, "sample-S7"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("72 fields compared, 0 different, 0 cases missing", out)
+
+    @unittest.skipUnless(os.path.isdir(golden.DEFAULT_EXCEL), "extracted game tables not present")
+    def test_sample_v2_golden_model_all_slices(self):
+        cand = os.path.join(self.t, "sample-v2-model.jsonl")
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "golden.py"), "model", SAMPLE_V2, "--out", cand],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for s, want_fields in (("S5", 99), ("S6", 40), ("S7", 72)):
+            sb = os.path.join(self.t, "model-" + s)
+            self.make_v2(s, set_path=SAMPLE_V2, out=sb)
+            rc, out = self.score_v2(s, cand, set_path=SAMPLE_V2, out=sb)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("%d fields compared, 0 different, 0 cases missing" % want_fields, out)
+
+    def test_audit_v2_slices(self):
+        for s in ("S5", "S6", "S7"):
+            sb = os.path.join(self.repo, "workspace", "cleanroom", s)
+            p = os.path.join(self.t, "tr-" + s + ".jsonl")
+            # clean: reads sandbox docs, runs score.sh, writes LEDGER.md inside sandbox
+            jl(p, [
+                tc("read_file", quoted=True, Path=sb + "/docs/specs/combat/README.md"),
+                tc("write_file", quoted=True, Path=sb + "/LEDGER.md", Content="# Ledger\n"),
+                tc("run_command", quoted=True, CommandLine="cd %s && sh %s/score.sh cand.jsonl" % (sb, sb)),
+            ])
+            a, bad = cleanroom.audit_file(p, [sb], [], "/w")
+            self.assertEqual((bad, a.hits, a.n_calls), (0, [], 3), s)
+            # violation: reading sibling sandbox or findings
+            jl(p, [
+                tc("read_file", quoted=True, Path=os.path.join(self.repo, "workspace", "cleanroom", "S1", "cand.jsonl")),
+                tc("read_file", quoted=True, Path="/w/docs/findings/combat/0001.md"),
+            ])
+            a, _bad = cleanroom.audit_file(p, [sb], [], "/w")
+            self.assertEqual(len(a.hits), 2, s)
 
 
 if __name__ == "__main__":

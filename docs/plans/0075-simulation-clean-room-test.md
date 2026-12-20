@@ -67,3 +67,20 @@
 ## Implementation log
 
 _(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_
+
+### 2026-12-20 — Phase 1: Set v2 clean-room slices S5, S6 and S7 in cleanroom.py (lane/a75p1, archivist)
+
+- **Outputs:**
+  - [`tools/cleanroom.py`](../../tools/cleanroom.py): registered Set v2 slices `S5` (`combat`, `combat.`, default `workspace/golden-v2-full.jsonl`), `S6` (`ai`, `ai.`, default `workspace/golden-v2-full.jsonl`), and `S7` (`frame`, `frame.`, default `workspace/golden-v2-full.jsonl`, copying `animdata.d2` and `eanimdata.d2` into `data/global/` alongside the full `data/global/excel/` set including `*code.bin` and `leveldefs.bin`). Kept `S1`–`S4` on `workspace/golden-v1-full.jsonl` unchanged. Switched `cmd_make`, `cmd_score` and `cmd_reference` to stream JSONL line-by-line (`iter_slice_cases`), stripped `inputs`/`source` from `cmd_score`'s temporary comparison set (which `golden.py check` does not read when checking a candidate file), and streamed candidate SHA-256 hashing.
+  - [`docs/plans/0075-cleanroom/brief.md`](0075-cleanroom/brief.md): standing brief for Set v2 implementers (`S5`, `S6`, `S7`) covering ADR-0032 isolation rules, Run 1 first-pass measure, in-sandbox `LEDGER.md` workflow (so `cleanroom.py audit` stays clean with zero `--allow` exceptions), and the slice table.
+  - [`tools/test_cleanroom.py`](../../tools/test_cleanroom.py): added `SetV2Slices` (`28` tests total, passing in `3.25 s`) covering default-set selection, `make` isolation and `expected` stripping, `animdata.d2`/`eanimdata.d2` inclusion in `S7` (and failure when missing), synthetic pass/fail scoring, `sample-v2.jsonl` scoring (`0` different on `S5`/`S6`/`S7` including `golden.py model`), and `audit` on `S5`–`S7`.
+- **Verification & benchmarks (scratch directory cleaned up after run):**
+  - `docs/formats/golden/sample-v2.jsonl` (`golden.py model`: `0.45 s`):
+    - `S5`: `10` cases, `99` fields compared, `0` different, `0` missing (`make` `0.15 s`, `score` `0.18 s`).
+    - `S6`: `8` cases, `40` fields compared, `0` different, `0` missing (`make` `0.15 s`, `score` `0.19 s`).
+    - `S7`: `6` cases, `72` fields compared, `0` different, `0` missing (`make` `0.15 s`, `score` `0.18 s`).
+  - `workspace/golden-v2-full.jsonl` (`77.8 MB`, `77 226` cases; `golden.py model`: `6.83 s`):
+    - `S5`: `49 224` cases, `360 129` fields compared, `0` different, `0` missing (`make` `1.93 s`, `score` `6.91 s`, peak child RSS `211.4 MB`).
+    - `S6`: `27 601` cases, `123 386` fields compared, `0` different, `0` missing (`make` `1.91 s`, `score` `7.00 s`).
+    - `S7`: `401` cases, `4 812` fields compared, `0` different, `0` missing (`make` `1.17 s`, `score` `1.98 s`).
+- **Open-question note:** streaming `iter_slice_cases` and omitting `inputs` from `cmd_score`'s temp cut set keeps full `golden-v2-full.jsonl` scoring at `2–7 s` per slice (`< 220 MB` RSS), well within a 60 s `./score.sh` timeout without needing a separate smoke script.
