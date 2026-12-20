@@ -159,18 +159,22 @@ each row.
 | [`client/overlays`](docs/specs/client/overlays.md) | `OverlayNode` attachment, 10 lifecycle modes (`0..9`), `OverlayCelFrames` vs `Overlay.Frames`, `PreDraw` passes, `Height1..4`, dynamic `LightNode`, mode-8 50-tick state rotation, client-only RNG and S2C `0xA7`–`0xAA` / missile / skill / item triggers | reviewed | 2026-12-20 |
 | [`client/effects`](docs/specs/client/effects.md) | all five `Clt*` skill and missile dispatch tables, monotonic local unit ID sequence and bit-21 hash-table partition, complete RNG isolation from server seeds, and 100% of stock-referenced client skill and missile functions | reviewed | 2026-12-20 |
 | [`client/renderer`](docs/specs/client/renderer.md) | backend dispatch and `g_pGfxVtable` blit boundary, orthographic and 30°-pitch 3D perspective projection, viewport/panel modes `0..3`, `N × N` `DrawGrid` and 8-pass `WorldDraw`, single-pass unit sort, roof Pop fade and wall cutaway (`0x400`), `48×48` subtile light grid and ambient clock, and client weather | reviewed | 2026-12-20 |
+| [`client/ui`](docs/specs/client/ui.md) | all `38` UI panels and mutual-exclusion matrix, viewport shift and `UiCloseAll`, `g_InvResSet` (`640×480` vs `800×600`), HUD orbs/stamina (`stambarblue`)/XP (`>> 7` guard)/belt/speed-bar, click-to-C2S routing (`50/200` ms throttle), and v37 key bindings (`57` actions, mouse codes `0x0100..0x0104`, MPQ v36 fallback) | reviewed | 2026-12-20 |
+| [`client/tooltips`](docs/specs/client/tooltips.md) | bottom-up item and `SkillDesc` tooltip assembly, quality colours and orange overrides, signed `i16` `descpriority` sort, downward `dgrp` merging, all `28` `descfunc` arms, signed `i16` `Skills.lvlmana`, duration/radius helpers, all `75` `descline` arms, and character-screen `descdam` / `descatt` | reviewed | 2026-12-20 |
+| [`client/automap`](docs/specs/client/automap.md) | `AutoMap.txt` linear scan per `levelType` and dedicated static RNG, tile projection (`orient >= 16` `+24`), AVL cell trees with `49`-pair cel-group dedup, `.map`/`.ma0`–`.ma3` chained persistence (`list0..3`, `act_misc_seed` gate), octagonal reveal, dynamic markers, fade and HUD | reviewed | 2026-12-20 |
+| [`client/prediction`](docs/specs/client/prediction.md) | `25` Hz client tick loop and MP frame-skip cap, single-player server `Path` mirror, local movement/missile stepping (`CltMissDo01Linear` frame-1 double-step), `S2C 0x18`/`0x95`/`0x96` unpacking (`DecodeVel8` `+128`), non-interpolated `ClientPosReconcile` (`C2S 0x5F`), and `S2C 0x15` hard teleport + `500` ms fade | reviewed | 2026-12-20 |
 | [`client/audio`](docs/specs/client/audio.md) | audio MPQ precedence, text-only `Sounds.txt` & `SoundEnviron.txt` loader, hardcoded `.wav` prefixes, client-seed group picks & `7` overlapping runs, local-player `Priority + 80` wrap, 16-channel mixer & eviction, 2D rolloff/pan/ducking & DirectSound centibels, `MonSounds` combat/footsteps, `SoundEnviron` music hysteresis (`Block 1..3`), C2S `0x3F`/S2C `0x2C`, and NPC speech `.tbl` pairing | reviewed | 2026-12-20 |
 
 **Cross-cutting**
 
 | Subsystem | What it covers | Status | Date |
 |---|---|---|---|
-| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (640 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
+| [`quirks`](docs/specs/quirks/README.md) | the behaviour a faithful reimplementation must keep (674 entries across nine classes, harvested from the specs' notes) and verdicts on 30 community bug claims | reviewed | 2026-12-20 |
 | [`conformance`](docs/specs/conformance/README.md) | golden traces: seeds and inputs with their expected world, drops, DRLG windows and simulation events (`combat`, `ai`, `frame`), observed or predicted, each field tied to a spec step | reviewed | 2026-12-20 |
 
 ### Plans
 
-All 56 rows in the tables above are `reviewed`; open plans for client UI are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 60 rows in the tables above are `reviewed`; active and closed plans are indexed in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

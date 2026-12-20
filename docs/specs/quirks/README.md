@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 484, I: 165, L: 3}
+tags: {C: 509, I: 174, L: 3}
 updated: 2026-12-20
 ---
 
@@ -107,6 +107,9 @@ flowchart LR
 | Q541 | `S2C 0x9B` (`MercDeadInfo`) writes `+3 u32 revive_cost` on the server while the client reads only the low `u16` at `+3`, truncating any revive cost above `65,535` mod `65,536`. | [I] | fn:sub_0053E0E0_SendMercDeadInfo9B@0x0053E0E0, fn:sub_0045EAC0_CltPkt9BMercDeadInfo@0x0045EAC0 | [net/messages](../net/messages.md#reimplementation-notes) n17 |
 | Q556 | `FONT_DrawText` compares `color = p[2] − 0x30` with a signed `< 13` test, so codes `< '0'` (`'/'` = `−1`, `'-'` = `−3`) pass negative colour indices unchanged to `GFX_DrawFont`. | [C] | fn:FONT_DrawText@0x00501A80, 0x00501B40, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n4 |
 | Q557 | `FONT_DrawText` steps `y` upward (negative delta) on `'\n'` by `(-(height × g_FontLineSpacingNum)) ÷ 10` and centers lines with arithmetic right shift `(box_w − line_w) >> 1`. | [C] | fn:FONT_DrawText@0x00501A80, 0x00501BE2, 0x00501C06, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n9 |
+| Q641 | `ITEMSTATCOST_DescPriorityCmp` compares `descpriority` as signed `i16` ascending so iterating index `0..count-1` into the bottom-up tooltip buffer places highest priority at the top. | [C] | fn:ITEMSTATCOST_DescPriorityCmp@0x006379D0, run:2026-12-20-tooltips-automap-emu | [client/tooltips](../client/tooltips.md#reimplementation-notes) n2 |
+| Q642 | `Skills.bin` `lvlmana` (`+0x18C`) is signed `i16` in `SKILLDESC_FormatManaLine` (`Teleport = -1` lowers cost down to `minmana << 8`); an unsigned read wraps `-1` to `65 535`. | [C] | fn:SKILLDESC_FormatManaLine@0x004E85C0, tbl:Skills.txt:lvlmana, run:2026-12-20-client-ui-live | [client/tooltips](../client/tooltips.md#reimplementation-notes) n9 |
+| Q643 | `DecodeVel8` in `S2C 0x18`, `0x95` and `0x96` tests strict `raw > 0x80`, mapping `0x80` to `+128` rather than `-128`. | [C] | fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50, run:2026-12-20-ui-prediction-emu | [client/prediction](../client/prediction.md#reimplementation-notes) n3 |
 
 ### 2. Rounding and float
 
@@ -136,6 +139,8 @@ flowchart LR
 | Q579 | `DirRemap` rounds to the nearest bin (`((facing + 32 ÷ D) × D ÷ 64) mod D`), not floor-truncates; omitting `+ 32 ÷ D` diverges on `160/448` valid pairs (`130/1 200` live calls). | [C] | fn:sub_00600E20_DirRemap@0x00600E20, data:g_DirRemapTable@0x006E55A0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n2 |
 | Q611 | `IsoPxToMacroTile` subtracts `1` after C truncating division by `160` for any negative dividend (`u < 0` or `v < 0`), producing an off-by-one at exact negative multiples of `160` (`−160 → −2`). | [C] | fn:sub_00643340_IsoPxToMacroTile@0x00643340, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n1 |
 | Q622 | `LightGridAccum` multiplies `(C_old·I_old + C_src·atten)` by integer `g_LightRecip[I_new] = 65 536 ÷ I_new`, rounding white + white down from `255` to `254`. | [C] | fn:sub_004747C0_LightGridAccum@0x004747C0, run:2026-12-20-renderer-emu, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n10 |
+| Q644 | `SKILLDESC_FormatRadiusFull` and `SKILLDESC_FormatRadiusHalf` compute `q = (val × 20) ÷ 3` / `(val × 10) ÷ 3`, floor `whole = max(1, q ÷ 10)`, and keep `tenths = q mod 10`. | [C] | fn:SKILLDESC_FormatRadiusFull@0x004E82A0, fn:SKILLDESC_FormatRadiusHalf@0x004E83E0, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/tooltips](../client/tooltips.md#reimplementation-notes) n10 |
+| Q645 | `AutomapTileAdd` projects tiles via `MacroTileToIsoPx / 10` (C signed truncation, multiples of `8` in `x` and `4` in `y`) and adds `y += 24` (`+0x18`) when `tile+0x1C >= 16`. | [C] | fn:sub_00457CF0_AutomapTileAdd@0x00457CF0, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/automap](../client/automap.md#reimplementation-notes) n3 |
 
 ### 3. Wrap and overflow
 
@@ -154,6 +159,7 @@ flowchart LR
 | Q580 | `ITEMGFX_PackShiftCode` wraps transform type `8` (`8 << 5 = 0x100`) mod 256 to `code >> 5 = 0`, which `ITEMGFX_ShiftMapFromCode` decodes back to slot `8` (`invgreybrown`); types `3` (`gold`) and `4` (`brown`) always return `NULL`. | [C] | fn:ITEMGFX_GetShiftMap@0x00600C20, fn:ITEMGFX_PackShiftCode@0x0062A250, fn:ITEMGFX_ShiftMapFromCode@0x005038D0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n7 |
 | Q581 | `ClientUnitCreateLocal` increments `g_ClientLocalUnitIdSeq` with 32-bit wrap (`0xFFFFFFFF → 0`) and sets flags `0x600000`; `ClientUnitHashInsert` and `CltMissileHit` partition client-local vs server units on `flags (+0xC4)` bit 21 (`0x200000`). | [C] | fn:sub_00466730_ClientUnitCreateLocal@0x00466730, fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, fn:sub_004D2D70_CltMissileHit@0x004D2D70, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n1 |
 | Q629 | In `SoundPlay`, sounds attached to `g_ClientPlayer` add `0x50` (`+80`) to `node+0x3C` as an unsigned 8-bit wrap with no clamp, dropping all `1 790` `Priority = 255` rows (including numpad phrases and NPC dialogue) down to `79`. | [C] | fn:sub_004B9A00_SoundPlay@0x004B9A00, 0x004B9AED, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n5 |
+| Q646 | `HudDrawXpBar` shifts `gained` and `span` right by `7` at `gained >= 0x0226B902` (`0xFFFFFFFF ÷ 119`) to avoid 32-bit overflow in `gained × 119`. | [C] | fn:sub_00498EA0_HudDrawXpBar@0x00498EA0, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n4 |
 
 ### 4. Bounds, comparisons and table edges
 
@@ -259,6 +265,13 @@ flowchart LR
 | Q626 | `SoundBuildPath` chooses `.wav` directory prefixes strictly by hardcoded `Sounds.txt` row index (`2 934..4 656` `DATA\LOCAL\SFX\`, `4 657..4 698` `DATA\GLOBAL\MUSIC\`, else `DATA\GLOBAL\SFX\`) and triggers a fatal assertion when `strlen(prefix) + strlen(FileName) >= 80`. | [C] | fn:sub_00482710_SoundBuildPath@0x00482710, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n2 |
 | Q630 | `SoundChannelAlloc` selects the worst occupied victim by `(priority, distSq, startTick, ptr)` but tests eviction with `SoundComparePriority(incoming, victim, checkDist=0, checkTime=0)`, ignoring distance and start time at the replacement threshold. | [C] | fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50, fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n6 |
 | Q631 | `Sound3DTo2DPanVol` skips `6 dB`/doubling rolloff only for strict `d < 2.0` (`d = 2.0` enters the `log` branch), caps `d` at `100.0`, and saturates linear stereo pan at `dx = ±400` px (`0` at `dx <= −404`, `255` at `dx >= +400`). | [C] | fn:sub_00516830_Sound3DTo2DPanVol@0x00516830, fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n7 |
+| Q647 | `descfunc 28` (`oskill`) clamps displayed `+N` to `3` whenever `Skills.charclass == viewer.class` and `val > 3`. | [I] | 0x004E5886, fn:ITEMDESC_FormatStat@0x004E4D80 | [client/tooltips](../client/tooltips.md#reimplementation-notes) n7 |
+| Q648 | `AutoMap.txt` `StartSequence..EndSequence` matching is inclusive on both ends, with `0xFF` wildcards. | [C] | fn:sub_0061FFF0_AutomapCellFind@0x0061FFF0, run:2026-12-20-client-ui-live | [client/automap](../client/automap.md#reimplementation-notes) n2 |
+| Q649 | `AUTOMAP_TickReveal` triggers exploration reveal on octagonal distance `(min(dx, dy) + 2 × max(dx, dy)) ÷ 2 > 79` (`>= 80`), not Manhattan or Euclidean. | [C] | fn:AUTOMAP_TickReveal@0x00459020, run:2026-12-20-client-ui-live | [client/automap](../client/automap.md#reimplementation-notes) n7 |
+| Q650 | Living Life orb enforces a `2`-px minimum sliver (`fill ∈ {1, 2}` → `2` when `plr.mode != 0x11`), whereas Mana orb has no minimum floor. | [C] | fn:sub_00496F80_HudDrawLifeOrb@0x00496F80, fn:sub_00497110_HudDrawManaOrb@0x00497110, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n2 |
+| Q651 | `BeltHitTest` tests inclusive box bounds (`left <= mx <= right && top <= my <= bottom`), not strict `<`. | [C] | fn:sub_004987E0_BeltHitTest@0x004987E0, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n5 |
+| Q652 | `KeymapIsBindableVk` falls through to `_isalpha(vk)`/`_isdigit(vk)` for `vk > 0x104`, reading `0x006F9280 + vk × 2` past the 256-entry `_pctype` table into adjacent `.rdata`. | [C] | fn:sub_00469AE0_KeymapIsBindableVk@0x00469AE0, run:2026-12-20-ui-prediction-emu | [client/ui](../client/ui.md#reimplementation-notes) n9 |
+| Q653 | `ClientPosReconcile` velocity-lookahead rescue requires strict `distSq(cur, srv) < 100` (`distSq == 100` fails) AND `predX > 0` (zero or wrapped `predX == 0` disables lookahead). | [C] | fn:sub_004804E0_ClientPosReconcile@0x004804E0, run:2026-12-20-ui-prediction-emu | [client/prediction](../client/prediction.md#reimplementation-notes) n4 |
 
 ### 5. Draw order and dead draws
 
@@ -414,6 +427,7 @@ flowchart LR
 | Q614 | Wall, roof and lower-wall tiles bin into `DrawGrid` at `(tx, ty − 1)` (compensating for their south-west `(tx, ty + 1)` tile origin), while standing units bin at `(tx, ty)` so a cell's upper walls draw behind units standing in that macro-tile. | [C] | fn:sub_004DDB70_WorldDrawListBuild@0x004DDB70, run:2026-12-20-renderer-live | [client/renderer](../client/renderer.md#reimplementation-notes) n4 |
 | Q616 | Multi-tile units (`SizeX = 3` bosses) bin and sort solely by their single center anchor `isoY` with no footprint splitting. | [I] | 0x004DDA58 | [client/renderer](../client/renderer.md#reimplementation-notes) n5 |
 | Q628 | When `groupSize ∈ {2, 3}`, `SoundGroupPick` consumes a `1 / (groupSize + 1)` roll on the client player seed to decrement `histLen = min(groupSize − 1, 2)` by `1` before its rejection loop. | [C] | fn:sub_00482680_SoundGroupPick@0x00482680, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n4 |
+| Q654 | `AutomapCellFind` steps its dedicated static client RNG (`*0x00744504`) via `RNG_RangeB` even when a matched `AutoMap.txt` row has `nCels == 1`. | [C] | fn:sub_0061FFF0_AutomapCellFind@0x0061FFF0, fn:RNG_RangeB@0x0045C3E0, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/automap](../client/automap.md#reimplementation-notes) n1 |
 
 ### 6. Data-dependent branches
 
@@ -573,6 +587,15 @@ flowchart LR
 | Q632 | `SoundChannelUpdateSpatial` exempts hardcoded `soundId` ranges `1..15`, `52..71` and `4 657..4 698` (not table flags) from menu ducking (`0..100`, `±5`/tick), while `g_SoundSoloDuck` (`70..100`, `±2`/tick) floors all `Solo = 0` sounds at `70/100` whenever any non-fading-out `Solo != 0` node is active. | [C] | fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20, data:g_SoundMenuDuck@0x00727564, data:g_SoundSoloDuck@0x00727568, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n8 |
 | Q633 | `MonSkillSoundById` reads `MonStats.MonSound` directly, bypassing `SuperUniques.MonSound` and `MonStats.UMonSound`, and `UnitModeSoundDispatch` evaluates `CvtMo`/`CvtTgt` convert triples only when `CvtSk < 0`. | [I] | fn:sub_004F4F40_MonSkillSoundById@0x004F4F40, fn:sub_004CC5B0_UnitModeSoundDispatch@0x004CC5B0 | [client/audio](../client/audio.md#reimplementation-notes) n9 |
 | Q634 | `ItemGetUseSound` gates its `usesound` read on `dropsound > 0` at every tier (base, Unique, Set), returning `0` whenever `dropsound <= 0` even if `usesound > 0`. | [I] | fn:sub_004C17F0_ItemGetUseSound@0x004C17F0 | [client/audio](../client/audio.md#reimplementation-notes) n10 |
+| Q655 | `ITEMDESC_CheckDescGroup` scans `i = statCount - 1` down to `0` overwriting `*pIsFirst = (i == statId)`, so `dgrp` merges emit only on the lowest stat ID. | [C] | fn:ITEMDESC_CheckDescGroup@0x004E4CE0, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/tooltips](../client/tooltips.md#reimplementation-notes) n3 |
+| Q656 | `ITEMDESC_BuildHoverTooltip` hardcodes orange (`8`) over quality colours for Runes (`type 0x4A`), Respec Essences/Token, Uber Organs, and Pandemonium Keys. | [I] | 0x0048E960, fn:ITEMDESC_BuildHoverTooltip@0x0048DD90 | [client/tooltips](../client/tooltips.md#reimplementation-notes) n8 |
+| Q657 | Static automap unit markers (`list2`) shift by `(+1, -3)` after `/ 10` in `AUTOMAP_AddUnitMarker`, placing them off the `8`/`4` tile grid. | [I] | fn:AUTOMAP_AddUnitMarker@0x00457E80 | [client/automap](../client/automap.md#reimplementation-notes) n4 |
+| Q658 | `AUTOMAP_InsertCell` drops `(y, x)` duplicates unless both cels belong to different non-`-1` groups in the `49`-pair cel-group table (`0x007A3150`). | [C] | fn:AUTOMAP_InsertCell@0x00457B00, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/automap](../client/automap.md#reimplementation-notes) n5 |
+| Q659 | `.ma*` `list2` reload in `AUTOMAP_LoadLayerFile` is gated on `header[+0x0C] == act_misc_seed`, skipping stale per-game objects when a new session reuses `map_seed`. | [I] | fn:AUTOMAP_LoadLayerFile@0x00458750 | [client/automap](../client/automap.md#reimplementation-notes) n6 |
+| Q660 | `HudDrawStaminaBar` checks state flag `0x18` (`stambarblue`, `States` rows `136`/`180`) via `UNIT_HasStateFlag`, not state ID `24`; if `dispStam == 0` while blue, `denom = 0` yields `0` px RED. | [C] | fn:sub_004975B0_HudDrawStaminaBar@0x004975B0, fn:UNIT_HasStateFlag@0x0063A7B0, tbl:States.txt:stambarblue, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n3 |
+| Q661 | `KeymapLoadDefaultFile` requires v37 (`1 146` B) and rejects shipped MPQ `default.key` (v36, `1 126` B), so fresh characters always fall back to compiled-in `g_DefaultKeyBindings`. | [C] | fn:sub_0046AAE0_KeymapInit@0x0046AAE0, fn:sub_004698D0_KeymapLoadDefaultFile@0x004698D0, data:g_DefaultKeyBindings@0x00712220, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n6 |
+| Q662 | `SpeedBarCycleWheel` skips all slots with `isLeft != 0`, cycling right-hand skill hotkeys exclusively. | [I] | fn:sub_004AA740_SpeedBarCycleWheel@0x004AA740 | [client/ui](../client/ui.md#reimplementation-notes) n10 |
+| Q663 | The client never simulates stamina drain locally; `ClientCheckStaminaRun` downgrades Run (`3`) to Walk (`2`) only when server-synced `stat 10` arrives as `0`. | [I] | fn:sub_00463260_ClientCheckStaminaRun@0x00463260 | [client/prediction](../client/prediction.md#reimplementation-notes) n7 |
 
 ### 7. Timing and frame edges
 
@@ -612,6 +635,7 @@ flowchart LR
 | Q603 | `ClientMissileFlicker` modulates light radius only when `(frameFp & 0x300) = 0` (every 4th animation frame). | [C] | fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n8 |
 | Q620 | Animated lava (`DT1` bit 8, `0x0100`, `act4/lava/floor.dt1`) advances `curFrameFp` by `+0x50` mod `numFrames << 8` per client tick (`10` frames in `32` ticks) and bypasses the light grid for full-bright `0xFF`. | [I] | fn:sub_0066D3B0_AnimTileStepRoom@0x0066D3B0 | [client/renderer](../client/renderer.md#reimplementation-notes) n8 |
 | Q635 | `MusicTick` enforces an exact `75`-tick (`soundTick − enterTick > 74`) zone-switch hysteresis (bypassed only when muted or `g_CurrentSongId = 0`) and advances `g_MusicResumeOffsets` to the next `Block 1..3` sample frame every `125` ticks. | [C] | fn:sub_004DCAA0_MusicTick@0x004DCAA0, data:g_MusicResumeOffsets@0x007BC99C, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n11 |
+| Q664 | Local linear missiles execute two `PathStep` iterations on frame `1` (`age == 1`) in `CltMissDo01Linear` when `gameMode ∈ {0, 1, 6, 8}`. | [C] | fn:sub_004D30C0_CltMissDo01Linear@0x004D30C0, run:2026-12-20-client-ui-live | [client/prediction](../client/prediction.md#reimplementation-notes) n5 |
 
 ### 8. Multiplayer edges
 
@@ -643,6 +667,8 @@ flowchart LR
 | Q572 | Over TCP port `4000`, C2S traffic is never compressed or length-framed, and S2C `AF 01` is sent raw (`3,854` raw C2S bytes / `99` packets and `3` raw `AF 01` frames in `run:2026-12-20-lan-wire`). | [C] | fn:sub_0052B330_NetSendToClient@0x0052B330, 0x0052B39D, fn:sub_0052AE00_CltTcpSend@0x0052AE00, fn:sub_006C08A0_FogServerRecvFrame@0x006C08A0, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n3 |
 | Q573 | On IP-box OK, a LAN joiner opens an empty TCP reachability probe (`cid=2`) to port `4000`, receives raw `AF 01`, sends `0` C2S bytes, and disconnects (`Q0 0x70`) before character select opens the actual join connection. | [C] | fn:sub_0052B720_SrvOnClientConnect@0x0052B720, fn:sub_0052B750_SrvOnClientDisconnect@0x0052B750, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n4 |
 | Q574 | On `C2S 0x69` exit, `SrvLeaveGame69` sends `S2C 0xB3` and `S2C 0xB0` (`03 20 80`) directly before flushing buffered `S2C 0x05 0x06` (`03 61 08`), so `0xB3` and `0xB0` arrive on the wire ahead of `0x05 0x06`. | [C] | fn:sub_005303D0_SrvLeaveGame69@0x005303D0, 0x00530481, 0x005304A6, fn:sub_0053B220_SendGameEndB0@0x0053B220, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n7 |
+| Q665 | Local-player desync in `ClientPosReconcile` emits `C2S 0x5F` (`PlayerPosSync`) without teleporting locally, whereas remote players and monsters snap immediately. | [C] | fn:sub_004804E0_ClientPosReconcile@0x004804E0, fn:sub_004785D0_SendC2S5WW@0x004785D0, run:2026-12-20-ui-prediction-emu | [client/prediction](../client/prediction.md#reimplementation-notes) n2 |
+| Q666 | Single-player (`gameMode == 0`) directly mirrors in-process server `DynamicPath` every tick via `ClientMirrorServerUnit`, masking client prediction drift that only occurs in multiplayer. | [C] | fn:sub_00465070_ClientMirrorServerUnit@0x00465070, run:2026-12-20-client-ui-live | [client/prediction](../client/prediction.md#reimplementation-notes) n6 |
 
 ### 9. Deliberate oddities that look like bugs
 
@@ -758,6 +784,14 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q638 | All `864` `.tbl`-to-speech pairings live in static `g_SpeechTblPairs` and all `35` town NPCs map into static `29`-row `g_NpcSpeechTable` (`20`-retry repeat avoidance in `SoundVariantPick`). | [C] | fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650, fn:sub_004E0590_SoundVariantPick@0x004E0590, data:g_SpeechTblPairs@0x0072B0E0, data:g_NpcSpeechTable@0x0072AE28, run:2026-12-20-audio-emu, run:2026-12-20-audio-live | [client/audio](../client/audio.md#reimplementation-notes) n12 |
 | Q639 | Shipped `a1npc.txt`..`a5npc.txt` have `0` references in `Game.exe` (dead authoring artefacts superseded by `g_SpeechTblPairs`). | [I] | 0x0072B0E0 | [client/audio](../client/audio.md#reimplementation-notes) n12 |
 | Q640 | `SoundChannelStart` shifts `lastPlayed[0..1]` on the pre-pick leader row (`0x004E0213`), never on the picked variant row. | [I] | fn:sub_004E01B0_SoundChannelStart@0x004E01B0, 0x004E0213 | [client/audio](../client/audio.md#reimplementation-notes) n4 |
+| Q667 | Item and skill tooltip builders concatenate lines bottom-to-top to match `FONT_DrawText`'s upward newline advance. | [C] | fn:ITEMDESC_BuildHoverTooltip@0x0048DD90, fn:SKILLDESC_BuildTreeTooltip@0x004EEF00, fn:FONT_DrawText@0x00501A80, run:2026-12-20-client-ui-live | [client/tooltips](../client/tooltips.md#reimplementation-notes) n1 |
+| Q668 | `descfunc 15` passes an extra dummy `0` argument to `UNICODE_Sprintf` because `UNICODE_Sprintf` advances `va_list` even on literal `%%`. | [C] | 0x004E5318, fn:ITEMDESC_FormatStat@0x004E4D80, fn:UNICODE_Sprintf@0x005269D0, run:2026-12-20-tooltips-automap-emu, run:2026-12-20-client-ui-live | [client/tooltips](../client/tooltips.md#reimplementation-notes) n4 |
+| Q669 | `descfunc 12` omits the numeric value when `val == 1` while still emitting the `descval = 1/2` space separator. | [I] | 0x004E4F02, fn:ITEMDESC_FormatStat@0x004E4D80 | [client/tooltips](../client/tooltips.md#reimplementation-notes) n5 |
+| Q670 | Unused `descfunc 25` and `26` share `0x004E573B` (`neg edi` without re-formatting the value buffer), causing `+5` to render `"5"` and `-5` to render `"+-5"`. | [I] | 0x004E573B, 0x004E5753, fn:ITEMDESC_FormatStat@0x004E4D80 | [client/tooltips](../client/tooltips.md#reimplementation-notes) n6 |
+| Q671 | `UiOnPanelClose(0x21)` (`Help Screen`) closes `0x15` (`Mini-Panel`) during `UiCloseAll` even though `g_UiPanelCloseFlags[0x15] == 0`. | [C] | fn:sub_00456300_UiCloseAll@0x00456300, fn:sub_00455AE0_UiOnPanelClose@0x00455AE0, data:g_UiPanelCloseFlags@0x006D6378, run:2026-12-20-client-ui-live | [client/ui](../client/ui.md#reimplementation-notes) n1 |
+| Q672 | Skill Hotkey `9` (action `46`, slot `8`) works in Diablo II Classic because `0x00468B20` tests `slot > 8` before checking `ClientIsExpansion()`. | [I] | 0x00468B20, 0x00468D10, data:g_KeyActionTable@0x00712698 | [client/ui](../client/ui.md#reimplementation-notes) n7 |
+| Q673 | Dormant panel `0x1D` (`0` open callers) is classified left-side in `UiGetWorldViewRect` yet full-screen in `UiSetState`. | [C] | fn:sub_00454880_UiGetWorldViewRect@0x00454880, run:2026-12-20-ui-prediction-emu | [client/ui](../client/ui.md#reimplementation-notes) n8 |
+| Q674 | `Game.exe` has no smooth client position interpolation: `ClientPosReconcile` accepts or desyncs, and `S2C 0x15` always hard-teleports via `ClientUnitSetPos`. | [C] | fn:sub_004804E0_ClientPosReconcile@0x004804E0, fn:sub_0045D160_CltPkt15Reassign@0x0045D160, fn:sub_004654C0_ClientUnitSetPos@0x004654C0, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live | [client/prediction](../client/prediction.md#reimplementation-notes) n1 |
 
 ## Crash and hang paths
 
@@ -836,11 +870,15 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [anim/timing](../anim/timing.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [chain/README](../chain/README.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [client/audio](../client/audio.md#reimplementation-notes) | 12 | 12 | — | — | — | — | — |
+| [client/automap](../client/automap.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [client/compositing](../client/compositing.md#reimplementation-notes) | 10 | 10 | — | — | — | — | — |
 | [client/effects](../client/effects.md#reimplementation-notes) | 9 | 9 | — | — | — | — | — |
 | [client/fonts](../client/fonts.md#reimplementation-notes) | 14 | 14 | — | — | — | — | — |
 | [client/overlays](../client/overlays.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
+| [client/prediction](../client/prediction.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [client/renderer](../client/renderer.md#reimplementation-notes) | 11 | 11 | — | — | — | — | — |
+| [client/tooltips](../client/tooltips.md#reimplementation-notes) | 10 | 10 | — | — | — | — | — |
+| [client/ui](../client/ui.md#reimplementation-notes) | 10 | 10 | — | — | — | — | — |
 | [combat/damage](../combat/damage.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [combat/delivery](../combat/delivery.md#reimplementation-notes) | 15 | 15 | — | — | — | — | — |
 | [combat/README](../combat/README.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
@@ -897,7 +935,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 610 | 578 | — | — | — | — | — |
+| **Total** | 644 | 612 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states
