@@ -996,6 +996,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/s78p4 review | 0078 P4 | architect-review | 0 | 5 | 2 | — | accept (Tier A) | 0; compositing/overlays/effects + visuals.md + Q579..Q610, closed Plan 0078 |
 | 2026-12-20 | lane/r80p2c | 0080 P2c | reverser | 0 | 64 | 32 | — | — | — |
 | 2026-12-20 | lane/r80p2c audit | 0080 P2c | architect-review | 0 | 5 | 2 | — | accept (Tier A 1-in-5 audit) | 0; 320/320 emu, 23/23 controls, verified 0x469977/0x468B32/0x4804E0 in game.exe |
+| 2026-12-20 | lane/s79p4 | 0079 P4 | spec-writer | 0 | 32 | 14 | — | — | — |
+| 2026-12-20 | lane/s79p4 review | 0079 P4 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; client/renderer C 77/I 72/L 2, Q611..Q624, visuals.md extended, closed Plan 0079 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not

@@ -2,7 +2,7 @@
 
 > **Subsystem:** client/renderer
 > **Question:** How does the 1.14d client select a graphics backend (`-w` vs fullscreen), project world subtile / 16.16 fixed-point coordinates to screen pixels (orthographic and perspective) and invert screen picks, shift the viewport for resolutions and UI panels, shake the camera, cull rooms, step animated lava tiles, decode DT1 `flags16` (`animated = 4`), and sort all world draw passes and units?
-> **Date:** 2026-12-20   **Plan:** [0079](../../plans/0079-isometric-world-renderer-and-lighting.md) Phases 2 & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client harness verification)
+> **Date:** 2026-12-20   **Plan:** [0079](../../plans/done/0079-isometric-world-renderer-and-lighting.md) Phases 2 & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + live client harness verification)
 
 Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`), ADR-0015 p-code emulation (`run:2026-12-20-renderer-emu`, `tools/renderer_model.py`, `386/386` cases, `0` mismatches, `0` untraced reads/writes, `11/11` single-rule negative controls), and live single-player `-w` client gdb capture on slot 2 (`run:2026-12-20-renderer-live`, `7` sessions across `7` levels `[1, 35, 40, 103, 109, 111, 117]`, `12 051/12 051` checks, `0` mismatches, `0` logger errors, `13/13` live negative controls). Stops at the graphics driver vtable boundary per [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md). Recovered struct definitions live in `re/types/client_renderer.h`. Wall/roof fade, subtile lighting and weather live in [client/0008](0008-wall-fade-and-lighting.md).
 
