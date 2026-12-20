@@ -4,7 +4,7 @@ status: reviewed
 target: Diablo II LoD 1.14d, Game.exe sha256 631066c1649c4ea9…
 depends_on: [every reviewed spec listed under Coverage]
 consumed_by: [docs/wiki/quirks.md]
-tags: {C: 451, I: 136, L: 3}
+tags: {C: 467, I: 152, L: 3}
 updated: 2026-12-20
 ---
 
@@ -62,15 +62,15 @@ flowchart LR
 | Class | Entries | C | I |
 |---|---|---|---|
 | [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 31 | 22 | 9 |
-| [2. Rounding and float](#2-rounding-and-float) | 21 | 17 | 4 |
-| [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 | 7 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 87 | 66 | 21 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 | 20 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 138 | 118 | 20 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 | 8 |
+| [2. Rounding and float](#2-rounding-and-float) | 22 | 18 | 4 |
+| [3. Wrap and overflow](#3-wrap-and-overflow) | 12 | 5 | 7 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 96 | 70 | 26 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 147 | 126 | 21 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 145 | 121 | 24 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 32 | 23 | 9 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 26 | 20 | 6 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 92 | 55 | 37 |
-| **Total** | 578 | 446 | 132 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 99 | 57 | 42 |
+| **Total** | 610 | 462 | 148 |
 
 ### 1. Arithmetic width and sign
 
@@ -133,6 +133,7 @@ flowchart LR
 | Q41 | The missile step direction is a lookup in `g_PathDirTable`, not a trigonometric function. | [C] | data:g_PathDirTable@0x006EB7E0 | [skills/missiles](../skills/missiles.md#reimplementation-notes) n10 |
 | Q454 | A monster with few hit points has no regeneration: stat 74 is `((hp << 8) × r) >> 12`, so 0 while `hp × r < 16`. | [I] | 0x00573FF6, 0x00574058, tbl:MonStats.txt:DamageRegen | [monsters/stats § B](../monsters/stats.md#b-monstatsinit-in-order) |
 | Q478 | `calc1` of a healing or mana potion is a total, not a per-frame amount: it is scaled, maybe doubled and divided by `len`, and the division truncates, so a potion can deliver less than its total. | [C] | 0x005BE6D4, run:2026-11-03-use-emu | [items/use](../items/use.md#reimplementation-notes) n1 |
+| Q579 | `DirRemap` rounds to the nearest bin (`((facing + 32 ÷ D) × D ÷ 64) mod D`), not floor-truncates; omitting `+ 32 ÷ D` diverges on `160/448` valid pairs (`130/1 200` live calls). | [C] | fn:sub_00600E20_DirRemap@0x00600E20, data:g_DirRemapTable@0x006E55A0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n2 |
 
 ### 3. Wrap and overflow
 
@@ -148,6 +149,8 @@ flowchart LR
 | Q49 | A gold add over a cap writes 0, not the cap; callers clip first, so only paths that skip the clip (the PvP death write) differ. | [I] | fn:sub_0053FF00_UnitAddGoldStat@0x0053FF00 | [items/economy](../items/economy.md#reimplementation-notes) n8 |
 | Q50 | Hang and crash path: a progressive ring's step count is used untested; 0 never ends, a negative count reads below the direction tables until the index wraps. | [I] | 0x005D4657, 0x005D467D, 0x005D4D77, 0x005D4DAA | [combat/delivery](../combat/delivery.md#reimplementation-notes) n11; [skills/catalogue](../skills/catalogue.md#reimplementation-notes) n8 |
 | Q446 | The party share's wraps: `d²` is 32-bit, compared unsigned, so a wrapped value inside the bound passes; the total's product is i32, so past its wrap the total may go negative. | [C] | 0x0057E654, 0x0057E65A, 0x0057E739, 0x0057E74B, run:2026-11-03-party-emu | [player/party](../player/party.md#reimplementation-notes) n6; [player/creation § J](../player/creation.md#j-other-level-and-experience-changes) |
+| Q580 | `ITEMGFX_PackShiftCode` wraps transform type `8` (`8 << 5 = 0x100`) mod 256 to `code >> 5 = 0`, which `ITEMGFX_ShiftMapFromCode` decodes back to slot `8` (`invgreybrown`); types `3` (`gold`) and `4` (`brown`) always return `NULL`. | [C] | fn:ITEMGFX_GetShiftMap@0x00600C20, fn:ITEMGFX_PackShiftCode@0x0062A250, fn:ITEMGFX_ShiftMapFromCode@0x005038D0, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n7 |
+| Q581 | `ClientUnitCreateLocal` increments `g_ClientLocalUnitIdSeq` with 32-bit wrap (`0xFFFFFFFF → 0`) and sets flags `0x600000`; `ClientUnitHashInsert` and `CltMissileHit` partition client-local vs server units on `flags (+0xC4)` bit 21 (`0x200000`). | [C] | fn:sub_00466730_ClientUnitCreateLocal@0x00466730, fn:sub_00463A50_ClientUnitHashInsert@0x00463A50, fn:sub_004D2D70_CltMissileHit@0x004D2D70, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n1 |
 
 ### 4. Bounds, comparisons and table edges
 
@@ -240,6 +243,15 @@ flowchart LR
 | Q561 | `TEXTBOX_TruncateToWidth` and `FONT_TruncateWithEllipsis` measure with `FONT_GetRawWidthN` (no `ÿc` stripping) and stop at the first prefix `>= maxWidth` (not `>`), so an exact-width string is truncated. | [C] | fn:TEXTBOX_TruncateToWidth@0x004FBEE0, fn:FONT_TruncateWithEllipsis@0x00503EC0, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n11 |
 | Q570 | S2C TCP outer length header switches from 1 byte to 2 bytes at `0xF0` (`240`), not `0x80` (`128`), and wire total `240` is never emitted (`comp_len <= 238` emits `2..239`; `comp_len >= 239` emits 2-byte big-endian `0xF0 + (total >> 8), total & 0xFF` for `total = comp_len + 2` in `241..1034`). | [C] | fn:sub_0052B330_NetSendToClient@0x0052B330, 0x0052B3EA, fn:sub_0052AB00_CltRecvThread@0x0052AB00, 0x0052AC56, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n1 |
 | Q571 | `CltSendSaveUpload6C` unconditionally sends a trailing `C2S 0x6C` remainder packet after the `total_size ÷ 255` full chunks, emitting a 7-byte packet with `chunk_len == 0` plus 1 pad byte whenever `total_size mod 255 == 0`. | [I] | fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0 | [net/framing](../net/framing.md#reimplementation-notes) n6 |
+| Q582 | `draw_mode = 8` (`Overlay[157]`) falls through to opaque (`blend_table = NULL`) and reads past the 8-entry `g_DdDrawModeKinds` table (`0x00FFFFFF`, overwritten before blit). | [I] | fn:sub_00511D70_DdDrawModeTable@0x00511D70, fn:sub_00511FB0_DdDrawCel@0x00511FB0, data:g_DdDrawModeKinds@0x0072F7D0 | [client/compositing](../client/compositing.md#reimplementation-notes) n5 |
+| Q583 | `ClientMonCreate` clamps monster `palshift` indices `>= 30` (`0x1E`) to `2` (`palshift.dat` slot `2`) instead of `38`, discarding `randtransforms.dat` slots `22..29` on `9/30` of boss rolls (`3` live bosses `33, 36, 38 → 2`), and runs random tints only on `boss` (`flags & 0x08`), not plain `champion` (`0x04`). | [C] | fn:sub_00466360_ClientMonCreate@0x00466360, 0x004666A3, fn:sub_00477620_MonRandTransformPick@0x00477620, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n9 |
+| Q584 | `ClientMonCreate`'s `idx >= 30 → 2` clamp also intercepts all `12/66` stock SuperUniques with `SuperUniques.Utrans >= 30` (including `Wyand Voidfinger`'s `38`, keeping it from hitting `MonPalShiftGet`'s `idx − 8 <= 29` fatal assert). | [I] | 0x00466665, 0x004666A3, tbl:SuperUniques.txt:Utrans | [client/compositing](../client/compositing.md#reimplementation-notes) n9 |
+| Q585 | `MonPalShiftGet` restricts `palshift.dat` slots `0` and `1` to `necroskeleton` (`363`) and `necromage` (`364`), returning `NULL` for all other classes, and hits fatal assert `0x00408090` line `0x160` if `idx ∉ 0..7` lies outside `8..37` when `g_HasRandTransforms ≠ 0`. | [C] | fn:sub_00477530_MonPalShiftGet@0x00477530, run:2026-12-20-cof-palette-emu | [client/compositing](../client/compositing.md#reimplementation-notes) n10 |
+| Q586 | `MonStats2.OverlayHeight = 0` maps via `OverlayHeight − 1 = −1` to a hardcoded `+75` px (`+0x4B`) Y-offset rather than `Height1`; `1..4` index `Height1..4`, players always use `Height2`, and items/others use `Height1`. | [I] | 0x004704ED, fn:sub_006223A0_UnitOverlayHeight@0x006223A0, tbl:MonStats2.txt:OverlayHeight | [client/overlays](../client/overlays.md#reimplementation-notes) n4 |
+| Q587 | `Baal Corpse Explode` (`id = 285`) sets `cltstfunc = 82 >= 70` (OOB, skipped at `0x004C6450`), leaving `g_CltSkillDoFuncs[82]` (`0x004F1430`, which hardcodes skill `285`'s record offset) unreachable. | [I] | 0x004C6450, fn:sub_004F1430_CltSkillDo82BaalCorpseUnused@0x004F1430 | [client/effects](../client/effects.md#reimplementation-notes) n2 |
+| Q588 | `CltSkillDo` overrides `cltdofunc` with `ItemCltEffect` strictly when `isItemCast ≠ 0` and `ItemCltEffect > 1` (not `>= 1`). | [C] | fn:sub_004C6680_CltSkillDo@0x004C6680, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n3 |
+| Q589 | `CltSkillPrgFinisher` omits the `< 130` bounds check on `g_CltSkillDoFuncs[idx]` inside its `prgstack` loop (`0x004C6C1B`). | [I] | fn:sub_004C6AC0_CltSkillPrgFinisher@0x004C6AC0, 0x004C6C1B | [client/effects](../client/effects.md#reimplementation-notes) n3 |
+| Q590 | `CltMissileDo` dispatches via `jmp eax` with no `NULL` check (`slots 69..90` are `NULL`), whereas `CltMissileHit` checks `≠ NULL` and safely skips `desertfireball` (`pCltHitFunc = 11`) and row `568` (`*16` = `-584`). | [C] | fn:sub_004D2C70_CltMissileDo@0x004D2C70, 0x004D2D5D, fn:sub_004D2D70_CltMissileHit@0x004D2D70, 0x004D2F22, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n4 |
 
 ### 5. Draw order and dead draws
 
@@ -389,6 +401,9 @@ flowchart LR
 | Q486 | `chance(K)` short-circuits as written: row 13's second `chance(1)` is drawn only with a corpse, row 22's `aip3` only with `Skill2 ≥ 0` and a wounded unit. Keep the order of the tests. | [I] | fn:sub_005F1440_AiFallenShaman@0x005F1440, fn:sub_005F2B10_AiGreaterMummy@0x005F2B10 | [monsters/ai/machinery](../monsters/ai/machinery.md#reimplementation-notes) n1 |
 | Q487 | The wanderer tick runs on every room of a walked act, not only on new ones: a frame that creates one room steps every room seed of its act once. | [C] | 0x0052D1C4, run:2026-11-04-frame2, run:2026-11-04-frame3 | [sim/frame](../sim/frame.md#reimplementation-notes) n7 |
 | Q529 | Act I's `OneOrTwo` makes its second draw on the else branch only: the `(r & 3) = 0` branch places twice and returns, so a call with `s` = 1 makes one `Step` there and two on the other branch. | [C] | fn:sub_006804E0_A1PlaceOneOrTwo@0x006804E0, run:2026-10-15-drlg-outdoor | [drlg/outdoor](../drlg/outdoor.md#reimplementation-notes) n14 |
+| Q591 | Mode-6 `OverlayCreate` with `startJitter ≠ 0` (e.g., ground `itemgleam` with `startJitter = 8`) draws an initial `frameFp` from `localPlr+0x20` and then overwrites it with a second `localPlr+0x20` draw. | [C] | fn:sub_00470390_OverlayCreate@0x00470390, run:2026-12-20-client-visuals | [client/overlays](../client/overlays.md#reimplementation-notes) n3 |
+| Q592 | `ClientMissilePierceInit` predicts pierce count `0..4` on an ephemeral stack seed initialized from caster base stat `328` (forced `0` for remote players), stepping zero unit or game seeds. | [I] | fn:sub_004CD420_ClientMissilePierceInit@0x004CD420, 0x004CD4B1 | [client/effects](../client/effects.md#reimplementation-notes) n8 |
+| Q593 | `CltMissHit19Blizzard` draws an inclusive sub-missile range (`CltHitSubMissile2 − CltHitSubMissile1 + 1`) on `missile+0x20`, and `CltMissHit14FreezingArrow` advances `missile+0x20` by two inline LCG steps (`seed1 mod 3`, `seed2 & 7`). | [C] | fn:sub_004CFC80_CltMissHit19Blizzard@0x004CFC80, fn:sub_004CF640_CltMissHit14FreezingArrow@0x004CF640, run:2026-12-20-clt-effects-emu, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n9 |
 
 ### 6. Data-dependent branches
 
@@ -532,6 +547,13 @@ flowchart LR
 | Q544 | `C2S 0x4C` (`TransmogrifyItem`) targets a type-`4` item (`UNIT_ITEM` or `0xFFFFFFFF` cancel) for dormant `Misc.txt:Transmogrify`, not an object or quest reward (Charsi, Larzuk, and Anya run through `C2S 0x38` action `0`). | [I] | fn:sub_0054C760_Pkt4CTransmogrifyItem@0x0054C760, 0x0054C782, 0x00563FE0, tbl:Misc.txt:Transmogrify, fn:NPC_MenuAction@0x00579D60 | [net/messages](../net/messages.md#reimplementation-notes) n9 |
 | Q562 | Horizontal advance always uses `Woo!` glyph `+0x03` (`tbl.width`), never the paired `.dc6` frame width — including six shipped Latin glyphs where `tbl.width > dc6.width` and five zero-width glyphs in `fontexocet8`. | [C] | fmt:font-tbl, fn:FONT_GetTextWidthN@0x00501730, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n3 |
 | Q563 | `FONT_IsValidChar` explicitly rejects `0xFF` before checking `g_FontValidCharBitmap`, accepting 192 byte values (`0x20..0x7E`, `0x91..0x92`, `0xA0..0xFE`) and rejecting 64. | [C] | fn:FONT_IsValidChar@0x00502550, data:g_FontValidCharBitmap@0x006DC9B8, run:2026-12-20-fonts-emu | [client/fonts](../client/fonts.md#reimplementation-notes) n12 |
+| Q594 | Act V loads `cmncof_a6.d2` (not `cmncof_a5.d2`), players never use `chars_cof.d2` (`g_CharCofCache.loaded = 0`), and unbundled Act V and player COFs fall back to loose `.cof` files. | [C] | fn:sub_0046F310_CofBundleLoadAct@0x0046F310, fn:sub_0046E740_UnitCofLoad@0x0046E740, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n1 |
+| Q595 | COF layer order is direction-major (`0x1C + 9·L + F + (dir·F + frame)·L`), not frame-major. | [C] | fn:sub_004DB110_CofOrderPtr@0x004DB110, run:2026-12-20-cof-palette-emu, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n3 |
+| Q596 | Blank unique/set colour columns do not fall back to affix colours, and frozen players (`colorshift = 0x6C`) suppress worn-item colour shifts. | [I] | fn:ITEMGFX_GetItemShift@0x0062C100, fn:sub_004DB570_WornLayerShift@0x004DB570, 0x00471250 | [client/compositing](../client/compositing.md#reimplementation-notes) n8 |
+| Q597 | `OverlayCelFrames` always takes the frame count from the loaded cel header (`celFrames << 8`), never `Overlay.Frames` (`21/108` live separating calls across `7` stock rows). | [C] | fn:sub_004DBE20_OverlayCelFrames@0x004DBE20, run:2026-12-20-client-visuals | [client/overlays](../client/overlays.md#reimplementation-notes) n1 |
+| Q598 | `Overlay.Frames` (`+0x44`, dead getter `0x00664560`), `Dir`, `Open`, and `Beta` have no runtime reader in overlay lifecycle or draw code. | [I] | 0x00664560, tbl:Overlay.txt:Frames | [client/overlays](../client/overlays.md#reimplementation-notes) n1 |
+| Q599 | `OverlayCreate` replaces any existing node with the same `overlayId` except Bone Armor (`0x8C..0x8E`) and Hand of God (`0x9E`), which may stack. | [I] | 0x00470415 | [client/overlays](../client/overlays.md#reimplementation-notes) n3 |
+| Q600 | `Missiles.CHitCalc1` (`+0x8C`) has zero client readers; `CltMissHit12Immolation` (`immolationarrow`) instead evaluates `SHitCalc1` (`+0x88`). | [I] | fn:sub_004CF500_CltMissHit12Immolation@0x004CF500, 0x004CF5A0, tbl:Missiles.txt:SHitCalc1 | [client/effects](../client/effects.md#reimplementation-notes) n5 |
 
 ### 7. Timing and frame edges
 
@@ -566,6 +588,9 @@ flowchart LR
 | Q505 | So a record due at `F`, queued in frame `q`, is passed over `(F − q − 1) ÷ 64` times in the frames after `q`, and once more in frame `q` itself when `F ≡ q (mod 64)` and that frame's walk reaches it. | [I] | fn:sub_005416B0_EventQueueAt@0x005416B0, 0x005414EC, 0x00541589 | [sim/frame](../sim/frame.md#reimplementation-notes) n5 |
 | Q506 | The new-rooms flag is cleared after the walk, so a room created during its own act's walk waits; do not re-walk. | [C] | 0x0052D21D | [sim/frame](../sim/frame.md#reimplementation-notes) n6 |
 | Q545 | On client exit, `SrvLeaveGame` flushes `0x05` and `0x06` via `ClientFlushPackets` before mercenary cleanup queues `S2C 0x7A` (`SendSummonChange7A`), leaving `13` unflushed bytes in `client`'s batch buffer when `client` is freed (`1` unflushed `0x7A` packet in `run:2026-12-20-netmsg`). | [C] | fn:sub_0052E320_ClientFlushPackets@0x0052E320, 0x005304A6, 0x0057443D, fn:sub_0053CB30_SendSummonChange7A@0x0053CB30, run:2026-12-20-netmsg | [net/messages](../net/messages.md#reimplementation-notes) n15 |
+| Q601 | Mode-8 state overlays rotate strictly in ascending `stateId` order every `50` ticks (wrapping to the lowest), and when a mode-6 wait expires and wraps on the same tick, `param1` resets to `0` and `waitStartMs ← tickMs` immediately. | [C] | fn:sub_00470C30_OverlayTick@0x00470C30, fn:sub_0046DF40_OverlayRotateState@0x0046DF40, run:2026-12-20-client-visuals | [client/overlays](../client/overlays.md#reimplementation-notes) n5 |
+| Q602 | `OverlayTick` skips any node whose `lastTickMs == GetTickCount()` (same-millisecond double-tick guard). | [I] | 0x00470C95 | [client/overlays](../client/overlays.md#reimplementation-notes) n5 |
+| Q603 | `ClientMissileFlicker` modulates light radius only when `(frameFp & 0x300) = 0` (every 4th animation frame). | [C] | fn:sub_004CD1C0_ClientMissileFlicker@0x004CD1C0, run:2026-12-20-clt-effects-emu | [client/effects](../client/effects.md#reimplementation-notes) n8 |
 
 ### 8. Multiplayer edges
 
@@ -696,6 +721,13 @@ These are faithful 1.14d behaviour that reads as a mistake, or that contradicts 
 | Q576 | `C2S 0x6C` (`SaveUploadChunk`) appends 1 uninitialized stack pad byte (`pkt[1] + 7` instead of `pkt[1] + 6`; live `0xBA`/`0x67`) and is transmitted immediately after `0x67`/`0x68` before `S2C 0x02`. | [C] | fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0, fn:sub_0052BC20_SrvPacketGetSize@0x0052BC20, 0x0052BD10, fn:sub_00538CE0_ClientAppendSaveChunk@0x00538CE0, run:2026-12-20-lan-wire | [net/framing](../net/framing.md#reimplementation-notes) n5 |
 | Q577 | In `CltStreamFrame`, the dead `S2C 0xAF 0x81` custom-table branch unpacks 128 nibble bytes from `pkt + 1` instead of `pkt + 2`, consuming the `0x81` flag byte itself and dropping byte `129`. | [I] | fn:sub_0052A8D0_CltStreamFrame@0x0052A8D0, 0x0052A991, 0x0052A9A5 | [net/framing](../net/framing.md#reimplementation-notes) n8 |
 | Q578 | Pre-game/system opcodes `C2S 0x6A`, `0x6E`, `0x6F` and `S2C 0xB1`, `0xB2` are unused in 1.14d, and `S2C 0xB4` reason `0x16` (`22`) is unmapped in jump table `0x0045C7E8`, falling through to default error `0x09`. | [I] | fn:sub_00478010_CltSendGameListQuery6A@0x00478010, fn:sub_00530270_SrvHandleDrop6E@0x00530270, fn:sub_0053B1B0_SendJoinInfoB2@0x0053B1B0, fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0, 0x0045C7E8 | [net/framing](../net/framing.md#reimplementation-notes) n9 |
+| Q604 | `PALETTE_LoadAct` overwrites every 4th byte of `base_palette` in RAM with Win32 `PALETTEENTRY.peFlags = 0x05` (`PC_RESERVED` and `PC_NOCOLLAPSE`), even though on-disk `pal.pl2` bytes are `0x00`. | [C] | fn:PALETTE_LoadAct@0x004FB1E0, 0x004FB350, run:2026-12-20-client-visuals | [client/compositing](../client/compositing.md#reimplementation-notes) n4 |
+| Q605 | `RleBlit` has no literal-`0` transparency guard (remapping any literal `0` byte), applies `shift` before `light` when opaque (`light[shift[px]]`), and silently drops `shift` whenever both `light` and `blend` are non-null (`blend[dst × 256 + light[px]]`). | [I] | fn:sub_00608540_RleBlit@0x00608540, 0x00608762, 0x00608795 | [client/compositing](../client/compositing.md#reimplementation-notes) n6 |
+| Q606 | `Overlay.LocalBlood = 1` never applies `greenblood.dat`: `UnitOverlayDraw` calls `GetGreenBloodMap` into `EAX`, immediately overwrites `EAX` with `node`, and pushes literal `0` (`NULL`) to `DrvDrawCel`. | [I] | fn:sub_0046E300_UnitOverlayDraw@0x0046E300, 0x0046E514, fn:sub_00477680_GetGreenBloodMap@0x00477680, tbl:Overlay.txt:LocalBlood | [client/overlays](../client/overlays.md#reimplementation-notes) n2 |
+| Q607 | Overlay lifecycle mode `7` hardcodes Bone Armor overlay IDs `0x8D` and `0x8E` on wrap, ignoring `param1`/`param2`. | [I] | fn:sub_00470C30_OverlayTick@0x00470C30, 0x00470DF7 | [client/overlays](../client/overlays.md#reimplementation-notes) n6 |
+| Q608 | `CltMissHit01Explode` checks `CltHitSubMissile1 ≥ 0` only as a boolean gate and pushes hardcoded missile ID `0x109` (`265` `fireexplosion2`). | [C] | fn:sub_004CF250_CltMissHit01Explode@0x004CF250, run:2026-12-20-client-visuals | [client/effects](../client/effects.md#reimplementation-notes) n6 |
+| Q609 | `CltMissHit26FistHeavens` gates on server column `HitSubMissile1 (+0x24) ≥ 0` before spawning `CltHitSubMissile1`, and `CltMissHit46CatapultCharged` spawns server `HitSubMissile1` directly. | [I] | fn:sub_004D0060_CltMissHit26FistHeavens@0x004D0060, fn:sub_004CCD20_CltMissHit46CatapultCharged@0x004CCD20 | [client/effects](../client/effects.md#reimplementation-notes) n6 |
+| Q610 | 64-spoke nova helper `0x004C70D0` XORs creation flag `0x4000` (suppress dynamic light) on every alternate spoke of `0xB0` (`diabfire`), and `0x004C7000` steps an inline LCG (`mod 6 = 0`) on `caster+0x20` when `cltmissileb ≠ −1`. | [I] | 0x004C70D0, 0x004C7000, fn:sub_004E34E0_CltSkillDo25SelfNova@0x004E34E0 | [client/effects](../client/effects.md#reimplementation-notes) n7 |
 
 ## Crash and hang paths
 
@@ -773,7 +805,10 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [anim/README](../anim/README.md#reimplementation-notes) | 2 | 2 | — | — | — | — | — |
 | [anim/timing](../anim/timing.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
 | [chain/README](../chain/README.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
+| [client/compositing](../client/compositing.md#reimplementation-notes) | 10 | 10 | — | — | — | — | — |
+| [client/effects](../client/effects.md#reimplementation-notes) | 9 | 9 | — | — | — | — | — |
 | [client/fonts](../client/fonts.md#reimplementation-notes) | 14 | 14 | — | — | — | — | — |
+| [client/overlays](../client/overlays.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [combat/damage](../combat/damage.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [combat/delivery](../combat/delivery.md#reimplementation-notes) | 15 | 15 | — | — | — | — | — |
 | [combat/README](../combat/README.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
@@ -830,7 +865,7 @@ now state the raised clause). Skipped: 32 notes, presentation 5, table rule 12, 
 | [skills/README](../skills/README.md#reimplementation-notes) | 3 | 3 | — | — | — | — | — |
 | [stats/aggregate](../stats/aggregate.md#reimplementation-notes) | 6 | 6 | — | — | — | — | — |
 | [stats/states](../stats/states.md#reimplementation-notes) | 7 | 7 | — | — | — | — | — |
-| **Total** | 562 | 530 | — | — | — | — | — |
+| **Total** | 587 | 555 | — | — | — | — | — |
 
 Step notes taken beyond the *Reimplementation notes*: player/creation § G (the /256 factors, the `0x7FFFFF` clamp,
 the ratio shift's overflow branch) and § J (the party share's f32 quotient, its wraps, edge and cap, the distance's origin and the n = 1 credit), monsters/stats § A (`MulDiv`), stats/states
