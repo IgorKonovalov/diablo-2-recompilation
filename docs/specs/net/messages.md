@@ -908,7 +908,7 @@ mode-exempt `Pkt15ChatMessage` ignored `pkt[1] = 0x01`, read `style = 0`, broadc
 ## Open questions
 
 - [L] **Two-client TCP/IP runtime wire capture (`CltStreamFrame` and multiplayer-only opcodes).** Under the 2026-12-19
-  owner scope ruling ([plan 0061](../../plans/0061-message-catalogue.md)), Phase 2 captured single-client Slot 1 play
+  owner scope ruling ([plan 0061](../../plans/done/0061-message-catalogue.md)), Phase 2 captured single-client Slot 1 play
   only, leaving network stream framing (`CltStreamFrame` `0x0052A8D0`), `ClientFlushPackets`'s `3`-batch cap and
   `5000` ms `0x02` keepalive, `C2S 0x4F` non-zero `param` word-swap order on the wire, and multiplayer-only party,
   trade, hostility, corpse, and peer-motion opcodes (`C2S 0x41`, `0x5D`, `0x5E`; `S2C 0x0F`, `0x10`, `0x20`, `0x5C`,

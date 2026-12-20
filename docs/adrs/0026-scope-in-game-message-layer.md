@@ -3,7 +3,7 @@
 > **Status:** accepted (owner, 2026-10-30, with the approval of plan 0061 "as recommended")
 > **Date:** 2026-10-30
 > **Amends:** [ADR-0002](0002-scope-creation-paths-and-enablers.md) and [ADR-0014](0014-scope-game-simulation.md) (both list "the network protocol" as out of scope); consistent with [ADR-0022](0022-scope-server-frame.md) (message arrival stays out)
-> **Related plan(s):** [0061-message-catalogue](../plans/0061-message-catalogue.md)
+> **Related plan(s):** [0061-message-catalogue](../plans/done/0061-message-catalogue.md)
 
 ## Context
 

@@ -6,7 +6,7 @@ status: done
 context:
   - ../../findings/net/0003-community-cross-check.md
   - ../../findings/net/0002-server-messages.md
-  - ../../plans/0061-message-catalogue.md
+  - ../../plans/done/0061-message-catalogue.md
 resolution: "Folded the 4 S2C field-label refinements (0x0C, 0x5B, 0x62, 0xA6) into docs/findings/net/0002-server-messages.md and tools/netmsg.py in Phase 2 audit, and incorporated all 46 verified 1.14d divergences and high-trap notes into docs/specs/net/messages.md (tables, codecs, and Reimplementation notes n1-n17) and docs/specs/quirks/README.md (Q539-Q555) in Plan 0061 Phase 3."
 ---
 
