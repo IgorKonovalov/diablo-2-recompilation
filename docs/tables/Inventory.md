@@ -67,10 +67,14 @@ table at `0x00744544` ([items/0013 § Answer](../findings/items/0013-grids-belts
 
 ## Columns
 
-`python3 -I tools/excel_bin.py diff workspace/merged/data/global/excel inventory` (layout `LAYOUTS["inventory"]`)
-decodes all 32 records; the 72 mapped fields compare equal to the `.txt` in every cell. The two pad bytes after each slot's
-width and height (`+0x03A`, `+0x04E`, … `+0x0EE`) are 0 in all 32 records (`excel_bin.py unknown`). Rectangle widths are
-u32 (the stride from the probe, `[I]`), the counts and sizes are bytes.
+`[C]` `python3 -I tools/excel_bin.py diff workspace/merged/data/global/excel inventory` (layout `LAYOUTS["inventory"]`, gate
+survey `excel_layout`) decodes all 32 records; the 72 mapped fields (48 `u32` = 192 B and 24 `u8` = 24 B, 216 B total)
+compare equal to the `.txt` in every cell (2 304 cells, 0 mismatches). The 12 two-byte alignment gaps (`+0x012..+0x013`
+after `gridX`/`gridY`, `+0x026..+0x027` after `gridBoxWidth`/`gridBoxHeight`, and the ten slot tails `+0x03A..+0x03B`,
+`+0x04E..+0x04F`, `+0x062..+0x063`, `+0x076..+0x077`, `+0x08A..+0x08B`, `+0x09E..+0x09F`, `+0x0B2..+0x0B3`,
+`+0x0C6..+0x0C7`, `+0x0DA..+0x0DB`, `+0x0EE..+0x0EF`; 24 B total) are `0x00` in all 32 records (`excel_bin.py unknown`),
+accounting for all 240 B × 32 records + 4 B count = 7 684 B. Rectangle widths are u32 (the stride from the probe, `[I]`),
+the counts and sizes are bytes.
 
 | Column | Observed type / range | `.bin` field | Meaning | Tag |
 |---|---|---|---|---|
@@ -85,6 +89,30 @@ Body slots (`[C]` data): the 14 class rows (0..4, 14, 15, 16..20, 30, 31) have a
 have `rArm`, `torso`, `lArm` and `head` only (the other six are −1); the other 16 rows have none. Slot sizes in
 pixels are the same in every row that has them (`rArm`, `lArm` 55 × 112; `torso` 56 × 82; `head` 54 × 51;
 `neck`, `rHand`, `lHand` 23 × 24; `belt` 52 × 25; `feet` 54 × 52; `gloves` 54 × 53).
+
+### Mixed-archive diff (d2exp .bin vs patch_d2 .txt)
+
+- `[C]` **What `patch_d2` changed in `inventory.txt`.** Comparing `d2exp`'s `inventory.txt` (8 849 B, sha256
+  `47fea576b0e38694e2ae4f47bcb954ca4ac9f42d5171c0ac683d66f1720bfe67`) against `patch_d2`'s `inventory.txt` (8 843 B,
+  sha256 `45e9e49143b9f9c4fa5c8b4eef44b7113a2cd87ddd73a02b47a9503a1ca5524c`) shows exactly one differing line: the
+  header row renames column 5 `gridRows` → `gridX` and column 6 `gridCols` → `gridY` (−6 B). Every one of the 33 data
+  rows (32 records + 1 `Expansion` marker row, all 73 columns) is byte-identical between `d2exp` and `patch_d2`.
+  `patch_d2` ships no `inventory.bin`, leaving `d2exp`'s `inventory.bin` (7 684 B = 4 B count + 32 × 240 B) in the
+  merged tree. (tbl:inventory.txt:gridX, tbl:inventory.txt:gridY)
+- `[C]` **Cell-by-cell diff against `d2exp` `inventory.bin`.** `python3 -I tools/excel_bin.py diff
+  workspace/merged/data/global/excel inventory` (gate survey `excel_layout`) compares all **32 records × 72 compiled
+  columns = 2 304 cells** against `patch_d2`'s `inventory.txt` (and, because the data rows are byte-identical, equally
+  against `d2exp`'s `inventory.txt`) with **0 unexplained mismatches and 0 explained mismatches**; `class` is the sole
+  uncompiled `.txt` column. All 240 bytes per record are accounted for: 216 B across the 72 mapped fields plus 24 B
+  across the 12 two-byte alignment gaps (`+0x012`, `+0x026`, `+0x03A`, `+0x04E`, `+0x062`, `+0x076`, `+0x08A`,
+  `+0x09E`, `+0x0B2`, `+0x0C6`, `+0x0DA`, `+0x0EE`), every one `0x00` in all 32 records (`excel_bin.py unknown`).
+- `[I]` **Stock `.bin` vs `-direct -txt`.** A stock run loads `d2exp`'s `inventory.bin`, whereas `-direct -txt`
+  compiles `patch_d2`'s `inventory.txt` ([data/0001](../findings/data/0001-excel-loader.md#answer-summary),
+  [data/0002](../findings/data/0002-mpq-precedence.md)). `[C]` Because no compiled cell differs between the two (and
+  in the pinned game's `-direct -txt` compile, `run:2026-10-15-cube-saves`,
+  [experiments.md § Addendum 2026-10-16](../formats/experiments.md#addendum-2026-10-16-the-whole-bin-set-the-compile-wrote-plan-0039-a3),
+  the compiled `inventory.bin` is byte-identical to `d2exp`'s shipped file), both paths load identical records and
+  either side may be cited for table content.
 
 ### Grid sizes (data)
 
