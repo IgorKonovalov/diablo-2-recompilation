@@ -955,6 +955,10 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/a78p1` review | 0078 P1 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; archivist reader lane per ADR-0027, outside Tier B audit count |
 | 2026-12-20 | `lane/r76p2` | 0076 P2 | reverser-static | 0 | 38 | 24 | — | — | — |
 | 2026-12-20 | `lane/r76p2` audit | 0076 P2 | architect-review | 0 | 4 | 2 | — | accept (Tier A audit, single pass covering the Tier B list) | audit of lane/r76p2: 0; no reject-grade miss (5th Tier B after r61p2 audit; count restarts) |
+| 2026-12-20 | `lane/s74p3` | 0074 P3 | spec-writer | 0 | 35 | 9 | — | — | — |
+| 2026-12-20 | `lane/s74p3` review | 0074 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier A) | 0; SPEC_W1=0, closed 0074 |
+| 2026-12-20 | `lane/a76p1` | 0076 P1 | archivist | 0 | 30 | 10 | — | — | — |
+| 2026-12-20 | `lane/a76p1` review | 0076 P1 | architect-review | 0 | 4 | 2 | — | accept (Tier A) | 0; archivist reader lane per ADR-0027/0031 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not

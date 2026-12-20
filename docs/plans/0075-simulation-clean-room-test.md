@@ -12,7 +12,7 @@
 ## Context
 
 - **Why now.** Every Simulation research-map row is `reviewed`, Set v2 (`workspace/golden-v2-full.jsonl`, `77 226` observed cases covering all `47` v2 field patterns of [`conformance`](../specs/conformance/README.md)) passes `golden.py check --model` with `0` differences, and [plan 0073](done/0073-cleanroom-and-static-sweep.md) Phase 1 hardened `tools/cleanroom.py` sandbox isolation and `tool_calls` transcript auditing.
-- **Recommended dependency:** run after [plan 0074](0074-static-gaps-and-ai-instruction-audit.md) Phase 3 so `monsters/ai/catalogue.md` already carries any 29-block instruction-audit fix before slice `S6` runs.
+- **Recommended dependency:** run after [plan 0074](done/0074-static-gaps-and-ai-instruction-audit.md) Phase 3 so `monsters/ai/catalogue.md` already carries any 29-block instruction-audit fix before slice `S6` runs.
 - **The three Set v2 slices:**
 
   | Slice | Case type | Fields (`--fields`) | Primary specs the implementer needs |

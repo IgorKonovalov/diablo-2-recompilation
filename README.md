@@ -157,7 +157,7 @@ each row.
 
 ### Plans
 
-All 49 rows in the tables above are `reviewed`; 8 open plans (`0074`–`0081`) for static polish, Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 49 rows in the tables above are `reviewed`; 7 open plans (`0075`–`0081`) for Set v2 Simulation clean-room tests, LAN wire framing, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

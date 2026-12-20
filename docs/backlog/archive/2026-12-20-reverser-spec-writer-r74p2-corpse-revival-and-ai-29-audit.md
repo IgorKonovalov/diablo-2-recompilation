@@ -10,7 +10,7 @@ context:
   - ../../findings/ai/0011-batch10.md
   - ../../findings/ai/0012-batch11.md
   - ../../findings/ai/0013-batch12.md
-  - ../../plans/0074-static-gaps-and-ai-instruction-audit.md
+  - ../../plans/done/0074-static-gaps-and-ai-instruction-audit.md
 resolution: "Folded into [drlg/collision § F5](../../specs/drlg/collision.md#f5-corpse-marks-by-copy-of-the-grid), [monsters/ai/catalogue](../../specs/monsters/ai/catalogue.md), and [wiki/pathing](../../wiki/pathing.md#corpses) under Plan 0074 Phase 3 (lane/s74p3)."
 ---
 
