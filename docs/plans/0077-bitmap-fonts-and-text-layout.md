@@ -59,3 +59,13 @@ How are the 16 font metric `.tbl` files and `default.map` under `data/local/font
 ## Implementation log
 
 _(lanes append dated entries as phases land: what was found, the confidence reached, surprises)_
+
+### 2026-12-20 — Phase 1: font .tbl and default.map format doc, parser and survey (lane/a77p1, archivist)
+
+- **Produced:** [`docs/formats/font-tbl.md`](../formats/font-tbl.md), [`docs/formats/README.md`](../formats/README.md) (format index + Coverage rows for `local/font/latin` `.tbl`, `.map` and `local/font` `.txt`), `tools/font_tbl.py` (`inspect`, `survey`), `tools/test_font_tbl.py`, `tools/gate.py` (`Survey("font_tbl", ...)`), and `tools/gate/baselines/font_tbl.txt`.
+- **Confidence reached:** `[C]` byte layouts across all 37 files under `data/local/font/latin/` (`0` leftover bytes, `0` errors, `0` DC6 frame OOBs); `default.map` loader anchors `[I]`/`[C]` cited from [data/0003](../findings/data/0003-string-tables.md#text-conversion); `Woo!` multi-byte field widths where Latin high bytes are 0 (`version`, `code`, `frame`) tagged `[I]`, and runtime meanings (`unk_0b`, constant unknown record bytes, `default.map` `pairs`/`indices` use, whether companion ASCII files are opened) tagged `[L]` for Phase 2.
+- **Surprises for Phase 2:**
+  1. Only **14** of the 16 `local/font/latin/*.tbl` files are binary `Woo!` tables (`3 596 B` = `12 B` header + `256 × 14 B` records, paired 1-to-1 with the 14 `1×256` `.dc6` atlases). The other **2** are ASCII text: `default.tbl` (`8 922 B`, Unicode Consortium ISO 8859-1 table whose 191 rows match `default.map`'s `pairs` identically) and `fonter.tbl` (`2 304 B`, 256 hex pairs with one non-identity row `0010 00`).
+  2. Header `+0x0B` (`unk_0b`) takes values `{1, 8, 9, 12, 20}` (`1` in `fontformal11` despite `height=16`), so it should be checked in `Game.exe` rather than assumed to be cap height.
+  3. Six glyphs have `tbl.width > dc6.width` (`'W'` in `font16`, `font24`, `font30`, `font42`, `fontexocet10`; `'w'` in `fontridiculous`), and five glyphs in `fontexocet8` (`0xAA`, `0xAC`, `0xB1`, `0xBA`, `0xF7`) have `width = 0`.
+  4. All five `<font>.txt` files (`font16`, `font24`, `font30`, `font42`, `reallythelastsucker`) hold 256 `(height, width)` pairs matching their `.tbl` 100% (`1 280 / 1 280`). `font6.tbl` and `reallythelastsucker.tbl` are byte-identical while their `.dc6` files differ in terminators (`0xEEEEEEEE` vs `0xCDCDCDCD`) and 4 bytes in frame 53 (`'5'`).

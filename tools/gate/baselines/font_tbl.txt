@@ -1,0 +1,1 @@
+SURVEY font_tbl woo_files=14 text_tbl_files=2 glyphs=3584 leftover_bytes=0 unk_anomalies=0 height_mismatches=0 zero_width=5 dc6_files=14 dc6_paired=14 dc6_frames=3584 dc6_oob=0 width_gt_dc6=6 map_files=1 map_ranges=2 map_entries=191 map_leftover=0 map_eq_default_tbl=1 txt_files=6 width_txt_files=5 width_txt_matches=1280 width_txt_mismatches=0 errors=0
