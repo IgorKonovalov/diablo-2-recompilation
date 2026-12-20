@@ -937,6 +937,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | `lane/w61p4` | 0061 P4 | wiki | 392 939 | 48 | 14 | — | — | — |
 | 2026-12-20 | `lane/w61p4` review | 0061 P4 | architect-review | 0 | 6 | 4 | — | accept (Tier A) | 0 |
 | 2026-12-20 | `lane/close61` | 0061 close | architect | 0 | 5 | 2 | — | — | — |
+| 2026-12-20 | `lane/x73p5` | 0073 P5 | spec-writer | 154 936 | 17 | 4 | — | — | — |
+| 2026-12-20 | `lane/x73p5` review | 0073 P5 | architect-review | 0 | 14 | 12 | — | accept (Tier A redaction & X6 table review) | 0; 92-page cut 0 failures, closed 0073 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
