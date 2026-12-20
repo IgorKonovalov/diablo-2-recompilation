@@ -21,9 +21,9 @@ reachability, negotiates compression, creates or joins the game, uploads the joi
 save in `<= 255`-byte chunks, transitions `client->state` through `0 → 1 → 2 → 3 → 4`, streams updated `.d2s` bytes back
 during play and on exit, and closes the socket cleanly on `C2S 0x69`.
 
-Scope is [ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md): strictly offline LAN TCP/IP port-4000
-framing, static Huffman compression, and pre-game `.d2s` join/save-back handshake. No RNG draw occurs anywhere in this
-subsystem.
+This specification covers strictly offline LAN TCP/IP port-4000 framing, static Huffman compression, and the pre-game
+`.d2s` join/save-back handshake ([ADR-0042](../../adrs/0042-scope-lan-wire-framing-and-handshake.md)). No RNG draw occurs
+anywhere in this subsystem.
 
 ## Overview
 
@@ -97,18 +97,18 @@ flowchart LR
 | Max `.d2s` upload size (`C2S 0x6C`) | `< 0x2000` (`8 192` B) | `fn:sub_0053F100_SrvClientMsgDispatch@0x0053F100` (`0x0053F2F1`) | [I] |
 | `.d2s` chunk payload cap (`C2S 0x6C`, `S2C 0xB3`) | `255` (`0xFF`) B | `fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0`, `fn:sub_0052E110_SendSaveStreamB3@0x0052E110`, `run:2026-12-20-lan-wire` | [C] |
 | `C2S 0x68` 1.14d `game_version` | `0x0E` (`14`) | `fn:sub_0053EFF0_SrvJoinPreCheck@0x0053EFF0` (`0x0053F031`), `run:2026-12-20-lan-wire` | [C] |
-| `C2S 0x68` `mode_const1` (Expansion / Classic) | `0xED5DCC50` / `0x2185EDD6` | `fn:sub_00477F70_CltSendJoinGame68@0x00477F70` (`0x00477F8E..0x00477FA1`), `run:2026-12-20-lan-wire` (Expansion [C]; Classic [I]) | [C]/[I] |
-| `C2S 0x68` `mode_const2` | `0x91A519B6` | `fn:sub_00477F70_CltSendJoinGame68@0x00477F70` (`0x00477FA4`), `run:2026-12-20-lan-wire` | [C] |
+| `C2S 0x68` `mode_const1` (Expansion / Classic) | `50 CC 5D ED` / `D6 ED 85 21` (LE `u32`) | `fn:sub_00477F70_CltSendJoinGame68@0x00477F70` (0x00477F8E..0x00477FA1), `run:2026-12-20-lan-wire` (Expansion [C]; Classic [I]) | [C]/[I] |
+| `C2S 0x68` `mode_const2` | `B6 19 A5 91` (LE `u32`) | `fn:sub_00477F70_CltSendJoinGame68@0x00477F70` (0x00477FA4), `run:2026-12-20-lan-wire` | [C] |
 | Max players per LAN game / `listen` backlog | `8` clients / `listen(25)` | `fn:sub_0044BC30_CltInitNetTransport@0x0044BC30`, `fn:sub_0053EFF0_SrvJoinPreCheck@0x0053EFF0` (`0x0053F051`), `fn:sub_006C3B50_FogSelectServerStart@0x006C3B50` | [I] |
 
 ## Algorithm
 
 ### A. Static Huffman table construction (`HuffmanInit` and `HuffmanBuildTables`)
 
-At startup (`0x00405C76`), `fn:sub_0040B0C0_HuffmanInit@0x0040B0C0` zeroes the telemetry counters at `0x0075B7A0..0x0075BFB7` and invokes `fn:sub_0040ADB0_HuffmanBuildTables@0x0040ADB0` on the 256-byte bit-length table `data:g_NetHuffBitLens@0x007076C0` ([NetHuffmanTable](../../tables/NetHuffmanTable.md)). There is **no** 257th EOS symbol.
+At startup (0x00405C76), `fn:sub_0040B0C0_HuffmanInit@0x0040B0C0` zeroes the telemetry counters (0x0075B7A0..0x0075BFB7) and invokes `fn:sub_0040ADB0_HuffmanBuildTables@0x0040ADB0` on the 256-byte bit-length table `data:g_NetHuffBitLens@0x007076C0` ([NetHuffmanTable](../../tables/NetHuffmanTable.md)). There is **no** 257th EOS symbol.
 
 ```
-HuffmanBuildTables(bit_lens: u8[256]) -> bool:                                   [C] I/O map (0x0040ADB0, run:2026-12-20-net-huffman-emu)
+HuffmanBuildTables(bit_lens: u8[256]) → bool:                                    [C] I/O map (0x0040ADB0, run:2026-12-20-net-huffman-emu)
   1. for s: u32 in 0 ..< 256:                                                    [C] (0x0040AE25..0x0040AE38, run:2026-12-20-net-huffman-emu)
        if bit_lens[s] = 0 or bit_lens[s] >= 16:
          return false
@@ -150,14 +150,14 @@ HuffmanBuildTables(bit_lens: u8[256]) -> bool:                                  
   5. return true
 ```
 
-- [C] **Stock table properties (`g_NetHuffBitLens@0x007076C0`).** All 256 symbols have lengths in `1..11` (histogram `{1:1, 4:1, 6:5, 7:15, 8:14, 9:26, 10:86, 11:108}`, Kraft sum `2048/2048 = 1.0`). Because the longest code starts at `0`, every canonical codeword fits in a `u8` (`0x00..0x8B`, max `139` at `0xF8`, length `10`) with `max(0, len - 8)` implicit leading zero bits: `sorted_sym[0] = 0x2F` has 11-bit codeword `00000000000₂`, and `sorted_sym[255] = 0x00` has 1-bit codeword `1₂`. The decode pool consumes exactly `342` bytes of the `768`-byte `g_NetHuffDecPool`. All `256` codes, `256` pointers, and `342` pool bytes matched bit-for-bit in `run:2026-12-20-net-huffman-emu` and live memory digests in `run:2026-12-20-lan-wire`. (data:g_NetHuffBitLens@0x007076C0, data:g_NetHuffCodes@0x0075B6A0, data:g_NetHuffDecPtrs@0x0075AFA0, data:g_NetHuffDecPool@0x0075B3A0, fn:sub_0040ADB0_HuffmanBuildTables@0x0040ADB0, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
+- [C] **Stock table properties (`data:g_NetHuffBitLens@0x007076C0`).** All 256 symbols have lengths in `1..11` (histogram `{1:1, 4:1, 6:5, 7:15, 8:14, 9:26, 10:86, 11:108}`, Kraft sum `2048/2048 = 1.0`). Because the longest code starts at `0`, every canonical codeword fits in a `u8` (`0x00..0x8B`, max `139` at `0xF8`, length `10`) with `max(0, len - 8)` implicit leading zero bits: `sorted_sym[0] = 0x2F` has 11-bit codeword `00000000000₂`, and `sorted_sym[255] = 0x00` has 1-bit codeword `1₂`. The decode pool consumes exactly `342` bytes of the `768`-byte `g_NetHuffDecPool`. All `256` codes, `256` pointers, and `342` pool bytes matched bit-for-bit under emulation and live memory digests (data:g_NetHuffBitLens@0x007076C0, data:g_NetHuffCodes@0x0075B6A0, data:g_NetHuffDecPtrs@0x0075AFA0, data:g_NetHuffDecPool@0x0075B3A0, fn:sub_0040ADB0_HuffmanBuildTables@0x0040ADB0, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire).
 
 ### B. Huffman stream compression and decompression
 
-Both codec routines pack and unpack bits **MSB-first** (`0x0040B1B0`, `0x0040B260`).
+Both codec routines pack and unpack bits **MSB-first** (0x0040B1B0, 0x0040B260).
 
 ```
-HuffmanCompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) -> u32:            [C] (0x0040B1B0..0x0040B25A, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
+HuffmanCompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) → u32:             [C] (0x0040B1B0..0x0040B25A, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
   1. written: u32 ← 0, cur: u8 ← 0, free_bits: i32 ← 8
   2. for pos: u32 in 0 ..< in_len:
        sym: u8 ← in[pos]
@@ -180,7 +180,7 @@ HuffmanCompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) -> u32:           
        written ← written + 1
   4. return written                               ; returns 0 when in_len = 0
 
-HuffmanDecompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) -> u32:          [C] (0x0040B260..0x0040B310, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
+HuffmanDecompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) → u32:           [C] (0x0040B260..0x0040B310, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
   1. written: u32 ← 0, pos: u32 ← 0
      acc: u32 ← 0, free_bits: i32 ← 32
   2. loop:
@@ -208,7 +208,7 @@ HuffmanDecompress(out: u8*, out_cap: u32, in: u8*, in_len: u32) -> u32:         
 ### C. S2C outer framing (`NetSendToClient`), client receive loop (`CltRecvThread`) and raw C2S
 
 ```
-FrameS2C / NetSendToClient(flags: u8, client_id: u32, buf: u8*, len: u32) -> u32: [C] (0x0052B330..0x0052B46C, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
+FrameS2C / NetSendToClient(flags: u8, client_id: u32, buf: u8*, len: u32) → u32:  [C] (0x0052B330..0x0052B46C, run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire)
   1. Assert len <= 0x204 (516 B); fatal exit if exceeded.                        [C] (0x0052B34B..0x0052B375, run:2026-12-20-net-huffman-emu)
   2. if NetIsLoopback() != 0:                     ; g_NetMode in {1, 2}          [C] mode 1 (0x0052B383, run:2026-12-20-netmsg, run:2026-12-20-net-huffman-emu); [I] mode 2 live
        CltLoopbackFrame(buf, len)
@@ -267,7 +267,7 @@ CltRecvThread_UnframeLoop(raw_buf: u8[0x9C0], pending: u32, comp_on: bool):     
 
 - [C] **Live S2C framing parity.** Across `396/396` `NetSendToClient` → `FogServerSend` TCP sends in `run:2026-12-20-lan-wire`, `3` raw `AF 01` frames, `376` 1-byte headers (`< 0xF0`), and `17` 2-byte headers (`>= 0xF0`, including `F0 F8` = 248 B, `F0 F9` = 249 B, `F0 FA` = 250 B, `F0 FF` = 255 B, `F1 00` = 256 B) compressed `18,307` uncompressed bytes into `12,170` wire bytes (`0.665` ratio) and decoded into `942` S2C packets across `62` opcodes with `0` framing, bit-remainder, or unaccounted-byte errors. (fn:sub_0052B330_NetSendToClient@0x0052B330, fn:sub_006C03A0_FogServerSend@0x006C03A0, fn:sub_0052AB00_CltRecvThread@0x0052AB00, run:2026-12-20-lan-wire)
 - [C] **C2S TCP traffic is never compressed and never length-framed.** When `NetIsLoopback() == 0`, `fn:sub_0052AE50_ClientSendMsg@0x0052AE50` calls `fn:sub_0052AE00_CltTcpSend@0x0052AE00` (`send(g_CltSocket, buf, len, 0)` raw bytes), and the server feeds raw `ws2_32!recv` bytes straight through `fn:sub_006C08A0_FogServerRecvFrame@0x006C08A0` → `fn:sub_0052B100_SrvPacketFrame@0x0052B100` (`3,854` raw C2S wire bytes / `99` packets across `16` opcodes decoded with `0` unaccounted bytes in `run:2026-12-20-lan-wire`). (fn:sub_0052AE50_ClientSendMsg@0x0052AE50, fn:sub_0052AE00_CltTcpSend@0x0052AE00, fn:sub_006C08A0_FogServerRecvFrame@0x006C08A0, 0x006C0911, run:2026-12-20-lan-wire)
-- [I] **Unexercised `CltRecvThread` and `CltStreamFrame` edge paths.** `CltRecvThread` polls with `select()` timeout `100,000` µs (`0x186A0`, `0x0052AB30..0x0052AB67`) and clears `g_CltConnected = 0` under critical section `0x00882CE8` on `recv <= 0` (`0x0052AD14..0x0052AD9E`). A malformed `b0 == 0` byte would pass `frame_len - hdr_len = 0 - 1 = 0xFFFFFFFF` to `HuffmanDecompress`, and a malformed 2-byte header encoding `frame_len < 0xF0` would compute `hdr_len = 1` (`0x0052AC56..0x0052AC5E`). In `CltStreamFrame` (`0x0052A988..0x0052A9E8`), if `S2C 0xAF` ever arrived with `pkt[1] == 0x81`, it attempts to unpack 128 bytes into 256 4-bit nibbles (`nibble + 1`) and rebuild the Huffman table via `HuffmanBuildTables`, but reads from `pkt + 1` (`0x0052A991`, `0x0052A9A5`) instead of `pkt + 2` — consuming the `0x81` flag byte itself and dropping byte `129`; stock 1.14d servers always send `{0xAF, 0x01}`. (fn:sub_0052AB00_CltRecvThread@0x0052AB00, fn:sub_0052A8D0_CltStreamFrame@0x0052A8D0, 0x0052A991, 0x0052AC56)
+- [I] **Unexercised `CltRecvThread` and `CltStreamFrame` edge paths.** `CltRecvThread` polls with `select()` timeout `100,000` µs (`0x186A0`; 0x0052AB30..0x0052AB67) and clears `g_CltConnected = 0` under the client network critical section (0x00882CE8) on `recv <= 0` (0x0052AD14..0x0052AD9E). A malformed `b0 == 0` byte would pass `frame_len - hdr_len = 0 - 1 = 0xFFFFFFFF` to `HuffmanDecompress`, and a malformed 2-byte header encoding `frame_len < 0xF0` would compute `hdr_len = 1` (0x0052AC56..0x0052AC5E). In `CltStreamFrame` (0x0052A988..0x0052A9E8), if `S2C 0xAF` ever arrived with `pkt[1] == 0x81`, it attempts to unpack 128 bytes into 256 4-bit nibbles (`nibble + 1`) and rebuild the Huffman table via `HuffmanBuildTables`, but reads from `pkt + 1` (0x0052A991, 0x0052A9A5) instead of `pkt + 2` — consuming the `0x81` flag byte itself and dropping byte `129`; stock 1.14d servers always send `{0xAF, 0x01}`. (fn:sub_0052AB00_CltRecvThread@0x0052AB00, fn:sub_0052A8D0_CltStreamFrame@0x0052A8D0, 0x0052A991, 0x0052AC56)
 
 ### D. TCP port-4000 listener, client connect and reachability probe
 
@@ -298,15 +298,15 @@ sequenceDiagram
   Note over S: Sleep(100 ms) then close TCP socket (Q0 0x70)
 ```
 
-1. **Transport init (`CltInitNetTransport@0x0044BC30`).**
-   - [C] **LAN TCP/IP Host (`g_GameType == 8`):** calls `fn:sub_0052B7A0_NetServerInit@0x0052B7A0(net_mode = 0, force_select = 1)` (`0x0044BC5E`) and then starts the local host's own client socket to `127.0.0.1:4000` via `fn:sub_0052A750_NetClientInit@0x0052A750(net_mode = 0, host_ip)` (`0x0044BD25`). (fn:sub_0044BC30_CltInitNetTransport@0x0044BC30, fn:sub_0052B7A0_NetServerInit@0x0052B7A0, fn:sub_0052A750_NetClientInit@0x0052A750, run:2026-12-20-lan-wire)
+1. **Transport init (`fn:sub_0044BC30_CltInitNetTransport@0x0044BC30`).**
+   - [C] **LAN TCP/IP Host (`g_GameType == 8`):** calls `fn:sub_0052B7A0_NetServerInit@0x0052B7A0` (`net_mode = 0, force_select = 1`; 0x0044BC5E) and then starts the local host's own client socket to `127.0.0.1:4000` via `fn:sub_0052A750_NetClientInit@0x0052A750` (`net_mode = 0, host_ip`; 0x0044BD25). (fn:sub_0044BC30_CltInitNetTransport@0x0044BC30, fn:sub_0052B7A0_NetServerInit@0x0052B7A0, fn:sub_0052A750_NetClientInit@0x0052A750, run:2026-12-20-lan-wire)
    - [C] **LAN TCP/IP Joiner (`g_GameType == 9`):** skips `NetServerInit` and calls `NetClientInit(net_mode = 0, target_ip)` directly. (fn:sub_0044BC30_CltInitNetTransport@0x0044BC30, fn:sub_0052A750_NetClientInit@0x0052A750, run:2026-12-20-lan-wire)
-   - [I] **Open modes (`g_GameType` `6`/`7`) and per-game cap:** Open host/join follow the same server/client branches; `CltInitNetTransport` sets the per-game client cap to `8` (`0x0052B250(8)`). (fn:sub_0044BC30_CltInitNetTransport@0x0044BC30)
+   - [I] **Open modes (`g_GameType` `6`/`7`) and per-game cap:** Open host/join follow the same server/client branches; `CltInitNetTransport` sets the per-game client cap to `8` (0x0052B250). (fn:sub_0044BC30_CltInitNetTransport@0x0044BC30)
 2. **Server listener (`FogServerCreate` → `FogSelectServerStart`).**
-   - [C] `NetServerInit` calls `fn:sub_006BF760_FogServerCreate@0x006BF760` with `net_mode = 0`, `worker_count = 3`, `port = 4000` (`0x0FA0`), `force_select = 1`, and callbacks `SrvPacketFrame`, `SrvOnClientConnect`, `SrvOnClientDisconnect`, `SrvOnLoopbackSend`. Because `force_select == 1`, `NetCtx+0x00` (`use_iocp`) is forced to `0` (`0x006BFA64..0x006BFA72`) and `fn:sub_006C3B50_FogSelectServerStart@0x006C3B50` starts `fn:sub_006C3470_FogSelectServerThread@0x006C3470` (`SRVSTART port=4000 netmode=0` in `run:2026-12-20-lan-wire`). On `accept()`, `SrvOnClientConnect` immediately sends raw `{0xAF, 0x01}`; on `recv <= 0` / close, `SrvOnClientDisconnect` injects a synthetic 1-byte queue-0 packet `{0x70}` (`CONN`/`DISC` on `cid=1, 2, 3` in `run:2026-12-20-lan-wire`). (fn:sub_0052B7A0_NetServerInit@0x0052B7A0, fn:sub_006BF760_FogServerCreate@0x006BF760, fn:sub_006C3B50_FogSelectServerStart@0x006C3B50, fn:sub_0052B720_SrvOnClientConnect@0x0052B720, fn:sub_0052B750_SrvOnClientDisconnect@0x0052B750, run:2026-12-20-lan-wire)
-   - [I] `FogSelectServerStart` creates `socket(AF_INET, SOCK_STREAM, 0)`, sets `TCP_NODELAY`, `SO_KEEPALIVE`, `SO_REUSEADDR`, and non-blocking `FIONBIO`, binds `INADDR_ANY:4000`, and calls `listen(s, 25)`. Across the entire `.text` section, all `5` genuine `ws2_32!socket` call sites (`0x0051F417`, `0x0051F759`, `0x0052A6A2`, `0x006C3173`, `0x006C3B77`) pass `SOCK_STREAM` (zero `SOCK_DGRAM` UDP sockets). (fn:sub_006C3B50_FogSelectServerStart@0x006C3B50, 0x0051F417, 0x0051F759, 0x0052A6A2, 0x006C3173, 0x006C3B77)
+   - [C] `NetServerInit` calls `fn:sub_006BF760_FogServerCreate@0x006BF760` with `net_mode = 0`, `worker_count = 3`, `port = 4000` (`0x0FA0`), `force_select = 1`, and callbacks `SrvPacketFrame`, `SrvOnClientConnect`, `SrvOnClientDisconnect`, `SrvOnLoopbackSend`. Because `force_select == 1`, `NetCtx+0x00` (`use_iocp`) is forced to `0` (0x006BFA64..0x006BFA72) and `fn:sub_006C3B50_FogSelectServerStart@0x006C3B50` starts `fn:sub_006C3470_FogSelectServerThread@0x006C3470` (`SRVSTART port=4000 netmode=0` in `run:2026-12-20-lan-wire`). On `accept()`, `SrvOnClientConnect` immediately sends raw `{0xAF, 0x01}`; on `recv <= 0` / close, `SrvOnClientDisconnect` injects a synthetic 1-byte queue-0 packet `{0x70}` (`CONN`/`DISC` on `cid=1, 2, 3` in `run:2026-12-20-lan-wire`). (fn:sub_0052B7A0_NetServerInit@0x0052B7A0, fn:sub_006BF760_FogServerCreate@0x006BF760, fn:sub_006C3B50_FogSelectServerStart@0x006C3B50, fn:sub_0052B720_SrvOnClientConnect@0x0052B720, fn:sub_0052B750_SrvOnClientDisconnect@0x0052B750, run:2026-12-20-lan-wire)
+   - [I] `FogSelectServerStart` creates `socket(AF_INET, SOCK_STREAM, 0)`, sets `TCP_NODELAY`, `SO_KEEPALIVE`, `SO_REUSEADDR`, and non-blocking `FIONBIO`, binds `INADDR_ANY:4000`, and calls `listen(s, 25)`. Across the entire `.text` section, all `5` genuine `ws2_32!socket` call sites (0x0051F417, 0x0051F759, 0x0052A6A2, 0x006C3173, 0x006C3B77) pass `SOCK_STREAM` (zero `SOCK_DGRAM` UDP sockets). (fn:sub_006C3B50_FogSelectServerStart@0x006C3B50, 0x0051F417, 0x0051F759, 0x0052A6A2, 0x006C3173, 0x006C3B77)
 3. **Joiner TCP reachability probe (`cid=2`) and connect wait.**
-   - [C] When a remote joiner enters the host IP and clicks OK, it opens an initial TCP connection (`cid=2`) to port `4000`, receives raw `AF 01` (`2` B), sends **`0` C2S bytes**, and immediately closes (`DISC`, synthetic `Q0 0x70`) before presenting character select; clicking OK on character select opens the actual join connection (`cid=3`). On each connection, `fn:sub_0052A680_CltConnectThread@0x0052A680` connects `g_CltSocket` to port `4000`, `fn:sub_0044BBB0_CltPollConnect@0x0044BBB0` → `fn:sub_0052B050_CltWaitConnectStartRecv@0x0052B050` sets `g_CltConnected = 1` and spawns `CltRecvThread`, and `fn:sub_0044BAD0_CltWaitInitAF@0x0044BAD0` pumps `CltSysQueuePop` → `CltSysPacketDispatch` until `S2C 0xAF` sets `dword [0x007A0618] = 1` (`10,000` ms timeout `[I]`). (fn:sub_0052A680_CltConnectThread@0x0052A680, fn:sub_0044BBB0_CltPollConnect@0x0044BBB0, fn:sub_0052B050_CltWaitConnectStartRecv@0x0052B050, fn:sub_0044BAD0_CltWaitInitAF@0x0044BAD0, run:2026-12-20-lan-wire)
+   - [C] When a remote joiner enters the host IP and clicks OK, it opens an initial TCP connection (`cid=2`) to port `4000`, receives raw `AF 01` (`2` B), sends **`0` C2S bytes**, and immediately closes (`DISC`, synthetic `Q0 0x70`) before presenting character select; clicking OK on character select opens the actual join connection (`cid=3`). On each connection, `fn:sub_0052A680_CltConnectThread@0x0052A680` connects `g_CltSocket` to port `4000`, `fn:sub_0044BBB0_CltPollConnect@0x0044BBB0` → `fn:sub_0052B050_CltWaitConnectStartRecv@0x0052B050` sets `g_CltConnected = 1` and spawns `CltRecvThread`, and `fn:sub_0044BAD0_CltWaitInitAF@0x0044BAD0` pumps `CltSysQueuePop` → `CltSysPacketDispatch` until `S2C 0xAF` sets the client-initialized flag (0x007A0618) to `1` (`10,000` ms timeout `[I]`). (fn:sub_0052A680_CltConnectThread@0x0052A680, fn:sub_0044BBB0_CltPollConnect@0x0044BBB0, fn:sub_0052B050_CltWaitConnectStartRecv@0x0052B050, fn:sub_0044BAD0_CltWaitInitAF@0x0044BAD0, run:2026-12-20-lan-wire)
 
 ### E. Pre-game C2S (`0x67..0x70`) and system S2C (`0xAF..0xB4`) opcodes
 
@@ -329,55 +329,55 @@ sequenceDiagram
 
 #### E2. `C2S 0x67` (`CreateGame`, 46 B) layout
 
-- [C] **Wire layout (`fn:sub_00477CA0_ClientGameCreateMsg@0x00477CA0`).** Confirmed live on host `cid=1` in `run:2026-12-20-lan-wire` (`name=''`, `type=2`, `class=1`, `char='MpNovaHost'`, `flags=0x00100004`, `locale=0`); refusal branches in `fn:sub_0052C330_SrvValidateCreate67@0x0052C330` stay `[I]`. (fn:sub_00477CA0_ClientGameCreateMsg@0x00477CA0, fn:sub_0052C330_SrvValidateCreate67@0x0052C330, run:2026-12-20-lan-wire)
+- [C] **Wire layout (`fn:sub_00477CA0_ClientGameCreateMsg@0x00477CA0`).** Confirmed live on host `cid=1` (`name=''`, `type=2`, `class=1`, `char='MpNovaHost'`, `flags = (1 << 20) | (1 << 2)`, `locale=0`); refusal branches in `fn:sub_0052C330_SrvValidateCreate67@0x0052C330` stay `[I]`. (fn:sub_00477CA0_ClientGameCreateMsg@0x00477CA0, fn:sub_0052C330_SrvValidateCreate67@0x0052C330, run:2026-12-20-lan-wire)
 
 | Offset | Size | Type | Field | Semantics |
 |---:|---:|---|---|---|
 | `+0` | 1 | `u8` | `opcode` | `0x67` |
 | `+1` | 16 | `char[16]` | `game_name` | NUL-terminated (`""` for local TCP/IP host; server checks NUL within 16 B at `0x0052C330` `[I]`) |
-| `+17` | 1 | `u8` | `game_type` | From `g_GameType` (`0x00477CB9..0x00477CE3`): `0` (SP) → `3`, `6` (Open Host) → `1` `[I]`, `8` (LAN Host) → `2` `[C]`, other → `0` `[I]`. Stored at `game+0x6A`. |
+| `+17` | 1 | `u8` | `game_type` | From `g_GameType` (0x00477CB9–0x00477CE3): `0` (SP) → `3`, `6` (Open Host) → `1` `[I]`, `8` (LAN Host) → `2` `[C]`, other → `0` `[I]`. Stored at `game+0x6A`. |
 | `+18` | 1 | `u8` | `char_class` | `0..6` (server validates `< 7` at `0x0052C330` `[I]`) |
-| `+19` | 1 | `u8` | `arena_template` | From `[0x007A0438]+0x20D` |
-| `+20` | 1 | `u8` | `arena_unk_210` | From `[0x007A0438]+0x210` |
+| `+19` | 1 | `u8` | `arena_template` | From client game-config struct `+0x20D` (0x007A0438) |
+| `+20` | 1 | `u8` | `arena_unk_210` | From client game-config struct `+0x210` (0x007A0438) |
 | `+21` | 16 | `char[16]` | `char_name` | NUL-terminated character name (server checks NUL within 16 B at `0x0052C330` `[I]`) |
-| `+37` | 2 | `u16 LE` | `arena_flags` | From `[0x007A0438]+0x207` |
-| `+39` | 4 | `u32 LE` | `game_flags` | Defaults to `0x00100004` if `0`; server requires `(game_flags & 0x6) != 0` `[I]`. Bit 11 (`0x800`) = Hardcore, bits 12..14 = difficulty (`0..2`), bit 20 (`0x100000`) = Expansion, bit 21 (`0x200000`) = Ladder. |
-| `+43` | 1 | `u8` | `cfg_20e` | From `[0x007A0438]+0x20E` |
-| `+44` | 1 | `u8` | `cfg_20f` | From `[0x007A0438]+0x20F` |
-| `+45` | 1 | `u8` | `locale` | From `0x00525150()`; server validates `<= 0x0E` `[I]` |
+| `+37` | 2 | `u16 LE` | `arena_flags` | From client game-config struct `+0x207` (0x007A0438) |
+| `+39` | 4 | `u32 LE` | `game_flags` | Defaults to `(1 << 20) | (1 << 2)` (`1,048,580`) if `0`; server requires `(game_flags & 0x6) != 0` `[I]` (0x0052C330). Bit 11 (`0x800`) = Hardcore, bits 12..14 = difficulty (`0..2`), bit 20 (`0x100000`) = Expansion, bit 21 (`0x200000`) = Ladder. |
+| `+43` | 1 | `u8` | `cfg_20e` | From client game-config struct `+0x20E` (0x007A0438) |
+| `+44` | 1 | `u8` | `cfg_20f` | From client game-config struct `+0x20F` (0x007A0438) |
+| `+45` | 1 | `u8` | `locale` | From `fn:LNG_GetLanguageIndex@0x00525150`; server validates `<= 0x0E` `[I]` |
 
 #### E3. `C2S 0x68` (`JoinGame`, 37 B) layout and pre-checks
 
-- [C] **Wire layout (`fn:sub_00477F70_CltSendJoinGame68@0x00477F70`).** Confirmed live on joiner `cid=3` in `run:2026-12-20-lan-wire` (`token=1`, `ver=0x0E`, `mode_const1=0xED5DCC50`, `mode_const2=0x91A519B6`, `class=1`, `char='MpTankJoin'`, `locale=0`); Classic `mode_const1 = 0x2185EDD6`, client sender function `0x00477F70`, and server refusal branches stay `[I]`. (fn:sub_00477F70_CltSendJoinGame68@0x00477F70, fn:sub_0052FA50_SrvJoinGame68@0x0052FA50, run:2026-12-20-lan-wire)
+- [C] **Wire layout (`fn:sub_00477F70_CltSendJoinGame68@0x00477F70`).** Confirmed live on joiner `cid=3` (`token=1`, `ver=0x0E`, `mode_const1 = 50 CC 5D ED` LE, `mode_const2 = B6 19 A5 91` LE, `class=1`, `char='MpTankJoin'`, `locale=0`); Classic `mode_const1` (`D6 ED 85 21` LE), client sender `fn:sub_00477F70_CltSendJoinGame68@0x00477F70`, and server refusal branches stay `[I]`. (fn:sub_00477F70_CltSendJoinGame68@0x00477F70, fn:sub_0052FA50_SrvJoinGame68@0x0052FA50, run:2026-12-20-lan-wire)
 
 | Offset | Size | Type | Field | Semantics |
 |---:|---:|---|---|---|
 | `+0` | 1 | `u8` | `opcode` | `0x68` |
 | `+1` | 4 | `u32 LE` | `game_hash` | `0` in local LAN join |
-| `+5` | 2 | `u16 LE` | `game_token` | Must be `1` for local LAN host (`0x0053EFF9`) |
+| `+5` | 2 | `u16 LE` | `game_token` | Must be `1` for local LAN host (0x0053EFF9) |
 | `+7` | 1 | `u8` | `char_class` | `0..6` |
 | `+8` | 4 | `u32 LE` | `game_version` | `0x0E` (`14`) in 1.14d |
-| `+12` | 4 | `u32 LE` | `mode_const1` | `0xED5DCC50` (`(0x2185EDD6 + 0xCBD7DE7A) & 0xFFFFFFFF`) for Expansion `[C]`; `0x2185EDD6` for Classic `[I]` (`0x00477F8E..0x00477FA1`) |
-| `+16` | 4 | `u32 LE` | `mode_const2` | Constant `0x91A519B6` (`0x00477FA4`) |
-| `+20` | 1 | `u8` | `locale` | From `0x00525150()` (`0` observed live) |
+| `+12` | 4 | `u32 LE` | `mode_const1` | LE bytes `50 CC 5D ED` (`3 982 347 344`, Expansion `[C]`; Classic `562 425 302` plus `3 419 922 042` mod `2^32`); LE bytes `D6 ED 85 21` (`562 425 302`, Classic `[I]`) (0x00477F8E–0x00477FA1) |
+| `+16` | 4 | `u32 LE` | `mode_const2` | Constant LE bytes `B6 19 A5 91` (`2 443 516 342`; 0x00477FA4) |
+| `+20` | 1 | `u8` | `locale` | From `fn:LNG_GetLanguageIndex@0x00525150` (`0` observed live) |
 | `+21` | 16 | `char[16]` | `char_name` | NUL-terminated character name (trailing bytes after NUL carry uninitialized client stack bytes, observed live) |
 
 ```
 SrvHandleJoinGame68(cid: u32, pkt: u8[37]):
-  1. Pre-check (SrvJoinPreCheck@0x0053EFF0):                                     [I] (0x0053EFF0..0x0053F0F8)
+  1. Pre-check (SrvJoinPreCheck):                                                [I] (0x0053EFF0..0x0053F0F8)
        if pkt.game_token != 1 or no active game: reject(cid, 0x06); return
        if pkt.game_version != 0x0E:              reject(cid, 0x10); return
        if game.num_clients >= 8:                 reject(cid, 0x0F); return
        if pkt.char_name[0] = 0 or pkt.char_name[1] = 0
           or duplicate char_name in game:        reject(cid, 0x06); return
-  2. Validate fields (SrvValidateJoin68@0x0052C690):                             [I] (0x0052C690..0x0052C750)
+  2. Validate fields (SrvValidateJoin68):                                        [I] (0x0052C690..0x0052C750)
        verify NUL within 16 B, locale < 0x0E, char_class < 7, name alphabet (0x0052C5B0);
        on failure: reject and disconnect.
-  3. Accept (SrvJoinGame68@0x0052FA50):                                          [C] (0x0052FA50, 0x0052C260, 0x005386D0, run:2026-12-20-lan-wire)
-       ClientCreate(cid)                          ; client->state = 0
+  3. Accept (SrvJoinGame68):                                                     [C] (0x0052FA50, 0x0052C260, 0x005386D0, run:2026-12-20-lan-wire)
+       ClientCreate(cid)                          ; client.state = 0
        queue S2C 0x01 GameFlags (8 B)
        queue S2C 0x00 GameLoading (1 B)
-       ClientSetState(client, 1)                  ; client->state = 1
+       ClientSetState(client, 1)                  ; client.state = 1
        queue S2C 0x02 GameLogonSuccess (1 B)
 ```
 
@@ -398,7 +398,7 @@ SrvHandleJoinGame68(cid: u32, pkt: u8[37]):
 
 #### F1. Client `.d2s` upload (`C2S 0x6C`)
 
-- [C] **Immediate send before `S2C 0x02`.** Immediately after transmitting `C2S 0x67` (`0x0044F45E`) or `C2S 0x68` (`0x0044F4B0`), before pumping `S2C 0x01`/`0x02`, `0x0044E200` (`0x0044E28C..0x0044E2AE`) calls `fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0(1)` whenever `g_GameType` is `8` or `9` (`6`/`7` Open modes `[I]`). Because TCP is FIFO and `C2S 0x6B` is sent only after `CltSendSaveUpload6C` returns and `S2C 0x02` is pumped, every `0x6C` chunk arrives before `0x6B` (interleaved `0x6D` pings may appear between chunks). (fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0, 0x0044E2AA, run:2026-12-20-lan-wire)
+- [C] **Immediate send before `S2C 0x02`.** Immediately after transmitting `C2S 0x67` (0x0044F45E) or `C2S 0x68` (0x0044F4B0), before pumping `S2C 0x01`/`0x02`, the join launcher (0x0044E200, 0x0044E28C..0x0044E2AE) calls `fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0` with argument `1` whenever `g_GameType` is `8` or `9` (`6`/`7` Open modes `[I]`). Because TCP is FIFO and `C2S 0x6B` is sent only after `CltSendSaveUpload6C` returns and `S2C 0x02` is pumped, every `0x6C` chunk arrives before `0x6B` (interleaved `0x6D` pings may appear between chunks). (fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0, 0x0044E2AA, run:2026-12-20-lan-wire)
 
 | Offset | Size | Type | Field | Notes |
 |---:|---:|---|---|---|
@@ -444,7 +444,7 @@ SrvHandleSaveUpload6C(client, pkt: u8*):
 | `+3` | 4 | `u32 LE` | `total_size` | Total `.d2s` byte length |
 | `+7` | `chunk_len` | `u8[]` | `data` | Slice of serialized `.d2s` bytes |
 
-- [C] **Throttled play streaming vs exit drain.** During play, `ClientFlushPackets` calls `SendSaveStreamB3` to interleave `<= 255`-byte chunks with game flushes (`6` chunks observed interleaved on host `cid=1` after joiner exit in `run:2026-12-20-lan-wire`; exact `client+0x184 = 5` 6-flush reload counter `[I]`). On `C2S 0x69` exit, `0x0052E260`/`0x0052E2A0` (called at `0x00530481`) drains all remaining `0xB3` chunks back-to-back (`6` chunks for `cid=3` and `6` for `cid=1` in `run:2026-12-20-lan-wire`). Client `fn:sub_0045C620_CltRecvSaveChunkB3@0x0045C620` resets its reassembly buffer when `is_first != 0`, appends `chunk_len` bytes, and on `offset == total_size` writes `<save_dir><char_name>.d2s` via `fn:sub_0045C520_CltWriteSavedD2S@0x0045C520` (`< 8` B / bad-magic refusal `[I]`). (fn:sub_0052E110_SendSaveStreamB3@0x0052E110, fn:sub_005303D0_SrvLeaveGame69@0x005303D0, fn:sub_0045C620_CltRecvSaveChunkB3@0x0045C620, fn:sub_0045C520_CltWriteSavedD2S@0x0045C520, run:2026-12-20-lan-wire)
+- [C] **Throttled play streaming vs exit drain.** During play, `ClientFlushPackets` calls `SendSaveStreamB3` to interleave `<= 255`-byte chunks with game flushes (`6` chunks observed interleaved on host `cid=1` after joiner exit in `run:2026-12-20-lan-wire`; exact `client+0x184 = 5` 6-flush reload counter `[I]`). On `C2S 0x69` exit, the exit save-drain helper (0x0052E260, 0x0052E2A0; called at 0x00530481) drains all remaining `0xB3` chunks back-to-back (`6` chunks for `cid=3` and `6` for `cid=1` in `run:2026-12-20-lan-wire`). Client `fn:sub_0045C620_CltRecvSaveChunkB3@0x0045C620` resets its reassembly buffer when `is_first != 0`, appends `chunk_len` bytes, and on `offset == total_size` writes `<save_dir><char_name>.d2s` via `fn:sub_0045C520_CltWriteSavedD2S@0x0045C520` (`< 8` B / bad-magic refusal `[I]`). (fn:sub_0052E110_SendSaveStreamB3@0x0052E110, fn:sub_005303D0_SrvLeaveGame69@0x005303D0, fn:sub_0045C620_CltRecvSaveChunkB3@0x0045C620, fn:sub_0045C520_CltWriteSavedD2S@0x0045C520, run:2026-12-20-lan-wire)
 - [I] **Send-failure client drop.** Consecutive `NetSendToClient` failures in `SendSaveStreamB3` increment `client+0x1C4`; reaching `>= 3` drops the client. (fn:sub_0052E110_SendSaveStreamB3@0x0052E110)
 
 ### G. `C2S 0x6B` validation, `S2C 0xB4` refusals, `client->state` hand-off and `C2S 0x69` leave
@@ -465,45 +465,45 @@ stateDiagram-v2
 
 ```
 CltOnS2C02_LoadSuccess():                                                        [C] (0x0045C910, 0x00477DA0, run:2026-12-20-lan-wire)
-  1. CltPkt02LoadDone@0x0045C910 tail-jumps to CltSendEnterGame6B@0x00477DA0,
+  1. CltPkt02LoadDone tail-jumps to CltSendEnterGame6B,
      sending 1-byte raw C2S 0x6B.
 
 SrvHandleEnterGame6B(client):
-  1. Verify client->state = 1 (0x0052C550).                                      [C] (0x0052C550, 0x00530190, run:2026-12-20-lan-wire)
-  2. ClientAddPlayerToGame@0x00539760 validation checks:
+  1. Verify client.state = 1 (0x0052C550).                                       [C] (0x0052C550, 0x00530190, run:2026-12-20-lan-wire)
+  2. ClientAddPlayerToGame validation checks:                                    (0x00539760)
      2a. if game.is_expansion = 0 (game+0x70) and char_class >= 5:               [I] (0x005397AA..0x005397E5)
            return reject 0x18
-     2b. Load uploaded .d2s via PlayerLoad -> PlayerLoadFromClient -> D2S_ReadSave:
+     2b. Load uploaded .d2s via PlayerLoad → PlayerLoadFromClient → D2S_ReadSave:
          - Valid upload path (client+0x17C loaded into player unit).             [C] (0x005345A0, 0x00534520, run:2026-12-20-lan-wire)
-         - If client+0x17C = NULL or incomplete -> return 0x0E;                  [I] (0x005397E8..0x00539845)
-           if D2S_ReadSave returns err != 0 -> return err;
+         - If client+0x17C = NULL or incomplete → return 0x0E                    [I] (0x005397E8..0x00539845)
+           if D2S_ReadSave returns err != 0 → return err
            on success in game_type 1/2, free client+0x17C (0x00538F10).
      2c. Check .d2s status word (client+0x0A):                                   [I] (0x00539846..0x005398E7)
-         - (status & 0x20) != 0 and game.is_expansion = 0  -> return 0x18
-         - (status & 0x20) = 0  and game.is_expansion != 0 -> return 0x17
-         - (status & 0x04) != 0 and (status & 0x08) != 0   -> return 0x15
-         - (status & 0x04) != 0 and (game_flags & 0x800)=0 -> return 0x14
-         - (status & 0x04) = 0  and (game_flags & 0x800)!=0 -> return 0x13
+         - (status & 0x20) != 0 and game.is_expansion = 0  → return 0x18
+         - (status & 0x20) = 0  and game.is_expansion != 0 → return 0x17
+         - (status & 0x04) != 0 and (status & 0x08) != 0   → return 0x15
+         - (status & 0x04) != 0 and (game_flags & 0x800)=0 → return 0x14
+         - (status & 0x04) = 0  and (game_flags & 0x800)!=0 → return 0x13
      2d. On any non-zero reason: SendJoinRejectB4(cid, reason), remove client,   [I] (0x00530190, 0x0053B260)
          close TCP socket; return.
   3. State progression to in-game net/messages loop (all 4 transitions observed  [C] (0x005386D0, 0x0052C210, 0x005394A0, 0x0052D440, run:2026-12-20-lan-wire)
-     on both host cid=1 and joiner cid=3 in run:2026-12-20-lan-wire):
+     on both host cid=1 and joiner cid=3):
      3a. Queue initial character state (0x59/0x76/0x94/0x22/0x23/0x5E/0x28/0x29/
-         0x0B/0x5F/0x1D..0x1F/0x9C/0x9D); SrvLoadClientAct@0x0052C210 queues
-         12-byte S2C 0x03 LoadAct and sets client->state ← 2.
-     3b. PlayerPlaceInAct@0x005394A0 places unit, queues map/unit sync
-         (0x07/0x15/0x51/0x59/0x5B/...) and sets client->state ← 3.
-     3c. Next tick: ClientsRoomSync@0x0052D440 queues 1-byte S2C 0x04
-         LoadComplete and sets client->state ← 4 (enters net/messages loop).
+         0x0B/0x5F/0x1D..0x1F/0x9C/0x9D); SrvLoadClientAct queues
+         12-byte S2C 0x03 LoadAct and sets client.state ← 2.
+     3b. PlayerPlaceInAct places unit, queues map/unit sync
+         (0x07/0x15/0x51/0x59/0x5B/...) and sets client.state ← 3.
+     3c. Next tick: ClientsRoomSync queues 1-byte S2C 0x04
+         LoadComplete and sets client.state ← 4 (enters net/messages loop).
 ```
 
 #### G2. `S2C 0xB4` refusal codes and client error mapping
 
-- [I] **Refusal code table (`fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0`).** `SendJoinRejectB4` sends 5 bytes `{0xB4, u32 LE reason}`. `CltHandleJoinRejectB4` maps `reason` via jump table `0x0045C7E8` (`1..26`, default `0x09` at `0x0045C7DD`) into client UI error screen IDs passed to `0x0044E380(err_id)`. (fn:sub_0053B260_SendJoinRejectB4@0x0053B260, fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0, 0x0045C7E8)
+- [I] **Refusal code table (`fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0`).** `SendJoinRejectB4` sends 5 bytes `{0xB4, u32 LE reason}`. `CltHandleJoinRejectB4` maps `reason` via its jump table (`1..26`, default `0x09`; 0x0045C7E8, 0x0045C7DD) into client UI error screen IDs passed to the UI error-screen setter (0x0044E380). (fn:sub_0053B260_SendJoinRejectB4@0x0053B260, fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0, 0x0045C7E8)
 
 | `0xB4` `reason` | Client error ID | Server trigger |
 |---:|---:|---|
-| `0x01..0x05` | `0x00..0x04` | `.d2s` loader error codes (`0x00534330` / [save/d2s](../save/d2s.md)) |
+| `0x01..0x05` | `0x00..0x04` | `.d2s` loader error codes (0x00534330 / [save/d2s](../save/d2s.md)) |
 | `0x06` | `0x05` | `SrvJoinPreCheck`: `game_token != 1`, no active game, bad/duplicate `char_name` |
 | `0x07..0x0D` | `0x0A..0x10` | `.d2s` loader / server error codes |
 | `0x0E` (`14`) | `0x11` | `PlayerLoadFromClient`: missing or incomplete `.d2s` upload buffer |
@@ -513,17 +513,17 @@ SrvHandleEnterGame6B(client):
 | `0x13` (`19`) | `0x16` | `ClientAddPlayerToGame`: Softcore character in Hardcore game |
 | `0x14` (`20`) | `0x17` | `ClientAddPlayerToGame`: Hardcore character in Softcore game |
 | `0x15` (`21`) | `0x18` | `ClientAddPlayerToGame`: Dead Hardcore character |
-| `0x16` (`22`) | `0x09` (default) | Unmapped slot in jump table `0x0045C7E8` → falls through to default `0x09` |
+| `0x16` (`22`) | `0x09` (default) | Unmapped slot in jump table (0x0045C7E8) → falls through to default `0x09` |
 | `0x17` (`23`) | `0x19` | `ClientAddPlayerToGame`: Classic character in Expansion game |
 | `0x18` (`24`) | `0x1A` | `ClientAddPlayerToGame`: Expansion character or class `>= 5` in Classic game |
-| `0x19..0x1A` | `0x1B..0x1C` | Jump table `0x0045C7D3` / `0x0045C7C9` (non-LAN / ladder / flag error) |
-| `0` or `> 0x1A` | `0x09` (default) | Default handler `0x0045C7DD` |
+| `0x19..0x1A` | `0x1B..0x1C` | Jump-table arms (0x0045C7D3, 0x0045C7C9; non-LAN / ladder / flag error) |
+| `0` or `> 0x1A` | `0x09` (default) | Default handler (0x0045C7DD) |
 
 #### G3. Clean game leave (`C2S 0x69`) and exact S2C wire order
 
 ```
 SrvLeaveGame69(client):                                                          [C] (0x005303D0..0x0053058F, run:2026-12-20-lan-wire)
-  1. Verify client->state = 4 (0x0052C8E0).
+  1. Verify client.state = 4 (0x0052C8E0).
   2. Save all active clients (0x0052CA10), serializing updated .d2s buffers
      (also queuing throttled 0xB3 save-backs for remaining peers).
   3. ClientQueuePacket(client, { 0x05 })          ; UnloadComplete (buffered)
@@ -536,7 +536,7 @@ SrvLeaveGame69(client):                                                         
   7. ClientFlushPackets(client, forceAll = 1)     ; flushes buffered {0x05, 0x06}:
                                                   ; compressed wire 03 61 08 (0x005304A6)
   8. Broadcast S2C 0x5C (PlayerLeftGame) and S2C 0x5A (EventMessage) to peers.
-  9. Sleep(100 ms) (0x00530572) [I]; close TCP socket (0x0052B570) -> DISC -> Q0 0x70.
+  9. Sleep(100 ms) (0x00530572) [I]; close TCP socket (0x0052B570) → DISC → Q0 0x70.
 ```
 
 - [C] **Actual S2C wire order on `C2S 0x69`.** Because `0x05` and `0x06` are buffered in the client batch queue while `0xB3` and `0xB0` are transmitted directly via `NetSendToClient(flags=0)` prior to the final `ClientFlushPackets`, the actual S2C TCP wire sequence is **`S2C 0xB3` (all chunks) → `S2C 0xB0` (`03 20 80`) → flushed `S2C 0x05 0x06` (`03 61 08`) → `DISC` (`Q0 0x70`)**, confirmed on both joiner `cid=3` and host `cid=1` in `run:2026-12-20-lan-wire`. (fn:sub_005303D0_SrvLeaveGame69@0x005303D0, 0x00530481, 0x005304A6, fn:sub_0053B220_SendGameEndB0@0x0053B220, run:2026-12-20-lan-wire)
@@ -551,7 +551,7 @@ SrvLeaveGame69(client):                                                         
 
 ### Example 1: `S2C 0x02` (`GameLogonSuccess`) → wire `02 5C`
 
-Source: `run:2026-12-20-net-huffman-emu` (case `tcp_comp_1b_0x02_is_025c`) and `run:2026-12-20-lan-wire`.
+Traced in both emulation (`tcp_comp_1b_0x02_is_025c`) and live LAN capture (run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire).
 
 1. Input batch: 1 byte `{ 0x02 }` (`S2C 0x02`, `GameLogonSuccess`). [C] (`run:2026-12-20-net-huffman-emu`)
 2. `g_NetHuffBitLens[0x02] = 6`, `g_NetHuffCodes[0x02] = 0x17` (`010111₂`). Packing MSB-first into one byte and zero-padding the 2 trailing LSBs gives `01011100₂ = 0x5C` (`comp_len = 1`). [C] (`data:g_NetHuffBitLens@0x007076C0`, `fn:sub_0040B1B0_HuffmanCompress@0x0040B1B0`, `run:2026-12-20-net-huffman-emu`)
@@ -559,7 +559,7 @@ Source: `run:2026-12-20-net-huffman-emu` (case `tcp_comp_1b_0x02_is_025c`) and `
 
 ### Example 2: `0xF0` header boundary and 2-byte big-endian frames
 
-Source: `run:2026-12-20-net-huffman-emu` (`netsend_tcp`) and `run:2026-12-20-lan-wire` (`17` live 2-byte headers).
+Traced in both emulation (`netsend_tcp`) and `17` live 2-byte headers (run:2026-12-20-net-huffman-emu, run:2026-12-20-lan-wire).
 
 - `comp_len = 238` → `total = 239 < 0xF0` → 1-byte header `EF` (`239` wire bytes total). [C] (`fn:sub_0052B330_NetSendToClient@0x0052B330`, `run:2026-12-20-net-huffman-emu`)
 - `comp_len = 239` → `comp_len + 1 = 240 >= 0xF0` → `total = 241` (`0x00F1`) → 2-byte header **`F0 F1`** (`241` wire bytes; `240` is never emitted). [C] (`fn:sub_0052B330_NetSendToClient@0x0052B330`, `run:2026-12-20-net-huffman-emu`)
@@ -568,7 +568,7 @@ Source: `run:2026-12-20-net-huffman-emu` (`netsend_tcp`) and `run:2026-12-20-lan
 
 ### Example 3: `1,430`-byte `.d2s` upload (`C2S 0x6C`) and save-back (`S2C 0xB3`)
 
-Source: `run:2026-12-20-lan-wire` (`MpNovaHost.d2s`, `1,430` B, sha256 `1a3e95eb…`; `MpTankJoin.d2s`, `1,430` B, sha256 `a3dc1446…`).
+Two `1,430`-byte character saves (`MpNovaHost.d2s`, `MpTankJoin.d2s`) traced across join and exit (run:2026-12-20-lan-wire).
 
 1. `1,430 = 5 × 255 + 155`: `CltSendSaveUpload6C` emits `6` raw C2S `0x6C` packets with `chunk_len` values `[255, 255, 255, 255, 255, 155]` and wire lengths `[262, 262, 262, 262, 262, 162]` (`chunk_len + 7`, including the 1-byte uninitialized stack pad `0xBA`/`0x67`), totaling `1,472` C2S bytes. Reassembling `pkt[6 ..< 6 + chunk_len]` matches both `in-host.d2s` and `in-join.d2s` byte-for-byte. [C] (`fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0`, `fn:sub_00538CE0_ClientAppendSaveChunk@0x00538CE0`, `run:2026-12-20-lan-wire`)
 2. On joiner `C2S 0x69` exit, the server saves both clients, drains `6` `S2C 0xB3` chunks `[255, 255, 255, 255, 255, 155]` directly to `cid=3` (followed by `03 20 80` = `0xB0` and `03 61 08` = `0x05 0x06`) matching `out-join.d2s` (`951fe6d0…`), and streams `6` throttled `S2C 0xB3` chunks to host `cid=1` during play (plus `6` more on host exit) matching `out-host.d2s` (`5ab1aca7…`) byte-for-byte. [C] (`fn:sub_0052E110_SendSaveStreamB3@0x0052E110`, `fn:sub_005303D0_SrvLeaveGame69@0x005303D0`, `run:2026-12-20-lan-wire`)
@@ -583,7 +583,7 @@ Source: `run:2026-12-20-lan-wire` (`MpNovaHost.d2s`, `1,430` B, sha256 `1a3e95eb
 - [I] **`C2S 0x6C` emits a 7-byte `chunk_len == 0` trailing packet when `total_size mod 255 == 0`.** Because `CltSendSaveUpload6C` always sends the remainder packet unconditionally after the `total_size ÷ 255` full chunks, an exact multiple of `255` bytes produces a trailing 7-byte packet with `chunk_len = 0` plus its 1 pad byte. (`fn:sub_004781D0_CltSendSaveUpload6C@0x004781D0`)
 - [C] **On `C2S 0x69` exit, `S2C 0xB3` and `0xB0` arrive on the wire before `S2C 0x05 0x06`.** `SrvLeaveGame69` buffers `0x05` and `0x06` in the batch queue while sending `0xB3` and `0xB0` directly via `NetSendToClient(flags=0)` before the final `ClientFlushPackets`, so the wire order is `0xB3` → `0xB0` (`03 20 80`) → `0x05 0x06` (`03 61 08`) → `DISC`. (`fn:sub_005303D0_SrvLeaveGame69@0x005303D0`, `0x00530481`, `0x005304A6`, `fn:sub_0053B220_SendGameEndB0@0x0053B220`, `run:2026-12-20-lan-wire`)
 - [I] **Dead `S2C 0xAF 0x81` custom-table branch has an off-by-one read at `pkt + 1`.** In `CltStreamFrame`, the unused `pkt[1] == 0x81` branch unpacks 128 nibble bytes from `pkt + 1` instead of `pkt + 2`, consuming the `0x81` flag byte as symbol `0`/`1` and ignoring byte `129`; stock 1.14d servers never send `0xAF 0x81`. (`fn:sub_0052A8D0_CltStreamFrame@0x0052A8D0`, `0x0052A991`, `0x0052A9A5`)
-- [I] **Dead or server-only pre-game/system opcodes (`0x6A`, `0x6E`, `0x6F`, `0xB1`, `0xB2`) and unmapped `0xB4` reason `0x16`.** In 1.14d, `C2S 0x6A` (`CltSendGameListQuery6A`, `0` callers), `0x6E`, `0x6F` (size `0`), `S2C 0xB1` (size `0`), and `0xB2` (ignored by client, 32 B uninitialized stack) are unused; `S2C 0xB4` reason `0x16` (`22`) is unmapped in jump table `0x0045C7E8` and falls through to default UI error `0x09`. (`fn:sub_00478010_CltSendGameListQuery6A@0x00478010`, `fn:sub_00530270_SrvHandleDrop6E@0x00530270`, `fn:sub_0053B1B0_SendJoinInfoB2@0x0053B1B0`, `fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0`, `0x0045C7E8`)
+- [I] **Dead or server-only pre-game/system opcodes (`0x6A`, `0x6E`, `0x6F`, `0xB1`, `0xB2`) and unmapped `0xB4` reason `0x16`.** In 1.14d, `C2S 0x6A` (`CltSendGameListQuery6A`, `0` callers), `0x6E`, `0x6F` (size `0`), `S2C 0xB1` (size `0`), and `0xB2` (ignored by client, 32 B uninitialized stack) are unused; `S2C 0xB4` reason `0x16` (`22`) is unmapped in the rejection jump table (0x0045C7E8) and falls through to default UI error `0x09`. (`fn:sub_00478010_CltSendGameListQuery6A@0x00478010`, `fn:sub_00530270_SrvHandleDrop6E@0x00530270`, `fn:sub_0053B1B0_SendJoinInfoB2@0x0053B1B0`, `fn:sub_0045C6D0_CltHandleJoinRejectB4@0x0045C6D0`, `0x0045C7E8`)
 
 ## Evidence
 

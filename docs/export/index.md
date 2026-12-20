@@ -10,12 +10,14 @@ behaviour in our own words. See [About](about.md).
 
 ## What is here
 
-The topic pages and a glossary, in plain prose with small worked numbers, tables and diagrams. Each page says in
-words how sure we are of what it states; [How to read the tags](reading-the-tags.md) explains the wording.
+The site holds two layers of documentation, plus a glossary and a quirks catalogue: plain-prose topic pages with small
+worked numbers, tables, diagrams and interactive illustrations, and detailed subsystem specifications with step-by-step
+rules and pseudocode. Each page says in words how sure we are of what it states;
+[How to read the tags](reading-the-tags.md) explains the wording.
 
-Some pages mention the project's detailed specifications. Those are not part of this site yet, so the mentions are
-plain text without a link. This site is also a simplified edition: where a passage could not be published as written,
-it was left out. [About](about.md) says what that means, and how the diagrams and animations are drawn.
+This site is a simplified, redacted edition of the working documentation: internal notes, binary addresses and passages
+that could not be published as written are left out, and links to pages outside this site appear as plain text.
+[About](about.md) says what that means, and how the diagrams and animations are drawn.
 
 ## Where to start
 
@@ -57,6 +59,12 @@ order, or jump to the topic you need. The [Glossary](../glossary.md) explains th
 - [Monster AI](../wiki/monster-ai.md)
 - [The server frame](../wiki/server-frame.md)
 - [In-game messages: how client and server talk](../wiki/messages.md)
+
+### Client and media
+
+- [Client visuals: sprites, overlays, effects and world rendering](../wiki/visuals.md)
+- [Client audio: sound engine, spatial mixer, music and NPC speech](../wiki/audio.md)
+- [Client interface: tooltips, automap, UI panels and movement prediction](../wiki/interface.md)
 
 ### Reference
 

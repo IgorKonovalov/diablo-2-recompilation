@@ -63,9 +63,9 @@ scrolling NPC speech box and item/skill tooltip.
 
 | Anchor | Used for |
 |---|---|
-| `fmt:font-tbl` (`Woo!` header `+0x08 u16 count`, `+0x0A u8 height`) | Glyph count for binary search (`FONT_LookupGlyphBSearch`) and font line height |
-| `fmt:font-tbl` (`Woo!` glyph record `+0x00 u16 code`, `+0x03 u8 width`, `+0x08 u16 frame`) | Binary-search key, horizontal advance in pixels, and `.dc6` frame index |
-| `fmt:font-tbl` (`KAMAP` `default.map`: `ranges`, `pairs`, `indices`) | Wide-byte classification (`UNICODE_IsWideByte`) and unreferenced ANSI↔UTF-16 converters |
+| [font-tbl.md](../../formats/font-tbl.md) (`Woo!` header `+0x08 u16 count`, `+0x0A u8 height`) (fmt:font-tbl) | Glyph count for binary search (`FONT_LookupGlyphBSearch`) and font line height |
+| [font-tbl.md](../../formats/font-tbl.md) (`Woo!` glyph record `+0x00 u16 code`, `+0x03 u8 width`, `+0x08 u16 frame`) (fmt:font-tbl) | Binary-search key, horizontal advance in pixels, and `.dc6` frame index |
+| [font-tbl.md](../../formats/font-tbl.md) (`KAMAP` `default.map`: `ranges`, `pairs`, `indices`) (fmt:font-tbl) | Wide-byte classification (`UNICODE_IsWideByte`) and unreferenced ANSI↔UTF-16 converters |
 | `fmt:dc6` (`data/local/font/latin/*.dc6`, `DATA\GLOBAL\UI\Font\MonsterIndicators`) | `1×256` glyph pixel atlases; monster-icon frames for `ÿm` in `FONT_DrawTextClipped` |
 | `fmt:palette` (`pal.pl2 + 0x6B600` `text_colors` 39 B, `+ 0x6B627` `text_shifts` 3 328 B) | 13 RGB text colours and 13 × 256-byte 2D palette-shift tables for `ÿc0..ÿc<` |
 | `fn:LNG_GetLanguageIndex@0x00525150` ([data/strings § H](../data/strings.md#h-language)) | Language index (`0..12`+) selecting charset directory, lookup routine, line ratios and word-break rules |
@@ -92,7 +92,7 @@ scrolling NPC speech box and item/skill tooltip.
 
 #### Stock font registry (`data:g_FontNames@0x006DC980`)
 
-Basenames `[I]` (`0x006DC980..0x006DC9B7`); shipped Latin `Woo!` `height` (`+0x0A`) `[C]` (`tools/font_tbl.py survey`).
+Basenames [I] (0x006DC980..0x006DC9B7); shipped Latin `Woo!` `height` (`+0x0A`) [C] (fmt:font-tbl).
 
 | Font ID | Basename | Latin `Woo!` `height` (`+0x0A`) | Tag |
 |---:|---|---:|---|
@@ -128,25 +128,25 @@ Basenames `[I]` (`0x006DC980..0x006DC9B7`); shipped Latin `Woo!` `height` (`+0x0
 
 | Index | Escape | RGB | Common role | Tag |
 |---:|---|---|---|---|
-| `0` | `ÿc0` | `#FFFFFF` | White (normal; unshifted in 2D) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `1` | `ÿc1` | `#FF4D4D` | Red | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `2` | `ÿc2` | `#00FF00` | Bright green (set) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `3` | `ÿc3` | `#6969FF` | Blue (magic) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `4` | `ÿc4` | `#C7B377` | Gold (unique) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `5` | `ÿc5` | `#696969` | Grey (socketed/ethereal) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `6` | `ÿc6` | `#000000` | Black (`text_shifts[6]` is all-zero) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `7` | `ÿc7` | `#D0C27D` | Tan / light gold | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `8` | `ÿc8` | `#FFA800` | Orange (crafted) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `9` | `ÿc9` | `#FFFF64` | Yellow (rare) | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `10` | `ÿc:` | `#008000` | Dark green | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `11` | `ÿc;` | `#AE00FF` | Purple | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
-| `12` | `ÿc<` | `#00C800` | Medium green | [I] (`0x007434D8`, `fn:PALETTE_BuildPl2@0x00606930`) |
+| `0` | `ÿc0` | `(255, 255, 255)` | White (normal; unshifted in 2D) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `1` | `ÿc1` | `(255, 77, 77)` | Red | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `2` | `ÿc2` | `(0, 255, 0)` | Bright green (set) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `3` | `ÿc3` | `(105, 105, 255)` | Blue (magic) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `4` | `ÿc4` | `(199, 179, 119)` | Gold (unique) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `5` | `ÿc5` | `(105, 105, 105)` | Grey (socketed/ethereal) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `6` | `ÿc6` | `(0, 0, 0)` | Black (`text_shifts[6]` is all-zero) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `7` | `ÿc7` | `(208, 194, 125)` | Tan / light gold | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `8` | `ÿc8` | `(255, 168, 0)` | Orange (crafted) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `9` | `ÿc9` | `(255, 255, 100)` | Yellow (rare) | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `10` | `ÿc:` | `(0, 128, 0)` | Dark green | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `11` | `ÿc;` | `(174, 0, 255)` | Purple | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
+| `12` | `ÿc<` | `(0, 200, 0)` | Medium green | [I] (0x007434D8, fn:PALETTE_BuildPl2@0x00606930) |
 
 #### Other constants
 
 | Name | Value | Anchor | Tag |
 |---|---|---|---|
-| `g_FontValidCharBitmap` | `u32[8]` = `{0x00000000, 0xFFFFFFFF, 0xFFFFFFFF, 0x7FFFFFFF, 0x00060000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}` | `data:g_FontValidCharBitmap@0x006DC9B8`, `run:2026-12-20-fonts-emu` | [C] |
+| `g_FontValidCharBitmap` | `u32[8]` 256-bit bitmap with bits set for `0x20..0x7E`, `0x91..0x92` and `0xA0..0xFE` (`192` accepted, `64` rejected) | `data:g_FontValidCharBitmap@0x006DC9B8`, `run:2026-12-20-fonts-emu` | [C] |
 | CJK kinsoku forbidden-start set | `{U+2026, U+3001, U+3002, U+FF01, U+FF0C, U+FF0E, U+FF1F, U+FF61, U+FF64}` | `fn:UNICODE_IsWordBreak@0x00526D30`, `run:2026-12-20-fonts-emu` | [C] |
 | `FONT_LookupGlyphBSearch` iteration cap | `1 001` iterations (`iters <= 1000` after increment) | `fn:FONT_LookupGlyphBSearch@0x00501690`, `run:2026-12-20-fonts-emu` | [C] |
 | LRU sweep interval / idle eviction | `> 600` ticks (~614.4 s) / `> 240` ticks (~245.76 s), tick = `GetTickCount() >> 10` | `fn:FONT_SetFont@0x00502EF0` | [I] |
@@ -157,11 +157,11 @@ Basenames `[I]` (`0x006DC980..0x006DC9B7`); shipped Latin `Woo!` `height` (`+0x0
 
 ```mermaid
 flowchart TD
-  Init["FONT_Init (0x00502C60)"] --> Lang["LNG_GetLanguageIndex (0x00525150)"]
+  Init["FONT_Init"] --> Lang["LNG_GetLanguageIndex"]
   Lang -->|"0..5 (ENG..ITA)"| Lat["g_FontCharsetDir = Latin\\<br/>lookup = FONT_LookupGlyphLatin"]
   Lang -->|"6..11, default"| NonLat["charset dir per switch<br/>lookup = FONT_LookupGlyphBSearch"]
   Lang -->|"12 (ENG/HAN)"| KorChat["g_FontCharsetDir = LATIN\\, override = 1<br/>ID 13 uses KOR\\ + BSearch; 0..12 use Latin"]
-  Set["FONT_SetFont (0x00502EF0)"] --> Lazy{"g_Fonts[id].pDC6 == NULL?"}
+  Set["FONT_SetFont"] --> Lazy{"g_Fonts[id].pDC6 == NULL?"}
   Lazy -->|yes| Load["BuildDc6Path + LoadDC6<br/>FONT_LoadTbl (FILE_LoadWhole)<br/>pTblHeader = raw, pTblGlyphs = raw + 0x0C"]
   Lazy -->|no| Tick["Update dwLastUseTick"]
   Load --> Lru{"elapsed > 600 ticks?"}
@@ -210,15 +210,15 @@ A2. FONT_SetFont(id: i32) → i32:                                              
 ```
 
 - A3. **Only five `Woo!` fields are read by `Game.exe`; all eight companion ASCII files are unreferenced.**
-  Across every image xref to `data:g_Fonts@0x00841DA8`, `0x00841DAC`, `0x00841DB0`, `0x00841DB4`,
+  Across every image xref to `data:g_Fonts@0x00841DA8` (and its entry fields; 0x00841DAC, 0x00841DB0, 0x00841DB4),
   `data:g_pCurrentFontEntry@0x00841D88` and `data:g_pfnFontLookup@0x00841DA0`, `Game.exe` reads only header
-  `+0x08` (`u16 count`, `0x005016AE`), header `+0x0A` (`u8 height`, 13 sites in `0x00501A16..0x0050316E`),
-  glyph `+0x00` (`u16 code`, `0x005016D9`), glyph `+0x03` (`u8 width`, all 15 lookup call sites) and glyph
+  `+0x08` (`u16 count`, 0x005016AE), header `+0x0A` (`u8 height`, 13 sites) (0x00501A16–0x0050316E),
+  glyph `+0x00` (`u16 code`; 0x005016D9), glyph `+0x03` (`u8 width`, all 15 lookup call sites) and glyph
   `+0x08` (`u16 frame`, all 9 draw sites). Header `+0x00..+0x07` (`"Woo!"`, `version`), header `+0x0B`
   (`unk_0b`) and glyph `+0x02`, `+0x04` (`glyph.height`), `+0x05`, `+0x06..+0x07`, `+0x0A..+0x0D` are never
   read. Case-insensitive ASCII and UTF-16LE scans of `Game.exe` find zero references to `default.tbl`,
-  `fonter.tbl`, `readme.txt` or any of the five `<font>.txt` width lists. [I] (`fn:FONT_LoadTbl@0x00501580`,
-  `0x00501580..0x005031CF`, [client/0001 § 1](../../findings/client/0001-fonts-and-text-layout.md#1-font-registry-language-to-charset-dispatch-and-woo-tbl-loader))
+  `fonter.tbl`, `readme.txt` or any of the five `<font>.txt` width lists. [I] (fn:FONT_LoadTbl@0x00501580,
+  0x00501580..0x005031CF, [client/0001 § 1](../../findings/client/0001-fonts-and-text-layout.md#1-font-registry-language-to-charset-dispatch-and-woo-tbl-loader))
 
 ### B. Glyph lookup and missing-glyph fallback
 
@@ -326,16 +326,16 @@ C1. FONT_DrawText(str: u16*, x: i32, y: i32, box_w: i32, color: i32, centered: i
   `fn:GDI_DrawFont@0x006C85A0`), `color = 0` passes a `NULL` shift table (unshifted white pixels); any `color ≠ 0`
   indexes `*(D2GfxPaletteTables + 0xD0 + color × 4)`, so `1..12` select `text_shifts[1..12]` while negative
   `color` values from `C1` read backward into `selected_shift` (`-1`, `ÿc/`), `inv_color_vars[15..0]`
-  (`-2..-17`) and `light_levels[31..1]` (`-18..-48`). [I] (`fn:PALETTE_PushTables@0x004FB010`,
-  `fn:PALETTE_LoadAct@0x004FB1E0`, `fn:DDRAW_DrawFont@0x005120A0`, `0x00512130..0x00512160`,
-  `fn:GDI_DrawFont@0x006C85A0`, `0x006C8630..0x006C8660`)
+  (`-2..-17`) and `light_levels[31..1]` (`-18..-48`). [I] (fn:PALETTE_PushTables@0x004FB010,
+  fn:PALETTE_LoadAct@0x004FB1E0, fn:DDRAW_DrawFont@0x005120A0, 0x00512130..0x00512160,
+  fn:GDI_DrawFont@0x006C85A0, 0x006C8630..0x006C8660)
 - C3. **Draw variants and dead code.** `fn:FONT_DrawTextEx@0x00501C30` shares `C1`'s exact `ÿc` parser
-  (`0x00501CC2..0x00501D0C`) but takes a caller-supplied draw mode (`param_4` instead of `5`) and steps `y` on
+  (0x00501CC2..0x00501D0C) but takes a caller-supplied draw mode (`param_4` instead of `5`) and steps `y` on
   `'\n'` by `-(height × 16) ÷ 10` (ignoring `g_FontLineSpacingNum`). `fn:FONT_DrawTextClippedX@0x00501FE0`
-  shares `C1`'s `ÿc` parser (`0x00502077..0x005020C1`) with horizontal clipping. `fn:FONT_DrawTextNoColor@0x00502190`
-  (called only by unreferenced `0x005023A0`) skips 3 units on `0x00FF` but contains an unconditional backward
-  jump (`0x00502238`, `0x00502267`) that never terminates whenever `len > 0`. [I]
-  (`fn:FONT_DrawTextEx@0x00501C30`, `fn:FONT_DrawTextClippedX@0x00501FE0`, `fn:FONT_DrawTextNoColor@0x00502190`)
+  shares `C1`'s `ÿc` parser (0x00502077..0x005020C1) with horizontal clipping. `fn:FONT_DrawTextNoColor@0x00502190`
+  (called only by an unreferenced wrapper; 0x005023A0) skips 3 units on `0x00FF` but contains an unconditional backward
+  jump (0x00502238, 0x00502267) that never terminates whenever `len > 0`. [I]
+  (fn:FONT_DrawTextEx@0x00501C30, fn:FONT_DrawTextClippedX@0x00501FE0, fn:FONT_DrawTextNoColor@0x00502190)
 
 ### D. Pixel-width and height measurement
 
@@ -467,7 +467,7 @@ F2. FONT_WrapText(str: u16*, outLines: i32*, maxWidth: i32) → WrapNode*:      
          end ← len
          while end > start and FONT_GetTextWidthN(&str[start], end − start + 1) > maxWidth:
            end ← end − 1
-       ; Allocate slice str[start .. end] (FONT_WrapAllocLine@0x005028E0, inlined on hard-break):
+       ; Allocate slice str[start .. end] (FONT_WrapAllocLine, inlined on hard-break):
        ; if slice starts with one ASCII _isspace char (0x09..0x0D, 0x20), drop that 1 char.
        append WrapNode(trimmed slice) to list
        *outLines ← *outLines + 1
@@ -478,8 +478,8 @@ F2. FONT_WrapText(str: u16*, outLines: i32*, maxWidth: i32) → WrapNode*:      
 - F3. **Text-box word wrapper (`TEXTBOX_AddLine` / `TEXTBOX_WrapAndAddLine`).** Separate from `FONT_WrapText`,
   editable/scrollable text boxes walk forward with `FONT_GetRawWidthN` (no `ÿc` stripping), record the last
   literal `0x0020` space, and split when raw width `>= box_w − 2 × margin` (minus `5` spaces' width when
-  continuation indent `param_2 = 2`), recursing on the head and tail. [I] (`fn:TEXTBOX_AddLine@0x004FC9B0`,
-  `fn:TEXTBOX_WrapAndAddLine@0x004FCDA0`, `0x004FC9B0..0x004FCFB0`)
+  continuation indent `param_2 = 2`), recursing on the head and tail. [I] (fn:TEXTBOX_AddLine@0x004FC9B0,
+  fn:TEXTBOX_WrapAndAddLine@0x004FCDA0, 0x004FC9B0..0x004FCFB0)
 
 ```
 F4. TEXTBOX_TruncateToWidth(str: u16*, maxWidth: i32):                        [C] (fn:TEXTBOX_TruncateToWidth@0x004FBEE0, run:2026-12-20-fonts-emu)
@@ -538,18 +538,18 @@ H2. UNICODE_MapToUnicode(code: u16) → i32:                                    
 
 - H3. **`default.map` is never read by `D2WinFont.cpp`; its four converters have zero callers.** Across all
   direct `CALL`/`JMP` instructions and 32-bit VA pointers in `Game.exe`, only `fn:UNICODE_LoadFontMap@0x00527790`
-  (called by `0x00525AF5`), `fn:UNICODE_FreeFontMap@0x00527720` (called by `0x00524FC9`) and
+  (0x00525AF5), `fn:UNICODE_FreeFontMap@0x00527720` (0x00524FC9) and
   `fn:UNICODE_CharCount@0x00527D50` → `fn:UNICODE_IsWideByte@0x005276E0` (7 callers in `STRTABLE`) are live.
   `fn:UNICODE_AnsiToUnicode@0x00527B50` (sole caller of `H2`), `fn:UNICODE_UnicodeToMap@0x00527B00`,
   `fn:UNICODE_UnicodeToAnsi@0x00527BE0` and `fn:UNICODE_AnsiByteLen@0x00527CA0` have `0` callers anywhere in
-  `Game.exe`. [I] (`0x005276E0..0x00527DB0`, [client/0001 § 2](../../findings/client/0001-fonts-and-text-layout.md#2-companion-ascii-files-and-defaultmap-kamap-callers))
+  `Game.exe`. [I] (0x005276E0..0x00527DB0, [client/0001 § 2](../../findings/client/0001-fonts-and-text-layout.md#2-companion-ascii-files-and-defaultmap-kamap-callers))
 
 ## Outputs
 
 - **Glyph lookup (`B1`, `B2`)**: pointer to a 14-byte `Woo!` glyph record (`+0x03 u8 width`, `+0x08 u16 frame`). [C] (`fn:FONT_LookupGlyphLatin@0x00501650`, `fn:FONT_LookupGlyphBSearch@0x00501690`, `run:2026-12-20-fonts-emu`)
 - **Measurement (`D1..D5`)**: pixel width or height as `i32`. [C] (`fn:FONT_GetTextWidthN@0x00501730`, `fn:FONT_GetTextWidth@0x00501840`, `fn:FONT_GetTextHeight@0x005019C0`, `run:2026-12-20-fonts-emu`)
-- **Coloured draw (`C1`)**: sequence of `fn:GFX_DrawFont@0x004F64B0(pDC6, frame, x, y, -1, 5, color)` calls where `color` is `i32` (`0..12`, or `< 0` on `p[2] < '0'`). [C] (`fn:FONT_DrawText@0x00501A80`, `run:2026-12-20-fonts-emu`)
-- **Word wrap (`F2`)**: singly-linked list of UTF-16 line nodes (`WrapNode*`) and `*outLines: i32`. [C] first line (`fn:FONT_WrapText@0x00502970`, `run:2026-12-20-fonts-emu`), [I] list linkage (`0x00502A10..0x00502C39`)
+- **Coloured draw (`C1`)**: sequence of `fn:GFX_DrawFont@0x004F64B0` calls `(pDC6, frame, x, y, -1, 5, color)` where `color` is `i32` (`0..12`, or `< 0` on `p[2] < '0'`). [C] (`fn:FONT_DrawText@0x00501A80`, `run:2026-12-20-fonts-emu`)
+- **Word wrap (`F2`)**: singly-linked list of UTF-16 line nodes (`WrapNode*`) and `*outLines: i32`. [C] first line (fn:FONT_WrapText@0x00502970, run:2026-12-20-fonts-emu), [I] list linkage (0x00502A10..0x00502C39)
 - **Truncation (`F4`, `F5`)**: in-place NUL-terminated UTF-16 string (and `keep: i32` for `F5`). [C] (`fn:TEXTBOX_TruncateToWidth@0x004FBEE0`, `fn:FONT_TruncateWithEllipsis@0x00503EC0`, `run:2026-12-20-fonts-emu`)
 - **Allowed-character check (`G1`)**: `bool` (`0` or `1`). [C] (`fn:FONT_IsValidChar@0x00502550`, `run:2026-12-20-fonts-emu`)
 
@@ -557,8 +557,7 @@ H2. UNICODE_MapToUnicode(code: u16) → i32:                                    
 
 Using shipped `data/local/font/latin/font16.tbl` (`height = 10`, Latin language `0`: `g_FontLineSpacingNum = 16`,
 `g_FontLineHeightNum = 16`, `FONT_LookupGlyphLatin`), where glyph widths are `'W'` = `16` (vs `.dc6` `14`),
-`'A'` = `12`, `'ÿ'` = `10`, `'c'` = `8`, `'1'` = `5`, `'8'` = `7` (reproduced by `tools/font_tbl.py` and
-corroborated by `run:2026-12-20-fonts-emu`):
+`'A'` = `12`, `'ÿ'` = `10`, `'c'` = `8`, `'1'` = `5`, `'8'` = `7` (run:2026-12-20-fonts-emu):
 
 1. **String `s = "ÿc1W\nÿc8A"` (`9` UTF-16 units) across all measurement functions:**
    - `FONT_GetTextWidth(s)` = **`16`** px: line 1 `"ÿc1W"` skips `ÿc1` → `'W'` = `16`; line 2 `"ÿc8A"` skips `ÿc8` → `'A'` = `12`; max = `16`. [C] (`fn:FONT_GetTextWidth@0x00501840`, `run:2026-12-20-fonts-emu`)
@@ -575,7 +574,7 @@ corroborated by `run:2026-12-20-fonts-emu`):
 
 ## Reimplementation notes
 
-- **`FONT_LoadTbl` does not validate `"Woo!"` or `version`, and `Game.exe` reads only five `Woo!` fields.** Across every binary xref, only header `count` (`+0x08`), header `height` (`+0x0A`), glyph `code` (`+0x00`), glyph `width` (`+0x03`) and glyph `frame` (`+0x08`) are read; `unk_0b`, `glyph.height`, all padding bytes, and all eight companion ASCII files (`default.tbl`, `fonter.tbl`, `readme.txt`, five `<font>.txt`) are never referenced. [I] (`fn:FONT_LoadTbl@0x00501580`, `0x00501580..0x005031CF`)
+- **`FONT_LoadTbl` does not validate `"Woo!"` or `version`, and `Game.exe` reads only five `Woo!` fields.** Across every binary xref, only header `count` (`+0x08`), header `height` (`+0x0A`), glyph `code` (`+0x00`), glyph `width` (`+0x03`) and glyph `frame` (`+0x08`) are read; `unk_0b`, `glyph.height`, all padding bytes, and all eight companion ASCII files (`default.tbl`, `fonter.tbl`, `readme.txt`, five `<font>.txt`) are never referenced. [I] (fn:FONT_LoadTbl@0x00501580, 0x00501580..0x005031CF)
 - **Missing-glyph fallback splits by lookup mode.** `FONT_LookupGlyphLatin` returns glyph `0` (`+0`) for `code > 0xFF`, whereas `FONT_LookupGlyphBSearch` caps its binary search at `1 001` iterations and returns glyph `31` (`+0x1B2`) on miss or `count = 0`. [C] (`fn:FONT_LookupGlyphLatin@0x00501650`, `fn:FONT_LookupGlyphBSearch@0x00501690`, `run:2026-12-20-fonts-emu`)
 - **Horizontal advance always uses `Woo!` `tbl.width`, never `.dc6` frame width.** Six shipped Latin glyphs have `tbl.width > dc6.width` (`'W'` in `font16`, `font24`, `font30`, `font42`, `fontexocet10`; `'w'` in `fontridiculous`), and five glyphs in `fontexocet8` have `tbl.width = 0`; measuring from `.dc6` dimensions breaks pixel widths. [C] (`fmt:font-tbl`, `fn:FONT_GetTextWidthN@0x00501730`, `run:2026-12-20-fonts-emu`)
 - **`FONT_DrawText` compares `color = p[2] - 0x30` signed `< 13`.** Codes `'0'..'<'` map to `0..12` and `>= '='` clamps to `0`, but codes `< '0'` (`'/'` = `-1`, `'-'` = `-3`, etc.) pass negative colour indices unchanged to `GFX_DrawFont`. [C] (`fn:FONT_DrawText@0x00501A80`, `0x00501B40`, `run:2026-12-20-fonts-emu`)
@@ -587,7 +586,7 @@ corroborated by `run:2026-12-20-fonts-emu`):
 - **`FONT_WrapText` appends an extra empty trailing line when a break lands on `end == len - 1`.** Because the outer loop tests `start <= len`, reaching `start = len` runs one final iteration that allocates an empty line node. [I] (`fn:FONT_WrapText@0x00502970`, `0x00502B45`, `0x00502C26`)
 - **Truncation breaks on `>= maxWidth` using raw (unstripped) widths.** Both `TEXTBOX_TruncateToWidth` and `FONT_TruncateWithEllipsis` measure with `FONT_GetRawWidthN` (no `ÿc` stripping) and stop at the first prefix `>= maxWidth` (not `>`), so an exact-width string is truncated. [C] (`fn:TEXTBOX_TruncateToWidth@0x004FBEE0`, `fn:FONT_TruncateWithEllipsis@0x00503EC0`, `run:2026-12-20-fonts-emu`)
 - **`FONT_IsValidChar` explicitly rejects `0xFF` before checking `g_FontValidCharBitmap`.** The 256-bit table allows 192 byte values (`0x20..0x7E`, `0x91..0x92`, `0xA0..0xFE`) and rejects 64 (`0x00..0x1F`, `0x7F..0x90`, `0x93..0x9F`, `0xFF`). [C] (`fn:FONT_IsValidChar@0x00502550`, `data:g_FontValidCharBitmap@0x006DC9B8`, `run:2026-12-20-fonts-emu`)
-- **`UNICODE_LoadFontMap` drops high bytes of `default.map` pairs, and the ANSI↔UTF-16 converters are dead.** `UNICODE_LoadFontMap` reads only bytes `+0` and `+2` of each 4-byte pair (`0x00527953..0x0052795E`); `D2WinFont.cpp` never reads `default.map`, and all four `pairs`/`indices` converters (`0x00527B00..0x00527CA0`) have zero callers in `Game.exe`. [I] (`fn:UNICODE_LoadFontMap@0x00527790`, `0x00527953`, `0x00527B00..0x00527CA0`)
+- **`UNICODE_LoadFontMap` drops high bytes of `default.map` pairs, and the ANSI↔UTF-16 converters are dead.** `UNICODE_LoadFontMap` reads only bytes `+0` and `+2` of each 4-byte pair (0x00527953..0x0052795E); `D2WinFont.cpp` never reads `default.map`, and all four `pairs`/`indices` converters (0x00527B00..0x00527CA0) have zero callers in `Game.exe`. [I] (fn:UNICODE_LoadFontMap@0x00527790, 0x00527953, 0x00527B00..0x00527CA0)
 - **`FONT_DrawTextEx` hard-codes `-16 / 10` newline spacing, and dead `FONT_DrawTextNoColor` loops forever.** `FONT_DrawTextEx` ignores `g_FontLineSpacingNum`; unreferenced `FONT_DrawTextNoColor` (called only by dead `0x005023A0`) never terminates when `len > 0`. [I] (`fn:FONT_DrawTextEx@0x00501C30`, `fn:FONT_DrawTextNoColor@0x00502190`, `0x00502238`, `0x00502267`)
 
 ## Evidence

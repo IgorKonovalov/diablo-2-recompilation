@@ -19,8 +19,8 @@ ping-scaled Chebyshev tolerances with squared-distance velocity lookahead in `fn
 and reconciles desyncs without smooth interpolation via `C2S 0x5F` (`PlayerPosSync`) and `S2C 0x15` (`ReassignUnit`)
 hard teleports.
 
-Scope is [ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md): wall-clock OS sleep/vsync pacing stays
-out of scope while fixed `40` ms tick math, frame-skip caps, packet unpacking and reconciliation rules are specified.
+Wall-clock OS sleep/vsync pacing stays out of scope while fixed `40` ms tick math, frame-skip caps, packet unpacking
+and reconciliation rules are specified ([ADR-0040](../../adrs/0040-scope-client-presentation-rendering-ui.md)).
 
 ## Entry points
 
@@ -46,7 +46,7 @@ out of scope while fixed `40` ms tick math, frame-skip caps, packet unpacking an
 | State | Type | Source |
 |---|---|---|
 | `data:g_ClientFrameMs@0x0070EF1C` | `u32` (`40` ms) | Fixed `25` Hz simulation tick period |
-| `DAT_007A0610` (`gameMode`) | `u32` | `0` = Single-Player (direct server `DynamicPath` mirror), `1` = Open Host, `>= 2` = Multiplayer client |
+| `g_GameType` (`gameMode`; 0x007A0610) | `u32` | `0` = Single-Player (direct server `DynamicPath` mirror), `1` = Open Host, `>= 2` = Multiplayer client |
 | `data:g_CltStepFactor@0x007A04C4` | `i32` (`0`) | Has `0` writers in `Game.exe`; `fn:sub_006502D0_PathVelocityStep@0x006502D0` substitutes `0x400` (`1.0` full step) |
 | `data:g_ClientPing@0x007A04A4` | `u32` (ms) | Read by `fn:sub_0044CE60_ClientGetPing@0x0044CE60` to scale local-player reconciliation tolerances |
 | `data:g_ClientPlayerModeFlags@0x00711E00` | `{i32 stepFlag, i32 animFlag, i32 endFlag}[20]` | Per-mode flags selecting `ClientPlayerStep` (`Walk 2`, `Run 3`, `TownWalk 6`, `Knockback 19`) and `UNIT_AnimAdvance` |
@@ -119,7 +119,7 @@ B1. LSB-first bit layouts (after the 8-bit opcode byte; net/messages):          
 B2. Asymmetric DecodeVel8 and handoff to ClientPosReconcile:                              [C] (fn:sub_0045DC50_CltPkt96WalkVerify@0x0045DC50, fn:sub_0045D9B0_CltPkt18LifeManaStam@0x0045D9B0, fn:sub_0045DB20_CltPkt95LifeMana@0x0045DB20, run:2026-12-20-ui-prediction-emu, run:2026-12-20-client-ui-live)
   1. Write stat 10 (stamina) ← stam << 8 (and hp << 8, mp << 8 on 0x18/0x95).
   2. Decode signed 8-bit velocity using STRICT > 0x80 (NOT >= 0x80!):
-       velX: i32 ← (vx > 0x80) ? (vx - 256) : vx                                          ; raw 0x80 -> +128, NOT -128! (vel8_signed_0x80 fails 2)
+       velX: i32 ← (vx > 0x80) ? (vx - 256) : vx                                          ; raw 0x80 → +128, NOT -128! (vel8_signed_0x80 fails 2)
        velY: i32 ← (vy > 0x80) ? (vy - 256) : vy
        predX: u16 ← (u16)(srvX + velX)                                                    ; wraps mod 65 536
        predY: u16 ← (u16)(srvY + velY)
@@ -144,8 +144,8 @@ flowchart TD
   VIS -->|"Both X, Y differ AND both off-screen"| DESYNC
   DESYNC --> LOC{"unit == g_ClientPlayer?"}
   LOC -->|yes| C5F["Emit C2S 0x5F (curX, curY) — NO local teleport"]
-  LOC -->|"no, type == 0 (remote player)"| RSNAP["RemotePlayerSnap (0x00463180) to (srvX, srvY)"]
-  LOC -->|"no, type != 0 (monster)"| MSNAP["PathTeleport (0x00650C60) to (srvX, srvY)"]
+  LOC -->|"no, type == 0 (remote player)"| RSNAP["RemotePlayerSnap to (srvX, srvY)"]
+  LOC -->|"no, type != 0 (monster)"| MSNAP["PathTeleport to (srvX, srvY)"]
 ```
 
 **No smooth position interpolation exists in `Game.exe`** (`[C]` `fn:sub_004804E0_ClientPosReconcile@0x004804E0`, `run:2026-12-20-ui-prediction-emu`, `run:2026-12-20-client-ui-live`).
@@ -185,7 +185,7 @@ C1. ClientPosReconcile(unit, srvX: i32, srvY: i32, recMode: i32, predX: i32, pre
        - Remote player (type = 0): immediately call RemotePlayerSnap(unit, srvX, srvY).
        - Monster (type ≠ 0): immediately call PathTeleport(unit, srvX, srvY).
 
-C2. S2C 0x15 (ReassignUnit, CltPkt15Reassign@0x0045D160):                                 [C] (fn:sub_0045D160_CltPkt15Reassign@0x0045D160, fn:sub_004654C0_ClientUnitSetPos@0x004654C0, fn:sub_004DBFE0_ScreenFadeIn500Ms@0x004DBFE0, run:2026-12-20-client-ui-live)
+C2. S2C 0x15 (ReassignUnit, CltPkt15Reassign):                                            [C] (fn:sub_0045D160_CltPkt15Reassign@0x0045D160, fn:sub_004654C0_ClientUnitSetPos@0x004654C0, fn:sub_004DBFE0_ScreenFadeIn500Ms@0x004DBFE0, run:2026-12-20-client-ui-live)
   1. Unconditionally hard-teleports target unit to (srvX, srvY) via ClientUnitSetPos
      (no distance threshold, no smoothing; 8/8 live s2c15_setpos).
   2. When snap_mode != 0 (flash byte in net/messages) and target is the local player,
@@ -199,7 +199,7 @@ C2. S2C 0x15 (ReassignUnit, CltPkt15Reassign@0x0045D160):                       
 
 ## Worked example
 
-From `run:2026-12-20-client-ui-live` (`UiTestSor`, `r80p3-s2-8031-ui_tooltips_automap.log` & `r80p3-s2-5501-act1_catacombs_combat.log`) and `run:2026-12-20-ui-prediction-emu`:
+Observed in live play (`UiTestSor`) and emulation (run:2026-12-20-client-ui-live, run:2026-12-20-ui-prediction-emu):
 
 1. **Local player accept within Chebyshev threshold:** While running (`mode = 3`, `ping = 16` ms → `pingTerm = (16 + 50) >> 7 = 0`, `thresh = 7 + 0 = 7`), client is at `(4 873, 4 228)` and server reports `(4 873, 4 227)` (`|dx| = 0, |dy| = 1 ≤ 7`): `ClientPosReconcile` accepts the client position with no correction (`[C]` `run:2026-12-20-client-ui-live`).
 2. **`S2C 0x15` hard teleport + `500` ms fade-in:** Taking the Rogue Encampment waypoint to Catacombs Level 2 delivers `15 00 01 00 00 00 f6 57 b7 19 01` (`utype = 0`, `uid = 1`, `sx = 22 518`, `sy = 6 583`, `snap = 1`), calling `ClientUnitSetPos(22 518, 6 583)` and `ScreenFadeIn500Ms` (`[C]` `run:2026-12-20-client-ui-live`).
