@@ -4,7 +4,7 @@
 data tables and the algorithms in `Game.exe`, documented precisely enough to rebuild them, down to
 RNG call order, integer arithmetic and table lookups.
 
-This is a preservation project. The output is **documentation, not code**. No game data and no
+This is a preservation project (**status: complete** — all 60 research-map specifications across seven areas, 26 wiki pages, and 674 documented quirks are reviewed, with 0 open plans). The output is **documentation, not code**. No game data and no
 decompiled source live in this repository.
 
 ## Start here
@@ -40,7 +40,7 @@ Terms are in the [glossary](docs/glossary.md).
 
 ## Scope
 
-The specification covers six areas. The first three are built on the game's RNG and form the core; the
+The specification covers seven areas. The first three are built on the game's RNG and form the core; the
 [chain](docs/specs/chain/README.md) composes them from the game seed to a populated level and a drop.
 
 | Area | What gets specified | Defined by |
@@ -49,10 +49,11 @@ The specification covers six areas. The first three are built on the game's RNG 
 | **Monster spawning** | per-level monster pools, packs and minions, champions/uniques/superuniques, monster level per difficulty | [ADR-0001](docs/adrs/0001-target-toolchain-evidence-sources.md) |
 | **Level generation (DRLG)** | preset, maze and outdoor generators, rooms, warps, object and population placement | [ADR-0001](docs/adrs/0001-target-toolchain-evidence-sources.md) |
 | **Enablers and creation paths** | the systems the core cannot be reproduced without (excel data, strings, calc formulas, the seed tree, collision, saves, room lifecycle), and the other callers into the item, monster and character code (vendors, the cube, sockets, quest drops, monster stats, hirelings, new characters, party sharing) | [ADR-0002](docs/adrs/0002-scope-creation-paths-and-enablers.md) |
-| **Simulation** | the game run over time, in six phases: combat formulas; stats and states; skills and missiles (the machinery and the function catalogue, [ADR-0020](docs/adrs/0020-skills-phase-in-two-plans.md)); animation and frame timing; monster AI and path search; and the server frame, which composes them so that events chain across units ([ADR-0022](docs/adrs/0022-scope-server-frame.md)); plus the in-game client–server message layer ([ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)) | [ADR-0014](docs/adrs/0014-scope-game-simulation.md), [ADR-0022](docs/adrs/0022-scope-server-frame.md), [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md) |
+| **Simulation** | the game run over time, in six phases: combat formulas; stats and states; skills and missiles (the machinery and the function catalogue, [ADR-0020](docs/adrs/0020-skills-phase-in-two-plans.md)); animation and frame timing; monster AI and path search; and the server frame, which composes them so that events chain across units ([ADR-0022](docs/adrs/0022-scope-server-frame.md)); plus the in-game client–server message layer ([ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md)) and offline LAN TCP/IP wire framing ([ADR-0042](docs/adrs/0042-scope-lan-wire-framing-and-handshake.md)) | [ADR-0014](docs/adrs/0014-scope-game-simulation.md), [ADR-0022](docs/adrs/0022-scope-server-frame.md), [ADR-0026](docs/adrs/0026-scope-in-game-message-layer.md), [ADR-0042](docs/adrs/0042-scope-lan-wire-framing-and-handshake.md) |
 | **Game rules** | quest progression, travel, the item economy, item use and inventory, and player-to-player trade (server outcomes only) | [ADR-0017](docs/adrs/0017-scope-quests-travel-economy.md), [ADR-0025](docs/adrs/0025-scope-item-use-inventory.md), [ADR-0033](docs/adrs/0033-scope-player-trade.md) |
+| **Client and media** | bitmap fonts and text layout, COF layer compositing and palettes, unit overlays, client-only skill/missile effects, isometric world rendering and lighting, UI panels and key bindings, item and `SkillDesc` tooltips, automap and `.map`/`.ma0`–`.ma3` persistence, client movement prediction and reconciliation, and audio/music/speech dispatch — all at the engine boundary | [ADR-0040](docs/adrs/0040-scope-client-presentation-rendering-ui.md), [ADR-0041](docs/adrs/0041-scope-audio-speech-and-fonts.md) |
 
-Across the six areas sit two cross-cutting deliverables and an independent test of the specs: the
+Across the seven areas sit two cross-cutting deliverables and an independent test of the specs: the
 [quirks catalogue](docs/specs/quirks/README.md) (every trap a faithful reimplementation must keep, plus verdicts on
 community bug claims), the golden-trace [conformance](docs/specs/conformance/README.md) tests (observed and predicted
 worlds, drops, DRLG windows and simulation events tied field by field to spec steps), and the clean-room implementation test
@@ -174,11 +175,11 @@ each row.
 
 ### Plans
 
-All 60 rows in the tables above are `reviewed`; active and closed plans are indexed in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+**Project complete:** all 60 rows in the tables above are `reviewed`, with 0 open plans. Completed plans and durable decisions are archived in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 
-- **Formats** ([`docs/formats/`](docs/formats/README.md)): installer, MPQ, excel `.bin`, calc bytecode, TBL, font `.tbl`/`default.map`, DS1,
+- **Formats** ([`docs/formats/`](docs/formats/README.md)): installer, MPQ, excel `.bin`, calc bytecode, TBL, font `.tbl`/`default.map`, keymap (`.key`), automap (`.map`/`.ma0`–`.ma3`), DS1,
   DT1, D2S, `animdata.d2`, `expfield.d2`, palettes, DC6, DCC, COF, the COF bundles and golden traces.
 - **Tables** ([`docs/tables/`](docs/tables/README.md)): one schema doc per excel table the specs use.
 - **Symbols** ([`re/symbols.csv`](re/symbols.csv)): the named addresses in `Game.exe`, replayed into a disposable
@@ -281,7 +282,8 @@ and widget checks). The runtime harness also needs a rootful Xwayland display fo
 | `tools/hirelings.py`, `tools/player.py`, `tools/calc.py` | hirelings, new characters and level-ups, calc formulas |
 | `tools/chain.py` | seed-to-world model and end-to-end log checker (game seed → populated levels and drops) |
 | `tools/combat.py`, `tools/stats.py`, `tools/skills.py`, `tools/anim.py`, `tools/animdata.py`, `tools/path.py`, `tools/ai.py`, `tools/ai_model_check.py`, `tools/frame.py`, `tools/frame_corpus.py` | simulation models and per-event log checkers: combat formulas, stats and states, skills and missiles, animation and `animdata.d2`, path planners, monster AI, and server-frame windows |
-| `tools/quests.py`, `tools/economy.py`, `tools/item_inventory.py`, `tools/trade_check.py`, `tools/mp_check.py`, `tools/netmsg.py` | game-rules, multiplayer and message-layer models and checkers: quests and travel, item economy, item use and inventory, player trade, two-client branches, and in-game C2S/S2C packet framing and decoding |
+| `tools/quests.py`, `tools/economy.py`, `tools/item_inventory.py`, `tools/trade_check.py`, `tools/mp_check.py`, `tools/netmsg.py` | game-rules, multiplayer and message-layer models and checkers: quests and travel, item economy, item use and inventory, player trade, two-client branches, and in-game C2S/S2C packet framing and Huffman wire codec |
+| `tools/font_tbl.py`, `tools/keymap.py`, `tools/automap_ma.py`, `tools/renderer_model.py`, `tools/tooltips_model.py`, `tools/client_ui_check.py`, `tools/audio_model.py` | client and media parsers, models and checkers: bitmap font metrics, keymaps, `.map`/`.ma0`–`.ma3` automaps, isometric renderer/lighting, item/`SkillDesc` tooltips, UI/prediction and client audio |
 | `tools/quirks.py`, `tools/golden.py`, `tools/cleanroom.py` | quirks-index checker and listing, golden-trace generator and conformance checker, and clean-room sandbox builder ([ADR-0032](docs/adrs/0032-clean-room-implementation-test.md)) |
 | `tools/ghidra.sh` | headless Ghidra: build, symbol import/export, decompile, xrefs, searches, emulation |
 | `tools/d2run.py`, `tools/xdrive.py`, `tools/slots.py`, `tools/harness_runner.py`, `tools/ufwcheck.sh`, `tools/gdb/` | runtime harness ([ADR-0003](docs/adrs/0003-runtime-experiments.md), [ADR-0008](docs/adrs/0008-two-client-harness.md), [ADR-0011](docs/adrs/0011-harness-slots.md)): the game under wine and gdb on its own X display, one per slot, shared batch runner, and port-4000 firewall check |
