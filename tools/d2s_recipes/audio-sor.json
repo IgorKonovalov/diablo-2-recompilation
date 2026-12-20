@@ -1,0 +1,67 @@
+{
+  "game": "expansion",
+  "class": "Sorceress",
+  "seed": 81301,
+  "name": "AudioSor",
+  "progression": 15,
+  "difficulty": [128, 128, 128],
+  "waypoints": {
+    "normal": "all",
+    "nightmare": "all",
+    "hell": "all"
+  },
+  "stats": {
+    "strength": 150,
+    "energy": 1000,
+    "dexterity": 100,
+    "vitality": 1000,
+    "hitpoints": 8000,
+    "maxhp": 8000,
+    "mana": 8000,
+    "maxmana": 8000,
+    "stamina": 400,
+    "maxstamina": 400,
+    "level": 80,
+    "experience": 742730244
+  },
+  "skills": {
+    "Charged Bolt": 1,
+    "Static Field": 1,
+    "Telekinesis": 1,
+    "Nova": 20,
+    "Lightning": 1,
+    "Chain Lightning": 20,
+    "Teleport": 1,
+    "Energy Shield": 20,
+    "Lightning Mastery": 20,
+    "Shiver Armor": 20,
+    "Fire Ball": 20,
+    "Warmth": 20
+  },
+  "mouse": {
+    "left": "Teleport",
+    "right": "Nova",
+    "swap_left": "Teleport",
+    "swap_right": "Fire Ball"
+  },
+  "hotkeys": [
+    "Nova",
+    "Energy Shield",
+    "Shiver Armor",
+    "Fire Ball"
+  ],
+  "items": [
+    {"unique": "Harlequin Crest", "equip": "head", "roll": "max"},
+    {"unique": "Skin of the Vipermagi", "equip": "tors", "roll": "max"},
+    {"unique": "Eschuta's temper", "equip": "rarm", "roll": "max"},
+    {"unique": "Lidless Wall", "equip": "larm", "roll": "max"},
+    {"unique": "Magefist", "equip": "glov", "roll": "max"},
+    {"unique": "Goldwrap", "equip": "belt", "roll": "max"},
+    {"unique": "Wartraveler", "equip": "feet", "roll": "max"},
+    {"unique": "Mara's Kaleidoscope", "equip": "neck", "roll": "max"},
+    {"unique": "Nagelring", "equip": "rrin", "roll": "max"},
+    {"unique": "Nagelring", "equip": "lrin", "roll": "max"}
+  ],
+  "belt_fill": ["rvl", "rvl", "rvl", "mp5"],
+  "quests": "all"
+}

@@ -521,3 +521,75 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   ```
 - **Branches not reached by emulation (stay `[I]`):** `fn:sub_00455F20_UiSetState@0x00455F20` / `UiOnPanelOpen` / `UiOnPanelClose` / `UiCloseAll` / `UiDrawAll` side effects and cursor warp, `0x05`/`0x09` `100` ms `GetTickCount()` cooldown and dead-player respawn path in `UiCanOpenPanel`, `fn:sub_00496DD0_HudSmoothStat@0x00496DD0` x87 `CRT_ftol2` interpolation (`g_ClientFrame >= 2`), `fn:sub_00497110_HudDrawManaOrb@0x00497110`, inventory/vendor/belt/speed-bar click-to-C2S callers, `fn:sub_0046AAE0_KeymapInit@0x0046AAE0` file I/O (`<char>.key` / `default.key`), `fn:sub_0044EFA0_ClientMainFrame@0x0044EFA0` / `ClientRunTicks` / `ClientMirrorServerUnit` / `ClientPlayerStep` / `CltMissDo01Linear`, post-`UnitSpriteOnScreen` off-screen fallthrough in `ClientPosReconcile`, and `S2C 0x15` `fn:sub_004DBFE0_ScreenFadeIn500Ms@0x004DBFE0`.
 - **Conclusion:** Upgrades the emulated I/O maps (up to declared observed boundaries) of all `17` tested functions to `[C]` (`run:2026-12-20-ui-prediction-emu`, ADR-0015 / ADR-0021) in [0011-ui-panels-and-input.md](0011-ui-panels-and-input.md) and [0012-client-prediction.md](0012-client-prediction.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence above `I`.
+
+## run:2026-12-20-audio-live
+
+- **Question:** (plan 0081 Phase 3) In live `--sound` single-player `Game.exe` sessions on the wine harness, do `SoundTablesLoad` (`g_SoundsTable` `4 699 × 0x8E` B + `g_SoundEnvTable` `50 × 0x58` B), `SoundMixerInit` (`4` stereo + `12` 2D slots), `SoundBuildPath`, `SoundGroupPick`, `SoundVariantPick`, `SpeechSoundFromTblKey`, `SoundPlay` (including the local-player `Priority + 80` unsigned byte wrap), `SoundChannelAlloc` (free / eviction / refusal), the post-`__CIlog`/`__CIpow` 2D rolloff & stereo pan tail of `Sound3DTo2DPanVol`, `SoundChannelUpdateSpatial` (ducking, `Music Vol`, `Falloff`), `SoundBufSetVolume` / `SoundBufSetPan` / `SoundLinearToDb`, `SoundChannelStart`, `SoundEnvTick` (ambient/pin transitions and random-event RNG), `MusicTick` (`75`-tick hysteresis and `Block 1..3` resume offsets), `MonSounds` cues (`Attack`/`Weapon`/`Hit`/`Death`/`Neutral` + `UnitFootstepSoundSlot`), and C2S `0x3F` → S2C `0x2C` → `PlrVoiceEvent` match `tools/audio_model.py` bit-for-bit with `0` mismatches?
+- **Setup:**
+  - Pinned `workspace/install/app/game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) under wine on **slot 1** (`:8`, `workspace/wineprefix-1`) with `--sound` (routed to a silent PipeWire null sink `d2_null` via `PULSE_SINK=d2_null` so DirectSound stayed active while speakers stayed silent), single-player Normal difficulty, `800×600` (`Resolution = 1`), `Music Volume = 80` (`0x50` to separate the `musicVol` slider multiplier from `100`), fresh process per session (`stage=hr.NO_SHARING`, `MemoryMax=4G`).
+  - **Logger (strictly read-only, zero memory/register writes, ADR-0003):** `tools/gdb/client-audio.gdb` (`5889996d…a687f`) sourcing `tools/gdb/pilot.py` and `tools/gdb/client-audio.py` (`f5a927dc…9a4f08`, `REV = 4`).
+  - **Runner, model & unit tests:** `tools/audio_sessions.py` (`8db4b7ef…e458`, built on `tools/harness_runner.py`), `tools/audio_model.py` (`9db875bb…0e2b`, `check-live` subcommand), and `tools/test_audio_model.py` (`f4dcf6dd…af4b`, `7/7 OK`).
+  - **Characters (stock affixes/items, `tools/d2s.py build` on `smpsor-l50.d2s`):**
+    - `AudioSor.d2s` from `tools/d2s_recipes/audio-sor.json` (`146eb45d…0550`; lv 80 Expansion Sorceress starting in Act I Rogue Encampment `difficulty: [128, 128, 128]`, all waypoints, Teleport/Nova/Energy Shield/Shiver Armor/Fire Ball).
+    - `AudioSorA.d2s` (same recipe with `difficulty: [131, 131, 131]` starting beside the Act IV Pandemonium Fortress waypoint).
+  - **Kept sessions (`2` logs, `0` failures):**
+    - `r81p3-s1-81101-act1-bm.log` (`e5e98c36…1d681`, seed `81101`, `AudioSor`): Act I Rogue Encampment (`Song 4673`, `Amb 70`), numpad C2S `0x3F` phrases (`0x19..0x20`), Warriv & Akara greeting/gossip/ambient speech (`SoundVariantPick` modes `0`/`1`, `SpeechSoundFromTblKey` keys `0` & `12`), walk out into Act I Wilderness (`Song 4673 → 4679` at `75` ticks, `DayEvt 192`), footsteps and Blood Moor / Cold Plains monster combat (`MonSounds` `Attack`/`Weapon`/`Hit`/`Death`/`Neutral`).
+    - `r81p3-s1-81102-act45-combat.log` (`835bc2a4…69d7b`, seed `81102`, `AudioSorA`): Act IV Pandemonium Fortress (`Song 4676`, `Amb 62`), ESC pause menu toggle (`g_SoundMenuDuck` `100 → 0 → 100`), numpad phrases, waypoint to Act V Frigid Highlands (`Amb 62 → 70`, `Mat1=1, Mat2=5`, `Song 4676 → 4682` at `75` ticks, `DayEvt 72`), dense Eldritch pack combat (`36` live channel evictions, `60` refusals, full `0..255` stereo pan & rolloff).
+  - **Artefacts:** `workspace/logs/r81p3/manifest.sha256` (`6` files, `6/6 OK` via `(cd workspace/logs/r81p3 && sha256sum -c manifest.sha256)`), covering `check.txt` (`70ed84da…55c59`), the `2` kept `.log` files, `2` `.marks.tsv` files, and `r81p3-s1.status.json` (`d0f3c64e…50005`). Earlier smoke and rev-3 development runs (which caught `Resolution = 0` 640×480 in slot 1, the `AUMUSBLK` dereference, and reading `G_EVT_DELAY` one instruction before its store at `0x004E45E3`) are kept untouched under `workspace/logs/r81p3/dev/`.
+- **Procedure:**
+  1. `python3 -I tools/audio_sessions.py run --slot 1`
+  2. `python3 -I tools/slots.py stop 1 && python3 -I tools/saves.py --slot 1 restore r81p3`
+  3. `python3 -I tools/audio_model.py check-live workspace/logs/r81p3/r81p3-s1-81101-act1-bm.log workspace/logs/r81p3/r81p3-s1-81102-act45-combat.log | tee workspace/logs/r81p3/check.txt`
+  4. `(cd workspace/logs/r81p3 && sha256sum -c manifest.sha256)`
+- **Observed** (copied verbatim from `workspace/logs/r81p3/check.txt`, `70ed84da…55c59`):
+  ```text
+  CHECK audio_live logs=2 total=11111 ok=11111 mismatches=0 logerrs=0 controls=16/16
+  Per-family checks:
+    build_path       :   362 checked,    0 mismatches
+    chan_alloc       :   655 checked,    0 mismatches
+    chan_start       :   595 checked,    0 mismatches
+    env_event_rng    :    10 checked,    0 mismatches
+    env_music        :    11 checked,    0 mismatches
+    footstep_slot    :   400 checked,    0 mismatches
+    group_pick       :   849 checked,    0 mismatches
+    linear_to_db     :  1200 checked,    0 mismatches
+    mixer_init       :     2 checked,    0 mismatches
+    monsounds        :    26 checked,    0 mismatches
+    music_blocks     :    54 checked,    0 mismatches
+    net_voice        :    20 checked,    0 mismatches
+    pan_vol_2d       :  2394 checked,    0 mismatches
+    play_prio_pos    :  2126 checked,    0 mismatches
+    spatial_vol      :  2400 checked,    0 mismatches
+    speech_tbl       :     2 checked,    0 mismatches
+    table_load       :     2 checked,    0 mismatches
+    variant_pick     :     3 checked,    0 mismatches
+  Coverage highlights:
+    wrap80_cases     : 15 (sids=[3249, 3251, 3253, 3255, 3259, 3261, 3263, 3482, 3500, 4320, 4325, 4336])
+    alloc_kinds      : {'free': 559, 'evict': 36, 'refused': 60}
+    pan_vol_2d       : pan=[0..255] (248 distinct), atten=[100..255] (141 distinct), d>=2=2374, d<2=20
+    ducking          : menu_duck=21 vals ([0..100]), solo_duck=16 vals ([70..100]), music_vols=[80]
+    env_music        : songs=[4673, 4676, 4679, 4682], hyst_deltas=[75, 75], amb_switches=[(1, 0, 70), (103, 0, 62), (111, 62, 70)], evt_init=2, evt_fire=8
+    monsounds        : att=5, wea=5, hit=1, death=4, neu=11
+    footstep_mats    : [(0, 1, 1), (0, 2, 1), (1, 1, 0), (1, 2, 0), (1, 3, 0)]
+    npc_and_voice    : var_modes={1: 1, 0: 2}, speech_keys=[(0, 4336), (12, 3500)], pkt3f=[25, 26, 27, 31, 32, 25, 28, 30, 31, 32]
+    stream_paths     : ['DATA\\GLOBAL\\MUSIC\\act1\\town1.wav', 'DATA\\GLOBAL\\MUSIC\\act1\\wild.wav', 'DATA\\GLOBAL\\MUSIC\\act4\\town4.wav', 'DATA\\GLOBAL\\MUSIC\\act5\\siege.wav', 'DATA\\LOCAL\\SFX\\act1\\akara\\aka_act1_intro_sor.wav', 'DATA\\LOCAL\\SFX\\act1\\akara\\aka_yes.wav', 'DATA\\LOCAL\\SFX\\act1\\warriv\\war_act1_intro.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_bye.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_comeon.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_die.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_help.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_helpme.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_retreat.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_run.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_thanks.wav', 'DATA\\LOCAL\\SFX\\common\\sorceress\\sor_thisforyou.wav', 'DATA\\LOCAL\\SFX\\common\\warriv\\war_goodday.wav', 'DATA\\LOCAL\\SFX\\common\\warriv\\war_yes.wav']
+  Negative controls (must fail >= 1 event each):
+    panvol_3db             (pan_vol_2d    ) : fails= 2180 [PASS]
+    panvol_div15           (pan_vol_2d    ) : fails= 2007 [PASS]
+    play_no_wrap80         (play_prio_pos ) : fails=   15 [PASS]
+    spatial_no_falloff     (spatial_vol   ) : fails= 1459 [PASS]
+    spatial_no_music_vol   (spatial_vol   ) : fails=  312 [PASS]
+    spatial_duck_ui        (spatial_vol   ) : fails=   11 [PASS]
+    spatial_duck_solo      (spatial_vol   ) : fails=    8 [PASS]
+    group_no_hist          (group_pick    ) : fails=  244 [PASS]
+    path_no_local          (build_path    ) : fails=   15 [PASS]
+    path_no_music          (build_path    ) : fails=    4 [PASS]
+    alloc_evict_dist       (chan_alloc    ) : fails=   48 [PASS]
+    db_1000_coeff          (linear_to_db  ) : fails=  680 [PASS]
+    fstep_no_run24         (footstep_slot ) : fails=   69 [PASS]
+    env_evt_wrong_lo       (env_event_rng ) : fails=    8 [PASS]
+    mus_blk_drop_b1        (music_blocks  ) : fails=   54 [PASS]
+    speech_key_off1        (speech_tbl    ) : fails=    2 [PASS]
+  ```
+- **Branches not exercised live (stay `[I]` or ADR-0015 `[C]` only):** MPQ overlap resolution on `ama_act4_free_izual.wav` and `gem.wav` (not played in this run), `SoundCacheTick` / `SoundCacheEvict` / `SoundLoadSample` async path & `g_SoundCacheLimit` (`0` at `AUTBL`), `SoundPlay` `Compound` merge and `SoundListTick` `Defer Inst` / `Stop Inst` / `Duration` / `Tracking` occlusion slew, `Block 1 * 2` non-streamed PCM loop start, `SoundChannelStart` 2-tick dedup, 3D/EAX `g_SoundMode ∈ {1, 2}` and `g_Sound3DBias != 50` (I/O map `[C]` via `run:2026-12-20-audio-emu`), `SoundStart` VxD workarounds, `MonSounds` `SuperUnique` vs `UMonSound` precedence separation / `CvtMo` / `Skill1..4` / `SQ` / `Init` / `Taunt` / `Flee` / `hitClass` / `0x2E9` follow-up / `FootstepLayer` / object table `0x007295F8`, `UnitFootstepSoundSlot` materials `4..6` (`1..3` verified live), `SoundEnvTick` 250-tick day↔night crossfade & rain loop `64` & EAX, `MusicTick` stingers (`MusicStingerStart`/`Update`) & `AreaEnterVoiceCheck` & menu playlists, `SoundVariantPick` mode `2` goodbye (`[C]` via `run:2026-12-20-audio-emu`), `g_SpeechEnabled == 0` live gate (`[C]` via emulation), `QuestSpeechOpen`, CJK captions, `PlrVoiceEvent` refusal/quest ranges, skill/missile/item/state hooks, and `.bik` cinematic dispatch.
+- **Conclusion:** Live `--sound` corroboration (`run:2026-12-20-audio-live`, `11 111/11 111` across `18` families, `0` mismatches, `0` log errors, `16/16` single-rule negative controls) confirms the post-`__CIlog`/`__CIpow` 2D rolloff & stereo pan tail of `fn:sub_00516830_Sound3DTo2DPanVol@0x00516830`, the local-player `Priority + 80` unsigned byte wrap in `fn:sub_004B9A00_SoundPlay@0x004B9A00`, full live RAM parity of `g_SoundsTable` (`4 699` rows) and `g_SoundEnvTable` (`50` rows), `SoundBufSetVolume` / `SoundBufSetPan` / `SoundLinearToDb`, `SoundEnvTick` / `MusicTick` transitions & RNG, `MonSounds` cues & footsteps, and C2S `0x3F` → S2C `0x2C` → `PlrVoiceEvent` / NPC speech in [0013-sound-engine-and-spatial.md](0013-sound-engine-and-spatial.md) and [0014-monsounds-music-and-speech.md](0014-monsounds-music-and-speech.md), promoting `49` directly live-checked symbols (`29` functions + `20` data globals) `I → C` in `re/symbols.csv`.
