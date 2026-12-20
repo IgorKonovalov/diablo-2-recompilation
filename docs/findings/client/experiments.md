@@ -191,3 +191,54 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   ```
 - **Branches not reached by emulation (stay `[I]`):** driver selection and Glide/DirectDraw/Direct3D/GDI vtable blit submission bodies past `data:g_pGfxVtable@0x007C8CC0`, camera lerp/screen-shake/automap integration, multi-room draw-pass orchestration (`sub_00476BC0_WorldDraw`), animated lava frame stepping (`sub_0066D3B0_AnimTileStepRoom`), roof/wall fade `GetTickCount()` timer ramps, `ActClockTables` day/night RGB interpolation, and weather particle simulation (`sub_00473910_WeatherTick`).
 - **Conclusion:** Upgrades the I/O maps of `fn:sub_00643260_SubtileToScreen@0x00643260`, `fn:sub_00643290_SubtileToIso@0x00643290`, `fn:sub_00643310_MacroTileToIsoPx@0x00643310`, `fn:sub_00643340_IsoPxToMacroTile@0x00643340`, `fn:sub_006433C0_RoomCornerToIsoPx@0x006433C0`, `fn:sub_00643470_SubtileToIsoOffset@0x00643470`, `fn:sub_00643510_IsoPxToSubtile@0x00643510`, `fn:sub_0045AFF0_ScreenToWorldPick@0x0045AFF0`, `fn:sub_006B97D0_D3dPerspInit@0x006B97D0`, `fn:sub_006B9860_D3dPerspProject@0x006B9860`, `fn:sub_0064C0C0_RoomUnitsSortByIsoY@0x0064C0C0`, `fn:sub_004CAD60_FloorTileMaterial@0x004CAD60`, `fn:sub_004DD060_WallCutawayTest@0x004DD060`, `fn:sub_00474080_LightOctDist@0x00474080`, `fn:sub_004747C0_LightGridAccum@0x004747C0`, `fn:sub_004748D0_LightApplyCircle@0x004748D0`, and `fn:sub_00475AA0_LightGridSample@0x00475AA0` to `[C]` (`run:2026-12-20-renderer-emu`, ADR-0015 over declared inputs/memory; live caller wiring and per-frame runtime state remain `[I]` until Plan 0079 Phase 3) in [0007-isometric-projection-and-draw-order.md](0007-isometric-projection-and-draw-order.md) and [0008-wall-fade-and-lighting.md](0008-wall-fade-and-lighting.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
+
+## run:2026-12-20-audio-emu
+
+- **Date:** 2026-12-20   **Plan:** 0081 (Phase 2)   **Kind:** ADR-0015 / ADR-0021 Ghidra p-code emulation (`re/ghidra_scripts/EmuBoundary.java`)
+- **Hypothesis:** A clean-room Python model (`tools/audio_model.py`, sha256 `54e9f26f75694bc3592581f80a5171b413fbd6d399c6651e680e17fd1539ae4c`, seed `8102`) reproduces bit-for-bit across `180` cases (`9` families) the I/O maps of `fn:sub_00482680_SoundGroupPick@0x00482680` (including all `7` overlapping `Group Size` runs in `Sounds.txt`), `fn:sub_004E0590_SoundVariantPick@0x004E0590`, `fn:sub_00482710_SoundBuildPath@0x00482710`, `fn:sub_00516830_Sound3DTo2DPanVol@0x00516830` (up to the CRT `log2` CALLOTHER boundaries `__CIlog@0x00687AC0` / `__CIpow@0x00687C10`), `fn:sub_004B98F0_SoundSetPos@0x004B98F0`, `fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20` (up to the DirectSound buffer boundary `SoundBufSetVolume@0x005157B0` / `SoundBufSetPan@0x00515890`), `fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0`, `fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50`, and `fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650`, with `0` mismatches, `0` untraced reads/writes, and `16/16` single-rule negative controls failing as expected.
+- **Setup:**
+  - Binary: pinned 1.14d `workspace/install/app/game.exe` (sha256 `ab2d14e6…`), Ghidra project copy `workspace/ghidra-r81p2` (`GHIDRA_HEADLESS_MAXMEM=3G`).
+  - Declared memory (`workspace/logs/r81p2/mem.spec`, sha256 `37e9237f…dc6c`):
+    - Constant image slices from `Game.exe`: `mindist_jt.bin` (`0x004825FC`), `maxdist_jt.bin` (`0x00482664`), `npc_jt.bin` (`0x004E0468`), `speech_pairs.bin` (`0x0072B0E0..0x0072CBE0`, `864` pairs), `rdata_6cc.bin` (`0x006CC000`), `fp_falloff_const.bin` (`0x006CE000`), `crt_fp_const.bin` (`0x006FB000`), and CRT zero flags (`0x00994C88`, `0x0096D6C4`).
+    - Runtime tables loaded from `workspace/merged/` / `Game.exe`: `sounds_table.bin` (post-processed `4 699 × 0x8E` B `g_SoundsTable` at `0x10000000`) and `npc_table.bin` (`29 × 0x18` B `g_NpcSpeechTable` at `0x0072AE28`).
+    - Explicit per-case inputs: `g_SoundsTable@0x007BC9A0`, `g_SoundsCount@0x007BC9A4`, `g_ClientPlayer@0x007A6A70`, `g_ClientAct@0x007A0634`, `g_SoundMixer@0x007C8C78`, `g_SoundChannels@0x007C8A78`, `g_SoundMenuDuck@0x00727564`, `g_SoundSoloDuck@0x00727568`, `g_SoundMode@0x008817AC`, `g_SoundSfxVol@0x008817B0`, `g_SoundMusicVol@0x008817B4`, `g_Sound3DBias@0x008817B8`, `g_SpeechEnabled@0x0072AE24`, and synthetic player/node/channel buffers at `0x10100000..0x10103000`.
+    - ADR-0021 observed boundaries: `0x00408090` (assertion abort for `len >= 80` path test), `0x00515890` (`SoundBufSetPan`), `0x005157B0` (`SoundBufSetVolume`), `0x00515950` (`SoundBufSet3DPos`), `0x005159B0` (`SoundBufGetPos`), `0x00515EE0` (`SoundBufStop`), `0x00687AC0` (`__CIlog`, x87 `FYL2X` CALLOTHER `log2`), `0x00687C10` (`__CIpow`, x87 `FYL2X` CALLOTHER `log2`).
+  - Kept outputs and hashes: `workspace/logs/r81p2/{cases.txt,check.txt,crt_fp_const.bin,emu.out,fp_falloff_const.bin,maxdist_jt.bin,mem.spec,meta.json,mindist_jt.bin,npc_jt.bin,npc_table.bin,rdata_6cc.bin,sounds_table.bin,speech_pairs.bin}`, verified with `(cd workspace/logs/r81p2 && sha256sum -c manifest.sha256)` (`14/14 OK`). Earlier development runs (`dev/` which hit the Ghidra x87 `log2` CALLOTHER in `__CIlog`/`__CIpow`, `dev2/` which caught the strict `d < 2.0` vs `<= 2.0` boundary in `Sound3DTo2DPanVol` and added missing jump-table `const` declarations, and `dev3/` which switched the `Solo` ducking test case to a `Solo = 1` row `2961`) are archived untouched under `workspace/logs/r81p2/{dev,dev2,dev3}/`.
+- **Procedure:**
+  1. `python3 -I tools/audio_model.py generate --out-dir workspace/logs/r81p2`
+  2. `GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=/home/igor/Work/recompilcation-project/workspace/ghidra-r81p2 tools/ghidra.sh emuboundary workspace/logs/r81p2/cases.txt workspace/logs/r81p2/mem.spec > workspace/logs/r81p2/emu.out`
+  3. `python3 -I tools/audio_model.py check --out-dir workspace/logs/r81p2 | tee workspace/logs/r81p2/check.txt`
+  4. `(cd workspace/logs/r81p2 && sha256sum -c manifest.sha256)`
+- **Observed** (copied verbatim from `workspace/logs/r81p2/check.txt`, `08cffd4c…62d`):
+  ```text
+  CHECK audio_emu total=180 ok=180 mismatches=0 untraced_reads=0 untraced_writes=0
+    family=group_pick     cases= 72 ok= 72 mismatches=  0
+    family=variant_pick   cases= 27 ok= 27 mismatches=  0
+    family=build_path     cases= 15 ok= 15 mismatches=  0
+    family=pan_vol_2d     cases= 15 ok= 15 mismatches=  0
+    family=set_pos        cases=  6 ok=  6 mismatches=  0
+    family=spatial_vol    cases= 20 ok= 20 mismatches=  0
+    family=prio_cmp       cases= 10 ok= 10 mismatches=  0
+    family=chan_alloc     cases=  8 ok=  8 mismatches=  0
+    family=speech_tbl     cases=  7 ok=  7 mismatches=  0
+  negative_controls:
+    mutation=group_no_shrink3     family=group_pick     mismatches= 11 (PASS)
+    mutation=group_no_hist        family=group_pick     mismatches= 20 (PASS)
+    mutation=var_no_retry         family=variant_pick   mismatches=  1 (PASS)
+    mutation=var_tod_swap         family=variant_pick   mismatches=  4 (PASS)
+    mutation=path_local_off1      family=build_path     mismatches=  1 (PASS)
+    mutation=panvol_cap50         family=pan_vol_2d     mismatches=  2 (PASS)
+    mutation=panvol_thr1          family=pan_vol_2d     mismatches=  2 (PASS)
+    mutation=panvol_le2           family=pan_vol_2d     mismatches=  1 (PASS)
+    mutation=setpos_clamp1500     family=set_pos        mismatches=  4 (PASS)
+    mutation=spatial_no_falloff   family=spatial_vol    mismatches= 12 (PASS)
+    mutation=spatial_duck_ui      family=spatial_vol    mismatches=  1 (PASS)
+    mutation=spatial_duck_solo    family=spatial_vol    mismatches=  1 (PASS)
+    mutation=prio_no_dist         family=prio_cmp       mismatches=  2 (PASS)
+    mutation=prio_no_time         family=prio_cmp       mismatches=  1 (PASS)
+    mutation=alloc_evict_dist     family=chan_alloc     mismatches=  1 (PASS)
+    mutation=speech_ignore_en     family=speech_tbl     mismatches=  1 (PASS)
+  controls_passed=16/16
+  ```
+- **Branches not reached by emulation (stay `[I]`):** DirectSound/EAX buffer bodies past `0x005157B0` / `0x00515890` / `0x00515950`, post-`__CIlog`/`__CIpow` 2D rolloff & pan tail of `fn:sub_00516830_Sound3DTo2DPanVol@0x00516830` (ADR-0021 boundary), `SoundTablesLoad` text parser, `SoundPlay` / `SoundListTick` lifecycle and local-player `Priority + 80` wrap, `MonSounds` triggers, `SoundEnvTick` / `MusicTick` state machines, and Bink `.bik` dispatch.
+- **Conclusion:** Upgrades the I/O maps of `fn:sub_00482680_SoundGroupPick@0x00482680`, `fn:sub_004E0590_SoundVariantPick@0x004E0590`, `fn:sub_00482710_SoundBuildPath@0x00482710`, `fn:sub_004B98F0_SoundSetPos@0x004B98F0`, `fn:sub_004B9DA0_SoundComparePriority@0x004B9DA0`, `fn:sub_004DFB50_SoundChannelAlloc@0x004DFB50`, `fn:sub_004E0650_SpeechSoundFromTblKey@0x004E0650`, and (to their declared ADR-0021 observed boundaries) `fn:sub_004DFC20_SoundChannelUpdateSpatial@0x004DFC20` and `fn:sub_00516830_Sound3DTo2DPanVol@0x00516830` to `[C]` (`run:2026-12-20-audio-emu`, ADR-0015/0021 over declared inputs/memory; live caller wiring and post-boundary pan/rolloff remain `[I]` until Plan 0081 Phase 3) in [0013-sound-engine-and-spatial.md](0013-sound-engine-and-spatial.md) and [0014-monsounds-music-and-speech.md](0014-monsounds-music-and-speech.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
