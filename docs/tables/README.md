@@ -39,8 +39,12 @@ archives d2data → d2exp → LoD patch_d2; see [mpq.md](../formats/mpq.md)). Ge
   every compiled column (1 440 + 552 + 1 860 cells, 0 mismatches). Either side may be cited for their
   content. Details: [excel-bin.md § Mixed-archive tables](../formats/excel-bin.md#mixed-archive-tables-automagic-rareprefix-raresuffix).
   `PlrMode` is diffed (plan 0037 Phase 0): the patch_d2 `.txt` only adds the uncompiled `Code` column, and its
-  `Name`/`Token` match the d2exp `.bin` in all 40 cells ([PlrMode](PlrMode.md#columns)). `inventory` is not yet
-  diffed; until it is, decode the `.bin` and diff it against the `.txt` before citing either.
+  `Name`/`Token` match the d2exp `.bin` in all 40 cells ([PlrMode](PlrMode.md#columns)). `inventory` is diffed
+  (plan 0060 Phase 0, verified cell by cell in plan 0074 Phase 1): the patch_d2 `.txt` only renames two headers
+  (`gridRows`/`gridCols` → `gridX`/`gridY`) with all 33 data rows byte-identical to the d2exp `.txt`, and its 72
+  compiled columns match the d2exp `.bin` in all 2 304 cells with 0 mismatches (`class` is uncompiled; all 24
+  alignment pad bytes per 240-byte record are `0x00`), so either side may be cited
+  ([Inventory § Mixed-archive diff](Inventory.md#mixed-archive-diff-d2exp-bin-vs-patch_d2-txt)).
 - `[C]` **The game reads the `.bin`.** Every table is loaded from `DATA\GLOBAL\EXCEL\<name>.bin`; the
   `.txt` is only parsed under `-txt`, which recompiles it to a loose `.bin` that the game then reads
   only with `-direct` as well `[I]`. So in a stock run `automagic`/`RarePrefix`/`RareSuffix` use the
