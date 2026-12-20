@@ -48,6 +48,10 @@ mapped field, 0 mismatches. The 4-byte record is the space-padded code, so every
   codes the item art index needs: the index takes the code from the item row (`alternategfx`) or from
   [armtype](armtype.md), and only checks the file exists.
 
+## Client visual index (plan 0078 Phase 1)
+
+- `[C]` `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`) verifies all `115` rows (`115` distinct lower-cased 3-character codes) and confirms that every token across all `1 831` non-blank `HDv..S8v` cells in `MonStats2.txt` resolves to a `compcode.txt` code (`0` unresolved).
+
 ## Open questions
 
 - Answered `[I]` by [items/0003](../findings/items/0003-item-graphics.md): what the game uses `compcode` for (monster components, Interpretation

@@ -26,6 +26,11 @@ The 16 composite layers of a character or monster that is drawn from separate pa
 - `[I]` Readers (plan 0068 Phase 2, [data/0006 § 3](../findings/data/0006-loaded-tables-and-bundles.md#3-composit-overlay-skilldesc-arena-plan-item-3-with-monsounds-and-automap)): `g_pComposit` (`0x0096D4EC`) is reached only through `sub_0065B5E0_CompositRecord`, whose one caller is the client at `0x004DA7A5`. The server reads no composit row: presentation.
 - The record count is checked by the full-tier surveys: `excel` (`.bin` count against `.txt` data rows) and `excel_layout` (every `.bin` cell against its `.txt` cell, layout in `tools/excel_layouts.py`) (`python3 -I tools/gate.py --full`).
 
+## Client visual index (plan 0078 Phase 1)
+
+- `[C]` `python3 -I tools/clt_skills_survey.py workspace/merged/data/global/excel --detail` (gate survey `clt_skills`) verifies all `16` layer tokens in row-index order `0..15`: `HD, TR, LG, RA, LA, RH, LH, SH, S1, S2, S3, S4, S5, S6, S7, S8`.
+- `[L]` How the client walks these 16 layers against COF priority tables is read in Plan 0078 Phase 2a.
+
 ## Open questions
 
 - None for the rules (client only).

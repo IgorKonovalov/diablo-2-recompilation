@@ -1,0 +1,1 @@
+SURVEY palette pal_dat=18 pl2=16 pl2_bytes=7090541 pl2_text13=15 pl2_text12=1 pl2_sym_ok=16 pl2_zero_pad_ok=16 mon_dat=72 palshift_files=70 palshift_distinct=65 palshift_maps=560 palshift_id=306 palshift_nonid=254 rand_maps=30 rand_nonid=30 greenblood_changed=26 errors=0
