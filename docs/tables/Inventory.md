@@ -124,6 +124,21 @@ output search ran on the Transmogrify Box row's 3 × 4 grid and the model reprod
 grid is 10 × 4 for a player: the start-item placement (`Stock kits: tsc at (9, 3), isc at (9, 2)`) sits in column 9
 of rows 2..3 ([player/0001](../findings/player/0001-creation.md)).
 
+## Client UI resolution sets (plan 0080 Phase 1)
+
+Surveyed by `python3 -I tools/ui_tables_survey.py workspace/merged/data/global/excel` (gate survey `ui_tables`, `[C]` as data; client runtime reader of set `0` vs `1` is `[L]` pending [plan 0080](../plans/0080-client-ui-tooltips-automap-prediction.md) Phase 2c).
+
+- `[C]` **Two resolution sets (`0..15` vs `16..31`):** every non-`-1` rectangle (`inv*`, `grid*`, and all 10 body slots) in set `1` (`16..31`, `800×600` `[L]`) equals the paired row in set `0` (`0..15`, `640×480` `[L]`) shifted by exactly **`(+80, +60)`** pixels (`inv_shift_80_60_mismatches=0` across all `16 × 12 = 192` rectangle pairs). (tbl:Inventory.txt:invLeft, tbl:Inventory.txt:gridLeft)
+- `[C]` **Class rows identical:** all 7 player-class rows (`0..4, 14, 15` in set `0`; `16..20, 30, 31` in set `1`) have identical coordinates and slot sizes in every compiled column (`inv_class_rows_equal=1`): `inv = (320, 0, 640, 441)` and `grid = (339, 255, 626, 368)` (`10×4`, `29×29` px cells) in set `0`, shifted `(+80, +60)` in set `1`.
+- `[C]` **Panel and grid rectangles (set `0`, `Left, Top, Right, Bottom`; add `(+80, +60)` for set `1`):**
+  - Player classes (`0..4, 14, 15`): `inv (320, 0, 640, 441)`, `grid (339, 255, 626, 368)` (`10×4`).
+  - `Monster` (`5`): `inv (0, 0, 321, 442)`, `grid (16, 63, 305, 352)` (`10×10`).
+  - `Trade Page 1` (`6`): `inv (0, 0, 321, 219)`, `grid (20, 41, 305, 148)` (`10×4`); `Trade Page 2` (`7`): `inv (0, 220, 321, 442)`, `grid (20, 255, 305, 368)` (`10×4`).
+  - `Bank Page 1` (`8`): `inv (0, 220, 321, 442)`, `grid (74, 273, 244, 386)` (`6×4`); `Big Bank Page 1` (`12`): `inv (0, 220, 321, 442)`, `grid (74, 82, 244, 313)` (`6×8`).
+  - `Transmogrify Box Page 1` (`9`): `inv (0, 220, 321, 442)`, `grid (118, 139, 205, 253)` (`3×4`).
+  - `Guild Vault Page 1` (`10`) and `Trophy Case Page 1` (`11`): `inv (0, 220, 321, 442)`, `grid (16, 199, 303, 313)` (`10×4`).
+  - `Hireling` (`13`): `inv` and `grid` all `-1`, `gridX/Y = 0×0` (`255×255` in row `29` from `-1` stored as `u8`), 4 body slots (`rArm (20, 47, 75, 159)`, `torso (133, 77, 189, 159)`, `lArm (251, 47, 306, 159)`, `head (135, 8, 189, 59)`).
+
 ## Interpretation notes
 
 - `[I]` The server's reading of this table, by direct calls, is `gridX` and `gridY`: the placement search tests whether an

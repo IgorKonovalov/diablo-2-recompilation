@@ -199,6 +199,11 @@ SURVEYS = [
     # plan 0078 P1: client skill/missile function IDs and client visual table columns
     # (docs/tables/{Skills,Missiles,Overlay,Composit,compcode,MonStats2}.md)
     Survey("clt_skills", ["tools/clt_skills_survey.py", "workspace/merged/data/global/excel"]),
+    # plan 0080 P1: default.key and defaultdebug.key binary format (docs/formats/keymap.md)
+    Survey("keymap", ["tools/keymap.py", "survey", "workspace/merged"]),
+    # plan 0080 P1: ItemStatCost descfunc/dgrp, SkillDesc descline, AutoMap cels, Inventory 640x480 vs 800x600
+    # (docs/tables/{ItemStatCost,SkillDesc,AutoMap,Inventory}.md)
+    Survey("ui_tables", ["tools/ui_tables_survey.py", "workspace/merged/data/global/excel"]),
     # plan 0022 P0: LvlMaze rows vs maze levels, maze preset ranges, Vis/Warp links, LvlWarp Direction
     # (docs/tables/LvlMaze.md, LvlPrest.md, Levels.md)
     Survey("maze", ["tools/maze_survey.py", "workspace/merged/data/global/excel", "--quiet"]),
