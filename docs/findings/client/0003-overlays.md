@@ -2,7 +2,7 @@
 
 > **Subsystem:** client/overlays
 > **Question:** How does the 1.14d client create, attach, position, light, animate, cycle, draw (`PreDraw`, `Trans`, `LocalBlood`) and expire `Overlay.txt` effects from states (`0xA7`–`0xAA`), skills, missiles (`ProgOverlay`), objects and ground items, and which RNG seeds do `1ofN` and jitter rolls step?
-> **Date:** 2026-12-20   **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phases 2b & 3   **Status:** answered (static reading + Phase 3 live client gdb verification)
+> **Date:** 2026-12-20   **Plan:** [0078](../../plans/done/0078-client-visuals-cof-overlays-palettes.md) Phases 2b & 3   **Status:** answered (static reading + Phase 3 live client gdb verification)
 
 Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`) plus live slot-1 single-player gdb verification (`run:2026-12-20-client-visuals`, `tools/client_visuals_check.py`: `108/108` `OverlayCreate`, `108/108` `OverlayCelFrames` with `21` separating `Overlay.Frames != celFrames` hits, `6 542/6 542` `OverlayTick`, `4/4` `OverlayRotateState`, `4 696/4 696` `UnitOverlayDraw`, `0` mismatches). Builds on [data/0006 § 3.1](../data/0006-loaded-tables-and-bundles.md#31-overlays-count-on-the-server) (`fn:sub_00664150_OverlayLoad@0x00664150`, `data:g_pOverlay@0x0096C7EC`, `data:g_nOverlay@0x0096C7F0`) and [0002-cof-compositing-and-palettes.md](0002-cof-compositing-and-palettes.md). Recovered struct definitions are in `re/types/client_gfx.h` (`OverlayNode`, `UnitGfxData`, `LightNode`).
 

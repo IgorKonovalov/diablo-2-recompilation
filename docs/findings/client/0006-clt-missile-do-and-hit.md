@@ -1,6 +1,6 @@
 # Client missile `pCltDoFunc` and `pCltHitFunc` catalogue
 
-> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phases 2c & 3  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
+> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/done/0078-client-visuals-cof-overlays-palettes.md) Phases 2c & 3  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
 
 Companion documents:
 - [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md) — dispatchers, local unit ID & hash isolation (`run:2026-12-20-clt-effects-emu`), RNG isolation proof, and `cltstfunc` catalogue.

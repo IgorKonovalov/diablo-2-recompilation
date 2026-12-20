@@ -1,6 +1,6 @@
 # Client skill/missile dispatch, local missile ID isolation, and `cltstfunc` catalogue
 
-> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phases 2c & 3  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
+> **Subsystem:** `client/effects`  **Plan:** [0078](../../plans/done/0078-client-visuals-cof-overlays-palettes.md) Phases 2c & 3  **Status:** complete  **Binary:** `Game.exe` 1.14d (`631066c1…adaaf`, image base `0x00400000`)
 
 Companion catalogues for the remaining three dispatch tables:
 - [0005-clt-skill-do-and-prg.md](0005-clt-skill-do-and-prg.md) — all `96` non-null `g_CltSkillDoFuncs` entries (`74` `cltdofunc`, `12` `cltprgfunc1..3`, `2` `ItemCltEffect`, `6` `States.cltactivefunc`, `3` unused) plus `g_CltStateEventFuncs[1]`.

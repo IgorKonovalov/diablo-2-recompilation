@@ -604,7 +604,7 @@ corroborated by `run:2026-12-20-fonts-emu`):
 
 - [L] **Hardware 3D font tinting (Direct3D `0x0050B190`, Glide `0x006B6BF0`).** Both receive the same `color`
   index from `fn:GFX_DrawFont@0x004F64B0`; their internal RGB tint lookup (likely reading `g_Pl2TextColors` at
-  `D2GfxPaletteTables + 0x114`) is deferred to [plan 0078](../../plans/0078-client-visuals-cof-overlays-palettes.md)
+  `D2GfxPaletteTables + 0x114`) is deferred to [plan 0078](../../plans/done/0078-client-visuals-cof-overlays-palettes.md)
   Phase 2a ([client/0001 § Open questions](../../findings/client/0001-fonts-and-text-layout.md#open-questions)).
 - [L] **Multi-line `FONT_WrapText` continuation past the first `FOG_Alloc` (`0x0040B380`) boundary.** The loop
   body past the first allocation — including the `start <= len` trailing-empty-line iteration (`n10`) — is

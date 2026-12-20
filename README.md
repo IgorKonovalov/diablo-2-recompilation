@@ -168,7 +168,7 @@ each row.
 
 ### Plans
 
-All 54 rows in the tables above are `reviewed`; open plans for Set v2 Simulation clean-room tests, client rendering/UI and audio/fonts are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
+All 54 rows in the tables above are `reviewed`; open plans for client rendering, UI and audio are tracked in the [plans index](docs/plans/README.md) and [ADR index](docs/adrs/README.md).
 
 ### Supporting material
 

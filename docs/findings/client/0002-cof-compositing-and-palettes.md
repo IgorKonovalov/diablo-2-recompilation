@@ -2,7 +2,7 @@
 
 > **Subsystem:** client/compositing
 > **Question:** How does the 1.14d client resolve unit COFs (bundle cache vs loose fallback), map unit facing to COF directions, walk the 16 composite layers, select `compcode` / equipment tokens, map blend modes to `.pl2` sub-tables, and apply item colour shifts, monster `palshift.dat` / `randtransforms.dat` tints and `greenblood.dat`?
-> **Date:** 2026-12-20   **Plan:** [0078](../../plans/0078-client-visuals-cof-overlays-palettes.md) Phases 2a & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + Phase 3 live client gdb verification)
+> **Date:** 2026-12-20   **Plan:** [0078](../../plans/done/0078-client-visuals-cof-overlays-palettes.md) Phases 2a & 3   **Status:** answered (static reading + ADR-0015 p-code emulation + Phase 3 live client gdb verification)
 
 Static reading of the pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`), ADR-0015 p-code emulation (`run:2026-12-20-cof-palette-emu`, `tools/cof_palette_emu.py`, `1 417` cases, `0` mismatches, `0` untraced reads/writes, `7/7` negative controls), and live slot-1 single-player gdb sessions (`run:2026-12-20-client-visuals`, `tools/client_visuals_check.py`, `23 179` checks across `5` logs, `0` mismatches, `11/11` negative controls). Extends [items/0003](../items/0003-item-graphics.md) and [data/0006 §§ 4–5](../data/0006-loaded-tables-and-bundles.md#4-the-cof-bundles-plan-item-4). Struct layouts are recorded in `re/types/client_gfx.h`.
 

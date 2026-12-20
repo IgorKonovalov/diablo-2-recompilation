@@ -992,6 +992,8 @@ gave, and holds the fixes only when its lane's row is not in the export.
 | 2026-12-20 | lane/r80p2a review | 0080 P2ab | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 203/203 emu, 14/14 controls, all 28 descfunc & 75 descline + .ma* solved, 3rd Tier B since r79p2 audit |
 | 2026-12-20 | lane/r79p3 | 0079 P3 | reverser | 0 | 68 | 48 | 2 | — | — |
 | 2026-12-20 | lane/r79p3 review | 0079 P3 | architect-review | 0 | 3 | 2 | — | accept (Tier B) | 0; 12051/12051 live checks, 13/13 controls, 51 I->C + 1 C, 4th Tier B since r79p2 audit |
+| 2026-12-20 | lane/s78p4 | 0078 P4 | spec-writer | 0 | 42 | 19 | — | — | — |
+| 2026-12-20 | lane/s78p4 review | 0078 P4 | architect-review | 0 | 5 | 2 | — | accept (Tier A) | 0; compositing/overlays/effects + visuals.md + Q579..Q610, closed Plan 0078 |
 
 **Totals over the seed (61 rows, 32 reviews):** 135 fixes. overclaim 32, misread 32,
 omission 26, miscount 12, stale cross-reference 10, other 8, under-claim 5, wrong anchor 4, tool not
