@@ -323,3 +323,58 @@ Experiment records for `docs/findings/client/` (ADR-0003, ADR-0015, ADR-0021).
   ```
 - **Branches not exercised live (stay `[I]` or ADR-0015 `[C]` only):** `greenblood.dat` (`g_LocalBloodFlag == 0` in the stock English install, including `Overlay.LocalBlood` dead-result quirk), `MonPalShiftGet` `randtransforms.dat` live return (`rand = 0` live, I/O map `[C]` via `run:2026-12-20-cof-palette-emu`), SuperUnique `Utrans >= 30` live clamp (all `3` live clamps were random bosses rolling `33`, `36`, `38`), `necroskeleton`/`necromage` pet alliance (`0`/`1`), `ITEMGFX_ShiftMapFromCode` (`0` live hits after attach, I/O map `[C]` via `run:2026-12-20-cof-palette-emu`), `Pl2HueShiftGet` (`0` live hits), `RleBlit` pixel-level `light+blend` shift drop, `CompositeUnitDraw` `S7`/`S8`/hover-mode-7/stat-181 `fade`, overlay lifecycle modes `0`/`1`/`5`/`7`, `Overlay.1ofN > 1`, `ClientMissileFlicker` (`0` live hits, I/O map `[C]` via `run:2026-12-20-clt-effects-emu`), and unexercised `Clt*` skill/missile table entries beyond the `3` `cltstfunc`, `7` `g_CltSkillDoFuncs`, `6` `pCltDoFunc`, and `5` `pCltHitFunc` handlers logged above.
 - **Conclusion:** Live corroboration (`run:2026-12-20-client-visuals`, `23 179/23 179`, `0` mismatches, `11/11` negative controls) resolves Plan 0078 Open Question #1 (player COFs and Act V unbundled COFs fall back cleanly to loose `.cof` reads in `data:g_CharCofCache@0x007A8100` / `data:g_ClientCofCache@0x007A78F0`), raises the live-verified claims in [0002-cof-compositing-and-palettes.md](0002-cof-compositing-and-palettes.md), [0003-overlays.md](0003-overlays.md), [0004-clt-skills-dispatch-and-start.md](0004-clt-skills-dispatch-and-start.md), [0005-clt-skill-do-and-prg.md](0005-clt-skill-do-and-prg.md), and [0006-clt-missile-do-and-hit.md](0006-clt-missile-do-and-hit.md) to `[C]`, and promotes `35` directly live-checked symbols (`30` functions + `5` data globals) `I → C` in `re/symbols.csv`.
+
+## run:2026-12-20-tooltips-automap-emu
+
+- **Date:** 2026-12-20
+- **Goal:** Corroborate the Phase 2a (item tooltips, `ItemStatCost` `descpriority`/`dgrp`/stat eval/`UNICODE_Sprintf`/`STAT_ByTimeValue`, `SkillDesc` element/mana/duration/radius/`descline`+`CALC_Eval`/`descatt` dispatch) and Phase 2b (`AutoMap` name parsers, real `3 286`-row `AutoMap.txt` lookup + dedicated RNG, AVL LL/RR/LR/RL rotations, cel-group dedup vs tiebreak, `.ma*` 6-byte serialization, and end-to-end `AutomapTileAdd` with `y += 24`) algorithms in `Game.exe` via ADR-0015 / ADR-0021 Ghidra p-code emulation (`EmuBoundary.java`), paired with independent Python models and single-rule negative mutation controls in `tools/tooltips_model.py`.
+- **Binary:** pinned `Game.exe` (`sha256: 631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`, image base `0x00400000`).
+- **Command:**
+  ```sh
+  python3 -I tools/tooltips_model.py build workspace/merged workspace/install/app/game.exe workspace/logs/r80p2a
+  GHIDRA_HEADLESS_MAXMEM=3G GHIDRA_PROJ_DIR=workspace/ghidra-r80p2a tools/ghidra.sh emuboundary \
+    workspace/logs/r80p2a/cases.txt workspace/logs/r80p2a/mem.spec > workspace/logs/r80p2a/emu.out
+  python3 -I tools/tooltips_model.py check workspace/merged workspace/logs/r80p2a workspace/logs/r80p2a/emu.out
+  ```
+- **Artefacts (`workspace/logs/r80p2a/`, `34` hashed files in `manifest.sha256` `sha256: 043a61e9ef7eda40a7cde441daa0d6cbfd0120f75288884bff530b40d037bbdc`, `sha256sum -c` `34/34` OK):**
+  - `cases.txt`: `sha256: 778624181b91602fcabbccff707e953a267ecd80b19d506cdc79a462ced19db7`
+  - `mem.spec`: `sha256: 92a22bafdf913948b1bd2510f6f9b5d2470e610ea9f5e5f273e2a849c760927c`
+  - `meta.json`: `sha256: 7d14a4ba550e891892237c74eeef1f9081a7e3ecf72e539bdd48beef90259fe5`
+  - `emu.out`: `sha256: cd6a55a8e5589218856f24d5b235dfd14041a11e4163ad5f4248608bb0d0ff96`
+  - `check.txt`: `sha256: b6dc2bcc7d0d01eee7b83a131221034eef58848cab305fadb5cd02d55d54576e`
+- **Results:**
+  ```text
+  CHECK total=203 families=14 mismatches=0 untraced_reads=0 untraced_writes=0
+    family descpriority_cmp: 8 cases
+    family stat_eval_val: 8 cases
+    family dgrp_check: 7 cases
+    family item_format_stat_pre: 9 cases
+    family unicode_sprintf: 8 cases
+    family stat_tod_unpack: 6 cases
+    family sd_elem_tables: 15 cases
+    family sd_mana_line: 9 cases
+    family sd_duration_radius: 24 cases
+    family sd_descline_dispatch: 17 cases
+    family sd_descatt_dispatch: 8 cases
+    family am_name_parsers: 60 cases
+    family am_cell_find: 12 cases
+    family am_avl_and_tile: 12 cases
+  NEGATIVE_CONTROLS (14): PASS
+    neg descpriority_cmp: 4 caught
+    neg stat_eval_val: 1 caught
+    neg dgrp_check: 4 caught
+    neg item_format_stat_pre: 1 caught
+    neg unicode_sprintf: 1 caught
+    neg stat_tod_unpack: 6 caught
+    neg sd_elem_tables: 2 caught
+    neg sd_mana_line: 2 caught
+    neg sd_duration_radius: 3 caught
+    neg sd_descline_dispatch: 1 caught
+    neg sd_descatt_dispatch: 1 caught
+    neg am_name_parsers: 1 caught
+    neg am_cell_find: 2 caught
+    neg am_avl_and_tile: 1 caught
+  ```
+- **Observed boundaries (ADR-0021; post-boundary code stays `[I]`):** `0x00413A40` (`_vsnprintf` inside `ITEMDESC_FormatStat`), `0x00625480` / `0x00629BB0` (inside `ITEMDESC_EvalStatVal`), `0x00408090` (fatal assert on invalid `AutoMap.txt` names), `0x004E84F0`/`0x004E79E0`/`0x004E7B90`/`0x004E7A90`/`0x004E7C30`/`0x004E7E70`/`0x004E73E0`/`0x004E7430` and `call [wsprintfA]` sites `0x004E8321`/`0x004E8340`/`0x004E845F`/`0x004E847E` (inside `SkillDesc` helpers & `SKILLDESC_FormatDescLine`), and `g_DescattFuncs[1..5]` entries `0x004E9000`/`0x004E9510`/`0x004E9590`/`0x004E95C0`/`0x004E9040` (inside `SKILLDESC_CharScreenGetAR`).
+- **Branches not reached by emulation (stay `[I]`):** post-`_vsnprintf` `descfunc 1..28` formatting arms (`0x004E4ED7..0x004E599F`), full multi-line item/skill tooltip concatenation (`0x0048DD90`, `0x004EEF00`, `0x004EF410`, `0x004EF990`), `descdam` `1..24` and `descatt` `1..5` handler bodies, `.map`/`.ma*` Win32 file I/O (`0x00457F40`, `0x00458200`, `0x004584C0`, `0x00458750`), per-tick reveal polling (`0x00459020`), and live automap drawing (`0x00459440`, `0x00459BC0`, `0x0045AD60`).
+- **Conclusion:** Upgrades the I/O maps of `fn:ITEMSTATCOST_DescPriorityCmp@0x006379D0`, `fn:ITEMDESC_EvalStatVal@0x004E4C50`, `fn:ITEMDESC_CheckDescGroup@0x004E4CE0`, `fn:ITEMDESC_FormatStat@0x004E4D80` (up to `0x00413A40`), `fn:UNICODE_Sprintf@0x005269D0`, `fn:STAT_ByTimeValue@0x0065CA30`, `fn:SKILLDESC_GetElemStrId@0x004E6F60`, `fn:SKILLDESC_GetElemColor@0x004E6FB0`, `fn:SKILLDESC_FormatManaLine@0x004E85C0` (up to helper boundaries), `fn:SKILLDESC_FormatDuration@0x004EDB30` (up to `0x004E73E0`/`0x004E7430`), `fn:SKILLDESC_FormatRadiusFull@0x004E82A0` & `fn:SKILLDESC_FormatRadiusHalf@0x004E83E0` (up to `wsprintfA`), `fn:SKILLDESC_FormatDescLine@0x004EDEA0` (`CALC_Eval` + switch dispatch), `fn:SKILLDESC_CharScreenGetAR@0x004EDA80` (`descatt 1..5` dispatch), `fn:AUTOMAP_ParseLevelName@0x0061FC10`, `fn:AUTOMAP_ParseTileName@0x0061FC80`, `fn:sub_0061FFF0_AutomapCellFind@0x0061FFF0`, `fn:AUTOMAP_InsertCell@0x00457B00`, `fn:AUTOMAP_MeasureUnsaved@0x00458440`, `fn:AUTOMAP_SerializeUnsaved@0x00458470`, and `fn:sub_00457CF0_AutomapTileAdd@0x00457CF0` to `[C]` (`run:2026-12-20-tooltips-automap-emu`, ADR-0015 over declared inputs/memory) in [0009-item-and-skill-tooltips.md](0009-item-and-skill-tooltips.md) and [0010-automap.md](0010-automap.md). Per review rule 14, ADR-0015 scratch emulation does not raise `re/symbols.csv` confidence rows.
